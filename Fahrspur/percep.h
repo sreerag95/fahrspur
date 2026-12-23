@@ -11,6 +11,7 @@ typedef struct { int id, k, light, age; float x, z, w, h, vz, p, bx, by, bw, bh;
 typedef struct {
   float pitch, yaw;                 // camera angles against the road, radians, learned while driving
   int on; float l, r, th, k, conf;  // lane: line offsets (m, right is +), heading, curvature
+  float nl, nr;                      // further lanes seen to the left and right, smoothed
 } FSLane;
 typedef struct FSCtx FSCtx;
 FSCtx *fs_new(void);

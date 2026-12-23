@@ -22,7 +22,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var side: UIInterfaceOrientation = .portrait
     private var ctx = fs_new()
     private var model: VNCoreMLModel?
-    private var tLane = 0.0, tNet = 0.0, tSend = 0.0
+    private var laneModel: VNCoreMLModel?
+    private var mask = [UInt8]()
+    private var tSeg = 0.0, tLane = 0.0, tNet = 0.0, tSend = 0.0
     private var gPitch: Float = 0, gRoll: Float = 0, gSet = false, basePitch: Float = 0, baseRoll: Float = 0
     private var lane = FSLane()
     private var objs = [FSObj]()
@@ -83,7 +85,36 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if let u = Bundle.main.url(forResource: "RoadNet", withExtension: "mlmodelc"), let m = try? MLModel(contentsOf: u, configuration: c) {
             model = try? VNCoreMLModel(for: m)
         }
+        laneModel = Self.net("LaneNet", c)
         ready = true
+    }
+
+    private static func net(_ name: String, _ c: MLModelConfiguration) -> VNCoreMLModel? {
+        guard let u = Bundle.main.url(forResource: name, withExtension: "mlmodelc"), let m = try? MLModel(contentsOf: u, configuration: c) else { return nil }
+        return try? VNCoreMLModel(for: m)
+    }
+
+    /// Lane lines as the network sees them, drawn into a 640 pixel wide grey picture of the whole camera view.
+    private func laneMask(_ px: CVPixelBuffer, _ w: Int, _ h: Int, _ mid: Float) -> Int? {
+        guard let laneModel else { return nil }
+        let nw = 640, nh = 384, bh = max(2, h * nw / w)
+        let oh = min(Float(h), Float(w) * 0.6), oy = max(0, min(Float(h) - oh, mid - oh / 2))
+        let r = VNCoreMLRequest(model: laneModel)
+        r.imageCropAndScaleOption = .scaleFill
+        r.regionOfInterest = CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h))))
+        try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
+        guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 2 * nw * nh else { return nil }
+        let v = MLShapedArray<Float>(converting: a).scalars
+        mask = [UInt8](repeating: 0, count: nw * bh)
+        v.withUnsafeBufferPointer { p in
+            for y in 0..<bh {
+                let fy = (Float(y) + 0.5) * Float(h) / Float(bh)
+                guard fy >= oy, fy < oy + oh else { continue }
+                let row = min(nh - 1, Int((fy - oy) / oh * Float(nh))) * nw
+                for x in 0..<nw { mask[y * nw + x] = UInt8(max(0, min(1, (p[row + x] - 0.42) * 2)) * 255) }
+            }
+        }
+        return bh
     }
 
     func turn(_ o: UIInterfaceOrientation) { if o != .unknown && o != side { side = o; applyTurn() } }
@@ -150,7 +181,15 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self),
               let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return }
         let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
-        fs_lane(ctx, y, w, h, ys, f, height, gRoll, Float(speed), dt, &lane)
+        let horizon = Float(h) / 2 + f * tan(lane.pitch)
+        if laneModel != nil {
+            if t - tSeg > (hot ? 0.28 : 0.09) {
+                let d = Float(min(0.5, tSeg == 0 ? 0.1 : t - tSeg)); tSeg = t
+                if let bh = laneMask(px, Int(w), Int(h), horizon + Float(w) * 0.12) {
+                    fs_lane(ctx, mask, 640, Int32(bh), 640, f * 640 / Float(w), height, gRoll, Float(speed), d, &lane)
+                }
+            }
+        } else { fs_lane(ctx, y, w, h, ys, f, height, gRoll, Float(speed), dt, &lane) }
 
         if t - tNet > (hot ? 0.28 : 0.09), let model {
             tNet = t
@@ -179,7 +218,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh))}" }.joined(separator: ",")
-        onSee?("{w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf))},obj:[\(o)]}")
+        onSee?("{w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]}")
     }
 
     #if targetEnvironment(simulator)
@@ -193,11 +232,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let c = MLModelConfiguration(); c.computeUnits = .cpuOnly
         guard let u = Bundle.main.url(forResource: "RoadNet", withExtension: "mlmodelc") else { return "model missing" }
         do { model = try VNCoreMLModel(for: MLModel(contentsOf: u, configuration: c)) } catch { return "model: \(error)" }
+        laneModel = Self.net("LaneNet", c)
+        if laneModel == nil { return "lane model missing" }
         height = 1.35; speed = 25
         fs_calib(ctx, pitch, 0, 0)
         var last = ""
         onSee = { last = $0 }
-        for i in 1...16 { tNet = 0; look(px, 1150, Double(i) * 0.1, 0.1, false) }
+        for i in 1...16 { tNet = 0; tSeg = 0; look(px, 1150, Double(i) * 0.1, 0.1, false) }
         onSee = nil
         return last
     }

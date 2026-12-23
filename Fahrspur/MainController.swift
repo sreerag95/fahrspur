@@ -159,7 +159,7 @@ private final class Files: NSObject, WKURLSchemeHandler {
     func webView(_ w: WKWebView, start t: WKURLSchemeTask) {
         let url = t.request.url!
         let name = url.lastPathComponent.isEmpty || url.lastPathComponent == "/" ? "index.html" : url.lastPathComponent
-        let type = ["html": "text/html; charset=utf-8", "woff2": "font/woff2", "png": "image/png"][(name as NSString).pathExtension] ?? "application/octet-stream"
+        let type = ["html": "text/html; charset=utf-8", "woff2": "font/woff2", "png": "image/png", "js": "text/javascript; charset=utf-8"][(name as NSString).pathExtension] ?? "application/octet-stream"
         guard let f = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "web"), let d = try? Data(contentsOf: f) else {
             t.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
             t.didFinish(); return

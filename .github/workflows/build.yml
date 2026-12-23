@@ -1,5 +1,5 @@
 name: Build iPhone app
-on: { push: { branches: [main], paths-ignore: [ci/graph.mjs, .github/workflows/route.yml, README.md] }, workflow_dispatch: {} }
+on: { push: { branches: [main], paths-ignore: [ci/graph.mjs, ci/film.*, ci/see.json, .github/workflows/route.yml, .github/workflows/film.yml, README.md] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   build:
@@ -16,7 +16,7 @@ jobs:
           xcodebuild -project Fahrspur.xcodeproj -scheme Fahrspur -configuration Release -sdk iphoneos -derivedDataPath out CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || { tail -60 build.log; exit 1; }
       - name: Pack
         run: |
-          test -d out/Build/Products/Release-iphoneos/Fahrspur.app/RoadNet.mlmodelc; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/index.html
+          test -d out/Build/Products/Release-iphoneos/Fahrspur.app/RoadNet.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/LaneNet.mlmodelc; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/view3d.js; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/index.html
           mkdir Payload && cp -R out/Build/Products/Release-iphoneos/Fahrspur.app Payload/
           zip -qry Fahrspur.ipa Payload && ls -la Fahrspur.ipa Payload/Fahrspur.app
       - uses: actions/upload-artifact@v4

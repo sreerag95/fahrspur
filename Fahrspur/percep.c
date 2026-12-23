@@ -3,13 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { NX = 241, NZ = 44, NT = 48 };             // 5 cm x steps over +-6 m
+enum { NX = 481, NZ = 44, NT = 48 };             // 5 cm x steps over +-12 m
 #define XS 0.05f
-#define X0 (-6.0f)
+#define X0 (-12.0f)
 typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4]; } Trk;
 struct FSCtx {
   float pitch, yaw, prior, cand; int known, streak; float weak;
-  int on; float l, r, th, k, conf; int lost;
+  int on; float l, r, th, k, conf, nl, nr; int lost;
   Trk t[NT]; int nt, next;
 };
 FSCtx *fs_new(void) { FSCtx *c = calloc(1, sizeof *c); c->next = 1; return c; }
@@ -112,6 +112,8 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
     for (float d = -.08f; d <= .081f; d += .02f) { float s = hit(R, bl + d, bt, bk); if (s > q) { q = s; L = bl + d; } }
     q = 0; for (float d = -.08f; d <= .081f; d += .02f) { float s = hit(R, br + d, bt, bk); if (s > q) { q = s; Q = br + d; } }
     bl = L; br = Q;
+    { float wd = br - bl; int nl = 0, nr = 0; for (int side = 0; side < 2; side++) for (int j = 1; j <= 3; j++) { float b = 0; for (float d = -.5f; d <= .51f; d += .1f) b = fmaxf(b, hit(R, side ? br + j * wd + d : bl - j * wd - d, bt, bk)); if (b < (j == 1 ? .13f : .10f)) break; if (side) nr = j; else nl = j; }
+      float g = c->on ? fminf(1, dt * .7f) : 1; c->nl += (nl - c->nl) * g; c->nr += (nr - c->nr) * g; }
     int jump = c->on && fabsf((bl + br) - (c->l + c->r)) > 1.2f;
     float a = !c->on || jump ? 1 : fminf(1, dt * 7);
     c->l += (bl - c->l) * a; c->r += (br - c->r) * a; c->th += (bt - c->th) * a; c->k += (bk - c->k) * fminf(1, a * .6f);
@@ -121,7 +123,7 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
   } else { c->conf *= fmaxf(0, 1 - dt * 2); if (++c->lost > (int)(1.2f / fmaxf(dt, .02f))) { c->on = 0; c->conf = 0; } }
   if (c->pitch > .5f) c->pitch = .5f; if (c->pitch < -.5f) c->pitch = -.5f;
   if (c->yaw > .3f) c->yaw = .3f; if (c->yaw < -.3f) c->yaw = -.3f;
-  o->pitch = c->pitch; o->yaw = c->yaw; o->on = c->on; o->l = c->l; o->r = c->r; o->th = c->th; o->k = c->k; o->conf = c->conf;
+  o->pitch = c->pitch; o->yaw = c->yaw; o->on = c->on; o->l = c->l; o->r = c->r; o->th = c->th; o->k = c->k; o->conf = c->conf; o->nl = c->nl; o->nr = c->nr;
 }
 
 // ---- which lamp is lit

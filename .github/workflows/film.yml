@@ -1,0 +1,17 @@
+name: Film the app
+on: { push: { paths: [ci/film.py, .github/workflows/film.yml] }, workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { scene: [plan, road, camera, evening, night] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q playwright opencv-python-headless numpy && curl -sLO https://raw.githubusercontent.com/udacity/CarND-Advanced-Lane-Lines/master/project_video.mp4 && ls -la project_video.mp4
+      - run: python3 ci/film.py ${{ matrix.scene }} still
+      - name: Keep the film
+        if: always()
+        run: |
+          cd film && git init -q . && git checkout -q -b film-${{ matrix.scene }} && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm film
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" film-${{ matrix.scene }}
