@@ -1,0 +1,27 @@
+// Fahrspur perception: plain C so that it can be tested on real driving video off the phone.
+#ifndef PERCEP_H
+#define PERCEP_H
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+// kinds: 0 person 1 bicycle 2 car 3 motorcycle 4 bus 5 truck 6 traffic light 7 stop sign
+typedef struct { float x, y, w, h, p; int k; } FSDet;                       // pixels, centre and size
+typedef struct { int id, k, light, age; float x, z, w, h, vz, p, bx, by, bw, bh; } FSObj; // metres; light: 1 red 2 yellow 3 green
+typedef struct {
+  float pitch, yaw;                 // camera angles against the road, radians, learned while driving
+  int on; float l, r, th, k, conf;  // lane: line offsets (m, right is +), heading, curvature
+} FSLane;
+typedef struct FSCtx FSCtx;
+FSCtx *fs_new(void);
+void fs_free(FSCtx *);
+void fs_calib(FSCtx *, float pitch, float yaw, int known);
+void fs_prior(FSCtx *, float pitch);   // angle from gravity, used until the lane lines confirm it
+// model output [12][n]: dx dy dw dh and 8 scores, for a netw x neth input that shows the image area ox,oy,ow,oh
+int fs_decode(const float *o, int n, int netw, int neth, float ox, float oy, float ow, float oh, FSDet *d, int max);
+void fs_lane(FSCtx *, const uint8_t *Y, int w, int h, int stride, float f, float cam, float roll, float speed, float dt, FSLane *out);
+int fs_track(FSCtx *, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, float f, float cam, float roll, double t, FSObj *o, int max);
+#ifdef __cplusplus
+}
+#endif
+#endif

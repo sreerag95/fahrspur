@@ -1,0 +1,149 @@
+import UIKit
+import WebKit
+import AVFoundation
+
+/// Camera picture at the back, the navigation page (transparent) in front of it.
+final class MainController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    private var web: WKWebView!
+    private let eyes = Eyes()
+    private let place = Place()
+    private let voice = Voice()
+    private let ears = Ears()
+    private var loaded = false
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.08, green: 0.1, blue: 0.12, alpha: 1)
+        eyes.preview.frame = view.bounds
+        eyes.preview.isHidden = true
+        view.layer.addSublayer(eyes.preview)
+
+        let c = WKWebViewConfiguration()
+        c.setURLSchemeHandler(Files(), forURLScheme: "fahrspur")
+        c.allowsInlineMediaPlayback = true
+        c.mediaTypesRequiringUserActionForPlayback = []
+        c.userContentController.add(Weak(self), name: "fs")
+        c.userContentController.addUserScript(WKUserScript(source: Self.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        web = WKWebView(frame: view.bounds, configuration: c)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.isOpaque = false
+        web.backgroundColor = .clear
+        web.scrollView.backgroundColor = .clear
+        web.scrollView.isScrollEnabled = false
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        view.addSubview(web)
+        web.load(URLRequest(url: URL(string: "fahrspur://app/index.html")!))
+
+        eyes.onSee = { [weak self] json in self?.js("window.fsSee&&fsSee(\(json))") }
+        eyes.onProblem = { [weak self] in self?.eyes.preview.isHidden = true }
+        place.onFix = { [weak self] json in
+            self?.js("window.__geo&&__geo.fix(\(json));window.fsBg&&fsBg()")
+        }
+        place.onError = { [weak self] code in self?.js("window.__geo&&__geo.err(\(code))") }
+        place.onSpeed = { [weak self] v in self?.eyes.speed = v }
+        ears.onText = { [weak self] text, done in self?.js("window.fsHeard&&fsHeard(\(quote(text)),\(done))") }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        eyes.preview.frame = view.bounds
+        CATransaction.commit()
+        if let o = view.window?.windowScene?.interfaceOrientation { eyes.turn(o) }
+    }
+
+    private func js(_ s: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.loaded else { return }
+            self.web.evaluateJavaScript(s, completionHandler: nil)
+        }
+    }
+
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { loaded = true }
+
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { loaded = false; w.reload() }
+
+    // Links such as Street View open in the browser.
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let u = a.request.url, u.scheme == "https" || u.scheme == "http" {
+            UIApplication.shared.open(u); decisionHandler(.cancel); return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { UIApplication.shared.open(u) }
+        return nil
+    }
+
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard let b = m.body as? [String: Any], let a = b["a"] as? String else { return }
+        switch a {
+        case "drive":
+            let on = b["on"] as? Bool ?? false
+            if let h = b["hgt"] as? Double { eyes.height = Float(h) }
+            UIApplication.shared.isIdleTimerDisabled = on
+            place.driving(on)
+            if on {
+                eyes.start { [weak self] ok in self?.eyes.preview.isHidden = !ok }
+            } else { eyes.stop(); eyes.preview.isHidden = true }
+        case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }
+        case "locate": place.start()
+        case "unlocate": place.stop()
+        case "say": voice.say(b["text"] as? String ?? "", lang: b["lang"] as? String ?? "en-GB")
+        case "hush": voice.stop()
+        case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
+        case "listen":
+            voice.stop()
+            ears.listen(b["lang"] as? String ?? "en")
+        default: break
+        }
+    }
+
+    /// The page uses the normal web calls for position and speech; these hand them to the phone.
+    private static let shim = """
+    window.FSN=1;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    const G=window.__geo={last:null,w:new Map(),q:[],id:1,
+     fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
+     err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
+    Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
+     getCurrentPosition(ok,no,o){const l=G.last;if(l&&Date.now()-l.t<(o&&o.maximumAge||0))return setTimeout(()=>ok({coords:l,timestamp:l.t}));const f=[ok,no];G.q.push(f);post('locate');setTimeout(()=>{const i=G.q.indexOf(f);if(i>=0){G.q.splice(i,1);no&&no({code:3,message:'timeout'})}},o&&o.timeout||15000)},
+     watchPosition(ok,no){const i=G.id++;G.w.set(i,[ok,no]);post('locate');return i},
+     clearWatch(i){G.w.delete(i);if(!G.w.size)post('unlocate')}}});
+    window.SpeechSynthesisUtterance=function(t){this.text=t;this.lang='en-GB'};
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speak(u){if(u.text&&u.text.trim())post('say',{text:u.text,lang:u.lang})},cancel(){post('hush')},getVoices(){return[]},addEventListener(){}}});})();
+    """
+}
+
+func quote(_ s: String) -> String {
+    guard let d = try? JSONSerialization.data(withJSONObject: [s]), let t = String(data: d, encoding: .utf8) else { return "\"\"" }
+    return String(t.dropFirst().dropLast())
+}
+
+private final class Weak: NSObject, WKScriptMessageHandler {
+    weak var to: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { to = t }
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(u, didReceive: m) }
+}
+
+/// Serves the page from inside the app, so it opens without internet.
+private final class Files: NSObject, WKURLSchemeHandler {
+    func webView(_ w: WKWebView, start t: WKURLSchemeTask) {
+        let url = t.request.url!
+        let name = url.lastPathComponent.isEmpty || url.lastPathComponent == "/" ? "index.html" : url.lastPathComponent
+        let type = ["html": "text/html; charset=utf-8", "woff2": "font/woff2", "png": "image/png"][(name as NSString).pathExtension] ?? "application/octet-stream"
+        guard let f = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "web"), let d = try? Data(contentsOf: f) else {
+            t.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
+            t.didFinish(); return
+        }
+        t.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type, "Content-Length": "\(d.count)", "Cache-Control": "no-store"])!)
+        t.didReceive(d)
+        t.didFinish()
+    }
+    func webView(_ w: WKWebView, stop t: WKURLSchemeTask) {}
+}

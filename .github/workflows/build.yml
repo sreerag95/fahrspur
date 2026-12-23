@@ -1,0 +1,23 @@
+name: Build iPhone app
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Fahrspur.xcodeproj -scheme Fahrspur -configuration Release -sdk iphoneos -derivedDataPath out CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || { tail -60 build.log; exit 1; }
+      - name: Pack
+        run: |
+          test -d out/Build/Products/Release-iphoneos/Fahrspur.app/RoadNet.mlmodelc; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/index.html
+          mkdir Payload && cp -R out/Build/Products/Release-iphoneos/Fahrspur.app Payload/
+          zip -qry Fahrspur.ipa Payload && ls -la Fahrspur.ipa Payload/Fahrspur.app
+      - uses: actions/upload-artifact@v4
+        with: { name: Fahrspur, path: Fahrspur.ipa }
+      - run: gh release delete latest -y --cleanup-tag 2>/dev/null || true; gh release create latest Fahrspur.ipa --title "Fahrspur" --notes "Install with Sideloadly."
+        env: { GH_TOKEN: "${{ github.token }}" }

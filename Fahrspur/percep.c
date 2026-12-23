@@ -1,0 +1,175 @@
+#include "percep.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { NX = 241, NZ = 44, NT = 48 };             // 5 cm x steps over +-6 m
+#define XS 0.05f
+#define X0 (-6.0f)
+typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4]; } Trk;
+struct FSCtx {
+  float pitch, yaw, prior, cand; int known, streak; float weak;
+  int on; float l, r, th, k, conf; int lost;
+  Trk t[NT]; int nt, next;
+};
+FSCtx *fs_new(void) { FSCtx *c = calloc(1, sizeof *c); c->next = 1; return c; }
+void fs_free(FSCtx *c) { free(c); }
+void fs_calib(FSCtx *c, float p, float y, int known) { c->pitch = c->prior = p; c->yaw = y; c->known = known; c->streak = 0; c->weak = 0; }
+
+void fs_prior(FSCtx *c, float p) { c->prior = p; if (!c->known) c->pitch = p; }
+
+static float iou(const FSDet *a, const FSDet *b) {
+  float x = fminf(a->x + a->w / 2, b->x + b->w / 2) - fmaxf(a->x - a->w / 2, b->x - b->w / 2);
+  float y = fminf(a->y + a->h / 2, b->y + b->h / 2) - fmaxf(a->y - a->h / 2, b->y - b->h / 2);
+  if (x <= 0 || y <= 0) return 0;
+  return x * y / (a->w * a->h + b->w * b->h - x * y);
+}
+static int bydet(const void *a, const void *b) { float d = ((const FSDet *)b)->p - ((const FSDet *)a)->p; return d > 0 ? 1 : d < 0 ? -1 : 0; }
+
+int fs_decode(const float *o, int n, int nw, int nh, float ox, float oy, float ow, float oh, FSDet *d, int max) {
+  FSDet c[400]; int m = 0, i = 0;
+  for (int st = 8; st <= 32; st *= 2)
+    for (int gy = 0; gy < nh / st; gy++)
+      for (int gx = 0; gx < nw / st; gx++, i++) {
+        if (i >= n || m >= 400) continue;
+        int k = 0; float p = 0;
+        for (int j = 0; j < 8; j++) if (o[(4 + j) * n + i] > p) { p = o[(4 + j) * n + i]; k = j; }
+        if (p < (k == 6 ? .30f : .35f)) continue;
+        FSDet q = { ox + (o[i] + gx) * st / nw * ow, oy + (o[n + i] + gy) * st / nh * oh,
+                    expf(fminf(o[2 * n + i], 8)) * st / nw * ow, expf(fminf(o[3 * n + i], 8)) * st / nh * oh, p, k };
+        c[m++] = q;
+      }
+  qsort(c, m, sizeof *c, bydet);
+  int r = 0;
+  for (int a = 0; a < m && r < max; a++) {
+    int ok = 1;
+    for (int b = 0; b < r && ok; b++) {
+      int veh = (c[a].k >= 2 && c[a].k <= 5 && d[b].k >= 2 && d[b].k <= 5);
+      if ((c[a].k == d[b].k || veh) && iou(&c[a], &d[b]) > .5f) ok = 0;
+    }
+    if (ok) d[r++] = c[a];
+  }
+  return r;
+}
+
+// ---- lane lines: look at the road from above, find thin bright strips, fit two parallel lines
+static float rowz[NZ];
+static void rows(void) { if (rowz[0]) return; for (int i = NZ - 1; i >= 0; i--) rowz[i] = 1 / (1 / 38.f + (1 / 6.5f - 1 / 38.f) * (1 - i / (NZ - 1.f))); }
+static void top(const uint8_t *Y, int w, int h, int st, float f, float cam, float pitch, float yaw, float roll, float *R) {
+  float cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
+  for (int i = 0; i < NZ; i++) {
+    float z = rowz[i], line[NX]; int bad[NX];
+    int half = (int)fmaxf(1, fminf(8, .18f * f / z / 2 / 2)); // vertical smoothing for near rows
+    for (int j = 0; j < NX; j++) {
+      float x = X0 + j * XS, xc = x - yaw * z, yc = cam * cp + z * sp, zc = z * cp - cam * sp;
+      float u = f * xc / zc, v = f * yc / zc, uu = u * cr - v * sr + w / 2.f, vv = u * sr + v * cr + h / 2.f;
+      int a = (int)uu, b = (int)vv; bad[j] = a < 1 || b < half || a >= w - 2 || b >= h - half - 1;
+      if (bad[j]) { line[j] = 0; continue; }
+      float fx = uu - a, s = 0;
+      for (int q = -half; q <= half; q += half) { const uint8_t *p = Y + (b + q) * st + a; s += p[0] * (1 - fx) + p[1] * fx; }
+      line[j] = s / 3;
+    }
+    float *r = R + i * NX; memset(r, 0, NX * sizeof *r);
+    for (int j = 9; j < NX - 9; j++) {
+      if (bad[j - 9] || bad[j + 9]) continue;
+      float m = (line[j - 1] + line[j] + line[j + 1]) / 3, a = (line[j - 7] + line[j - 8] + line[j - 9]) / 3, b = (line[j + 7] + line[j + 8] + line[j + 9]) / 3;
+      float q = m - fmaxf(a, b), base = (a + b) / 2;
+      if (fabsf(a - b) > .6f * q + 14) q = 0;       // a shadow edge, not a strip
+      q = q / (base * .18f + 9); r[j] = q > .5f ? fminf(q, 2.f) : 0;
+    }
+  }
+}
+static float at(const float *r, float x) { float q = (x - X0) / XS; int i = (int)q; if (q < 1 || i >= NX - 2) return 0; float a = fmaxf(r[i], r[i + 1]); return fmaxf(a, r[i - 1] * .7f); }
+// share of the strip rows that a line hits, far rows count too because rows are even in 1/z
+static float hit(const float *R, float x0, float th, float k) { float s = 0; for (int i = 0; i < NZ; i++) { float z = rowz[i]; s += at(R + i * NX, x0 + th * z + k * z * z / 2); } return s / NZ; }
+
+void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float cam, float roll, float v, float dt, FSLane *o) {
+  static float R[NZ * NX]; rows();
+  float best = 0, bp = c->pitch, bl = 0, br = 0, bt = 0, bk = 0;
+  float span = c->known ? .006f : .036f; int np = c->known ? 3 : 13;
+  int track = c->on && c->known;
+  for (int ip = 0; ip < np; ip++) {
+    float base = c->known ? c->pitch : c->prior, p = base + (np == 1 ? 0 : span * (2.f * ip / (np - 1) - 1));
+    top(Y, w, h, st, f, cam, p, c->yaw, roll, R);
+    float t0 = track ? c->th - .02f : -.07f, t1 = track ? c->th + .0201f : .0701f, ts = track ? .005f : .01f;
+    float k0 = track ? c->k - .0008f : -.004f, k1 = track ? c->k + .00081f : .00401f, ks = track ? .0004f : .001f;
+    for (float th = t0; th <= t1; th += ts) for (float k = k0; k <= k1; k += ks) {
+      float H[101]; // offsets -5..5 m in 10 cm steps
+      for (int j = 0; j <= 100; j++) H[j] = hit(R, -5 + j * .1f, th, k);
+      for (int a = 20; a < 50; a++) { if (H[a] < .10f) continue;       // left line 0.1..3 m to the left
+        for (int b = a + 25; b <= a + 43 && b <= 81; b++) { if (b < 51 || H[b] < .10f) continue;
+          float s = sqrtf(H[a] * H[b]) * 1.6f + .2f * (H[a] + H[b]) - fabsf((b - a) * .1f - 3.5f) * .05f - fabsf(k) * 12 - fabsf(p - base) * (c->known ? 4 : 1.5f) - fabsf(th) * .4f;
+          if (track) s -= .10f * (fabsf(-5 + a * .1f - c->l) + fabsf(-5 + b * .1f - c->r));
+          if (s > best) { best = s; bp = p; bl = -5 + a * .1f; br = -5 + b * .1f; bt = th; bk = k; } } } }
+  }
+  int ok = best > .30f;
+  if (!c->known) { // believe a new camera angle only after it was seen many times
+    if (best > .42f && c->streak && fabsf(bp - c->cand) < .010f) { c->streak++; c->cand += (bp - c->cand) * .2f; } else { c->streak = best > .42f; c->cand = bp; }
+    if (c->streak >= 10) { c->known = 1; c->pitch = c->cand; c->weak = 0; } else ok = 0;
+  } else { c->weak += best > .45f ? -2 * dt : dt; if (c->weak < 0) c->weak = 0; if (c->weak > 8) { c->known = 0; c->streak = 0; c->pitch = c->prior; c->yaw = 0; c->on = 0; c->conf = 0; ok = 0; } }
+  if (ok) { // finer position
+    top(Y, w, h, st, f, cam, bp, c->yaw, roll, R); float q = 0, L = bl, Q = br;
+    for (float d = -.08f; d <= .081f; d += .02f) { float s = hit(R, bl + d, bt, bk); if (s > q) { q = s; L = bl + d; } }
+    q = 0; for (float d = -.08f; d <= .081f; d += .02f) { float s = hit(R, br + d, bt, bk); if (s > q) { q = s; Q = br + d; } }
+    bl = L; br = Q;
+    int jump = c->on && fabsf((bl + br) - (c->l + c->r)) > 1.2f;
+    float a = !c->on || jump ? 1 : fminf(1, dt * 7);
+    c->l += (bl - c->l) * a; c->r += (br - c->r) * a; c->th += (bt - c->th) * a; c->k += (bk - c->k) * fminf(1, a * .6f);
+    c->conf += (fminf(1, (best - .25f) / .5f) - c->conf) * (c->on ? fminf(1, dt * 4) : 1); c->on = 1; c->lost = 0;
+    if (v > 8) { c->pitch += (bp - c->pitch) * fminf(.05f, dt * .25f);
+      if (best > .45f && fabsf(c->k) < .001f) { float y = c->th * fminf(.02f, dt * .06f); c->yaw += y; c->th -= y; } } // straight on average: the rest is how the phone sits
+  } else { c->conf *= fmaxf(0, 1 - dt * 2); if (++c->lost > (int)(1.2f / fmaxf(dt, .02f))) { c->on = 0; c->conf = 0; } }
+  if (c->pitch > .5f) c->pitch = .5f; if (c->pitch < -.5f) c->pitch = -.5f;
+  if (c->yaw > .3f) c->yaw = .3f; if (c->yaw < -.3f) c->yaw = -.3f;
+  o->pitch = c->pitch; o->yaw = c->yaw; o->on = c->on; o->l = c->l; o->r = c->r; o->th = c->th; o->k = c->k; o->conf = c->conf;
+}
+
+// ---- which lamp is lit
+static int lamp(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h) {
+  int x0 = (int)(d->x - d->w * .4f), x1 = (int)(d->x + d->w * .4f), y0 = (int)(d->y - d->h / 2), y1 = (int)(d->y + d->h / 2);
+  if (d->h < 14 || x0 < 0 || y0 < 0 || x1 >= w || y1 >= h || d->h < d->w * 1.3f) return 0;
+  float s[4] = { 0 }; int n = 0;
+  for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+    int l = Y[y * ys + x], u = UV[(y / 2) * us + (x / 2) * 2] - 128, v = UV[(y / 2) * us + (x / 2) * 2 + 1] - 128; n++;
+    if (l < 70) continue;
+    float third = (y - y0) / (float)(y1 - y0 + 1);
+    if (v > 28 && u < 12 && third < .5f) { if (u < -28 && l > 120 && third > .28f) s[2] += l; else s[1] += l; }
+    else if (v > 4 && u < -30 && third > .25f && third < .75f) s[2] += l;
+    else if (v < -14 && third > .5f) s[3] += l;
+  }
+  int b = 0; float q = n * 3.f; for (int i = 1; i < 4; i++) if (s[i] > q) { q = s[i]; b = i; }
+  return b;
+}
+
+int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, double t, FSObj *out, int max) {
+  static const float RW[8] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f }, RH[8] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f };
+  char used[256] = { 0 }; if (n > 256) n = 256;
+  float cr = cosf(roll), sr = sinf(roll);
+  for (int i = 0; i < c->nt; i++) c->t[i].miss++;
+  for (int pass = 0; pass < n; pass++) { // best overlaps first is close enough: detections come sorted by score
+    int i = pass; if (used[i]) continue;
+    int bj = -1; float bs = .18f;
+    for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (!q->miss) continue; int veh = d[i].k >= 2 && d[i].k <= 5 && q->o.k >= 2 && q->o.k <= 5; if (!(veh || q->o.k == d[i].k)) continue;
+      FSDet b = { q->o.bx, q->o.by, q->o.bw, q->o.bh, 0, 0 }; float s = iou(&d[i], &b);
+      if (s < .18f && d[i].w < 60) { float e = hypotf(d[i].x - b.x, d[i].y - b.y) / (d[i].w + d[i].h); if (e < .5f) s = .2f + .1f * (.5f - e); }
+      if (s > bs) { bs = s; bj = j; } }
+    float u = d[i].x - w / 2.f, vb = d[i].y + d[i].h / 2 - h / 2.f, u2 = u * cr + vb * sr, v2 = -u * sr + vb * cr;
+    float below = tanf(atanf(v2 / f) - c->pitch), iz, ih = d[i].h / (f * RH[d[i].k]);
+    int cut = d[i].y + d[i].h / 2 > h - 6 || fabsf(u) + d[i].w / 2 > w / 2.f - 6;
+    if (d[i].k >= 6) iz = ih; else { iz = below / cam; if (iz < 1 / 150.f) iz = ih; else if (d[i].k <= 3 && !cut) iz = .6f * iz + .4f * ih; }
+    if (iz < 1 / 160.f) iz = 1 / 160.f; if (iz > .5f) iz = .5f;
+    Trk *q;
+    if (bj < 0) { if (c->nt >= NT) continue; q = &c->t[c->nt++]; memset(q, 0, sizeof *q); q->o.id = c->next++; q->o.k = d[i].k; q->iz = iz; q->t0 = t; q->o.z = 1 / iz; q->o.w = RW[d[i].k]; q->o.x = 1e9f; }
+    else q = &c->t[bj];
+    float dt = (float)fmin(.5, fmax(.01, q->o.age ? t - q->t : .1)), a = q->o.age ? fminf(1, dt * 5) : 1;
+    q->iz += (iz - q->iz) * a; float z = 1 / q->iz, vz = (z - q->o.z) / dt; if (q->o.age > 2) q->o.vz += (fmaxf(-45, fminf(45, vz)) - q->o.vz) * fminf(1, dt * 1.6f);
+    q->o.z = z; float x = (u2 / f + c->yaw) * z; q->o.x = q->o.x > 1e8f ? x : q->o.x + (x - q->o.x) * fminf(1, a * 1.3f);
+    q->o.h = q->o.k >= 6 ? RH[q->o.k] : q->o.k == 4 || q->o.k == 5 ? fmaxf(2.2f, fminf(4, d[i].h * z / f)) : RH[q->o.k];
+    if (q->o.k != d[i].k && d[i].p > q->o.p) { q->o.k = d[i].k; q->o.w = RW[d[i].k]; }
+    q->o.p = d[i].p; q->o.bx = d[i].x; q->o.by = d[i].y; q->o.bw = d[i].w; q->o.bh = d[i].h; q->miss = 0; q->t = t; q->o.age++;
+    if (d[i].k == 6) { int l = lamp(&d[i], Y, ys, UV, us, w, h); for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 3 / 4 + (e == l ? 40 : 0); int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 75 && q->lv[e] > q->lv[m]) m = e; q->o.light = m; }
+  }
+  int m = 0, r = 0;
+  for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (t - q->t > .6 || (q->o.age < 2 && q->miss > 1)) continue; c->t[m++] = *q; if (q->o.age >= 2 && r < max) out[r++] = q->o; }
+  c->nt = m; return r;
+}
