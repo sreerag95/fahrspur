@@ -3,7 +3,7 @@ on: { push: { branches: [main] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
