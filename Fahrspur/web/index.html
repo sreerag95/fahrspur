@@ -459,7 +459,7 @@ function talk(R,s,m,n){const v=Math.max(S.v,3),d=m.d-s,id=Math.round(m.d);const 
 
 /* ---------- loop ---------- */
 let last=performance.now(),bs=0,mt=0;
-function frame(now){tick(now);requestAnimationFrame(frame)}
+let bad3=0;window.__err=[];function frame(now){requestAnimationFrame(frame);try{tick(now)}catch(e){if(__err.length<5)__err.push(String(e&&e.stack||e).slice(0,600));console.error(e);if(D3()&&++bad3>2){V3.ready=false;$('w3').hidden=true}}}
 window.fsBg=()=>{if(document.hidden||performance.now()-last>900)tick(performance.now())};
 let nightOn=null;function tick(now){if(D3()){const n=V3.night();if(n!==nightOn){nightOn=n;document.body.classList.toggle('night',n)}}if(D3()){const h=mode==='drive'&&cfg.view==='camera'&&seen();if($('w3').hidden!==h)$('w3').hidden=h}const dt=Math.min(.1,(now-last)/1000);last=now;g.setTransform(dpr,0,0,dpr,0,0);
  if(mode==='drive'&&S){const R=route;if(S.sim)simStep(dt);else if(S.s!=null){const e=(now-S.fixT)/1000,ok=e<8;S.v+=((S.gpsV||0)-S.v)*Math.min(1,dt*3);if(ok){S.s+=S.v*dt;S.s+=((S.fixS+(S.gpsV||0)*e)-S.s)*Math.min(1,dt*1.5)}if(now-S.lastFix>6000&&$('msg').hidden)note(t().weak);S.s=Math.max(0,Math.min(R.len,S.s))}

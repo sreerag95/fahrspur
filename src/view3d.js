@@ -164,7 +164,7 @@ function wipe() { for (const g of chunks.values()) drop(g); chunks.clear(); }
 
 const V3 = window.V3 = {
   ready: false, stats: () => gl.info.render,
-  init(c) { try { init(c); this.ready = true; } catch (e) { console.warn('3D off', e); } return this.ready; },
+  init(c) { try { init(c); this.ready = true; } catch (e) { this.log = String(e && e.stack || e); console.warn('3D off', e); } return this.ready; },
   reset() { cur = null; },
   draw(f) { // f: R s E B foc cx cy hgt W H dpr ego base lat now sun az objs lead
     if (!f.sync) { const t = Date.now(), d = t - (this.t0 || t); this.t0 = t; if (d > 0 && d < 200) this.ms = (this.ms || 17) * .97 + d * .03; if (this.ms > 29 && t - (this.tq || 0) > 6000) { this.tq = t; this.q = (this.q || 0) + 1; this.ms = 17; if (this.q === 3) { sun.castShadow = false; } } f.dpr = Math.min(f.dpr, [2, 1.5, 1.15, 1.15, 1][Math.min(4, this.q || 0)]); }
