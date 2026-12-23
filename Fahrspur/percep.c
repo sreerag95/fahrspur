@@ -175,3 +175,22 @@ int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const ui
   for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (t - q->t > .6 || (q->o.age < 2 && q->miss > 1)) continue; c->t[m++] = *q; if (q->o.age >= 2 && r < max) out[r++] = q->o; }
   c->nt = m; return r;
 }
+
+int fs_lamp(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h) { return lamp(d, Y, ys, UV, us, w, h); }
+
+int fs_decode2(const float *o, int n, int nw, int nh, float ox, float oy, float ow, float oh, float min, FSDet *d, int max) {
+  FSDet c[600]; int m = 0, i = 0;
+  for (int st = 8; st <= 32; st *= 2)
+    for (int gy = 0; gy < nh / st; gy++)
+      for (int gx = 0; gx < nw / st; gx++, i++) {
+        if (i >= n || m >= 600) continue;
+        int k = o[5 * n + i] > o[4 * n + i]; float p = o[(4 + k) * n + i];
+        if (p < min) continue;
+        FSDet q = { ox + (o[i] + gx) * st / nw * ow, oy + (o[n + i] + gy) * st / nh * oh, expf(fminf(o[2 * n + i], 8)) * st / nw * ow, expf(fminf(o[3 * n + i], 8)) * st / nh * oh, p, k ? 6 : 0 };
+        c[m++] = q;
+      }
+  qsort(c, m, sizeof *c, bydet);
+  int r = 0;
+  for (int a = 0; a < m && r < max; a++) { int ok = 1; for (int b = 0; b < r && ok; b++) if (iou(&c[a], &d[b]) > .4f) ok = 0; if (ok) d[r++] = c[a]; }
+  return r;
+}

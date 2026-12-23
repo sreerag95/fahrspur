@@ -40,6 +40,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         web.load(URLRequest(url: URL(string: "fahrspur://app/index.html")!))
 
         eyes.onSee = { [weak self] json in self?.js("window.fsSee&&fsSee(\(json))") }
+        eyes.onSigns = { [weak self] json in self?.js("window.fsSigns&&fsSigns(\(json))") }
         eyes.onProblem = { [weak self] in self?.eyes.preview.isHidden = true }
         place.onFix = { [weak self] json in
             self?.js("window.__geo&&__geo.fix(\(json));window.fsBg&&fsBg()")

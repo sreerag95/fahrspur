@@ -23,6 +23,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var ctx = fs_new()
     private var model: VNCoreMLModel?
     private var laneModel: VNCoreMLModel?
+    private var signModel: VNCoreMLModel?
+    private var readModel: VNCoreMLModel?
+    private var tSign = 0.0, lights = [FSDet](), lightsAt = 0.0, wide = true
+    var onSigns: ((String) -> Void)?
     private var mask = [UInt8]()
     private var tSeg = 0.0, tLane = 0.0, tNet = 0.0, tSend = 0.0
     private var gPitch: Float = 0, gRoll: Float = 0, gSet = false, basePitch: Float = 0, baseRoll: Float = 0
@@ -86,12 +90,46 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             model = try? VNCoreMLModel(for: m)
         }
         laneModel = Self.net("LaneNet", c)
+        signModel = Self.net("SignFind", c)
+        readModel = Self.net("SignRead", c)
         ready = true
     }
 
     private static func net(_ name: String, _ c: MLModelConfiguration) -> VNCoreMLModel? {
         guard let u = Bundle.main.url(forResource: name, withExtension: "mlmodelc"), let m = try? MLModel(contentsOf: u, configuration: c) else { return nil }
         return try? VNCoreMLModel(for: m)
+    }
+
+    /// Finds signs and traffic lights, then reads each sign from its own close-up.
+    private func readSigns(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ horizon: Float, _ t: Double) {
+        guard let signModel, let readModel else { return }
+        let fw = Float(w), fh = Float(h), oh = min(fh, fw * 0.55), oy = max(0, min(fh - oh, horizon - oh * 0.62))
+        let box = CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / fh)), width: 1, height: CGFloat(min(1, oh / fh)))
+        let r = VNCoreMLRequest(model: signModel); r.imageCropAndScaleOption = .scaleFill; r.regionOfInterest = box
+        let hd = VNImageRequestHandler(cvPixelBuffer: px, options: [:])
+        try? hd.perform([r])
+        guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.shape.count == 3 else { return }
+        let n = a.shape[2].int32Value, v = MLShapedArray<Float>(converting: a).scalars
+        var d = [FSDet](repeating: FSDet(), count: 40)
+        let k = Int(v.withUnsafeBufferPointer { fs_decode2($0.baseAddress, n, 1280, 704, 0, oy, fw, oh, 0.25, &d, 40) })
+        let all = d.prefix(k); lights = all.filter { $0.k == 6 && $0.p > 0.35 }; lightsAt = t
+        let signs = all.filter { $0.k == 0 && $0.h >= 9 && $0.w >= 6 }.prefix(10)
+        let rs: [VNCoreMLRequest] = signs.map { s in
+            let q = VNCoreMLRequest(model: readModel); q.imageCropAndScaleOption = .scaleFill
+            let m: Float = 0.14, x0 = max(0, (s.x - s.w * (0.5 + m)) / fw), x1 = min(1, (s.x + s.w * (0.5 + m)) / fw), y0 = max(0, (s.y - s.h * (0.5 + m)) / fh), y1 = min(1, (s.y + s.h * (0.5 + m)) / fh)
+            q.regionOfInterest = CGRect(x: CGFloat(x0), y: CGFloat(1 - y1), width: CGFloat(max(0.002, x1 - x0)), height: CGFloat(max(0.002, y1 - y0)))
+            return q
+        }
+        if !rs.isEmpty { try? hd.perform(rs) }
+        func s4(_ v: Float) -> String { v.isFinite ? String(format: "%.3f", v) : "0" }
+        var out = [String]()
+        for (s, q) in zip(signs, rs) {
+            guard let b = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue else { continue }
+            let p = MLShapedArray<Float>(converting: b).scalars
+            guard let i = p.indices.max(by: { p[$0] < p[$1] }) else { continue }
+            out.append("{x:\(s4(s.x)),y:\(s4(s.y)),w:\(s4(s.w)),h:\(s4(s.h)),p:\(s4(s.p)),k:\(i),q:\(s4(p[i]))}")
+        }
+        onSigns?("{w:\(w),h:\(h),f:\(s4(f)),s:[\(out.joined(separator: ","))]}")
     }
 
     /// Lane lines as the network sees them, drawn into a 640 pixel wide grey picture of the whole camera view.
@@ -191,6 +229,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             }
         } else { fs_lane(ctx, y, w, h, ys, f, height, gRoll, Float(speed), dt, &lane) }
 
+        if t - tSign > (hot ? 0.45 : 0.18) { tSign = t; readSigns(px, w, h, f, horizon, t) }
         if t - tNet > (hot ? 0.28 : 0.09), let model {
             tNet = t
             // full width, as high as the network's shape, centred on the horizon
@@ -205,7 +244,11 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 let n = a.shape[2].int32Value
                 let v = MLShapedArray<Float>(converting: a).scalars
                 var det = [FSDet](repeating: FSDet(), count: 100)
-                let k = v.withUnsafeBufferPointer { fs_decode($0.baseAddress, n, Self.nw, Self.nh, 0, oy, ow, oh, &det, 100) }
+                var k = v.withUnsafeBufferPointer { fs_decode($0.baseAddress, n, Self.nw, Self.nh, 0, oy, ow, oh, &det, 100) }
+                if signModel != nil, t - lightsAt < 0.5 { // the sign finder sees small lights better
+                    let keep = det.prefix(Int(k)).filter { $0.k != 6 } + lights
+                    k = Int32(min(100, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
+                }
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, gRoll, t, &o, 48)
                 objs = Array(o.prefix(Int(m)))
@@ -233,14 +276,21 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let u = Bundle.main.url(forResource: "RoadNet", withExtension: "mlmodelc") else { return "model missing" }
         do { model = try VNCoreMLModel(for: MLModel(contentsOf: u, configuration: c)) } catch { return "model: \(error)" }
         laneModel = Self.net("LaneNet", c)
-        if laneModel == nil { return "lane model missing" }
+        signModel = Self.net("SignFind", c); readModel = Self.net("SignRead", c)
+        if laneModel == nil || signModel == nil || readModel == nil { return "a model is missing" }
         height = 1.35; speed = 25
         fs_calib(ctx, pitch, 0, 0)
         var last = ""
         onSee = { last = $0 }
         for i in 1...16 { tNet = 0; tSeg = 0; look(px, 1150, Double(i) * 0.1, 0.1, false) }
-        onSee = nil
-        return last
+        var signs = ""
+        onSigns = { signs = $0 }
+        if let i2 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "sign.png"))?.cgImage {
+            CIContext().render(CIImage(cgImage: i2), to: px)
+            for i in 20...24 { tNet = 0; tSeg = 0; tSign = 0; look(px, 1100, Double(i) * 0.1, 0.1, false) }
+        }
+        onSee = nil; onSigns = nil
+        return last + "\n=== SIGNS " + signs
     }
     #endif
 }
