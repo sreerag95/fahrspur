@@ -1,0 +1,10 @@
+name: Offline routing test
+on: { push: { paths: [Fahrspur/web/**, ci/graph.mjs, .github/workflows/route.yml] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright-core@1.56 2>&1 | tail -1 && node ci/graph.mjs
