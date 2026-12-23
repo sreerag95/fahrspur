@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q playwright opencv-python-headless numpy && curl -sLO https://raw.githubusercontent.com/udacity/CarND-Advanced-Lane-Lines/master/project_video.mp4 && ls -la project_video.mp4
-      - run: python3 ci/film.py ${{ matrix.scene }} still
+      - run: python3 ci/film.py ${{ matrix.scene }}
       - name: Keep the film
         if: always()
         run: |
