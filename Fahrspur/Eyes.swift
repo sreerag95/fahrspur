@@ -135,12 +135,16 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard t - tLane > (hot ? 0.14 : 0.06) else { return }
         let dt = Float(min(0.5, tLane == 0 ? 0.1 : t - tLane)); tLane = t
 
-        let w = Int32(CVPixelBufferGetWidth(px)), h = Int32(CVPixelBufferGetHeight(px))
-        var f = Float(max(w, h)) * 0.75
+        var f = Float(max(CVPixelBufferGetWidth(px), CVPixelBufferGetHeight(px))) * 0.75
         if let d = CMGetAttachment(b, key: kCMSampleBufferAttachmentKey_CameraIntrinsicMatrix, attachmentModeOut: nil) as? Data, d.count >= MemoryLayout<matrix_float3x3>.size {
             let m = d.withUnsafeBytes { $0.loadUnaligned(as: matrix_float3x3.self) }
             if m.columns.0.x > 100 { f = m.columns.0.x }
         }
+        look(px, f, t, dt, hot)
+    }
+
+    private func look(_ px: CVPixelBuffer, _ f: Float, _ t: Double, _ dt: Float, _ hot: Bool) {
+        let w = Int32(CVPixelBufferGetWidth(px)), h = Int32(CVPixelBufferGetHeight(px))
         CVPixelBufferLockBaseAddress(px, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(px, .readOnly) }
         guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self),
@@ -177,4 +181,25 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh))}" }.joined(separator: ",")
         onSee?("{w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf))},obj:[\(o)]}")
     }
+
+    #if targetEnvironment(simulator)
+    /// Runs the full camera path on one picture. Only used by the automatic test.
+    func check(_ path: String, pitch: Float) -> String {
+        guard let img = UIImage(contentsOfFile: path), let cg = img.cgImage else { return "no picture" }
+        var pb: CVPixelBuffer?
+        CVPixelBufferCreate(nil, cg.width, cg.height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pb)
+        guard let px = pb else { return "no buffer" }
+        CIContext().render(CIImage(cgImage: cg), to: px)
+        let c = MLModelConfiguration(); c.computeUnits = .cpuOnly
+        guard let u = Bundle.main.url(forResource: "RoadNet", withExtension: "mlmodelc") else { return "model missing" }
+        do { model = try VNCoreMLModel(for: MLModel(contentsOf: u, configuration: c)) } catch { return "model: \(error)" }
+        height = 1.35; speed = 25
+        fs_calib(ctx, pitch, 0, 0)
+        var last = ""
+        onSee = { last = $0 }
+        for i in 1...16 { tNet = 0; look(px, 1150, Double(i) * 0.1, 0.1, false) }
+        onSee = nil
+        return last
+    }
+    #endif
 }

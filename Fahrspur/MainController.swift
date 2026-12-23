@@ -64,7 +64,30 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         }
     }
 
-    func webView(_ w: WKWebView, didFinish n: WKNavigation!) { loaded = true }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        loaded = true
+        #if targetEnvironment(simulator)
+        selfTest()
+        #endif
+    }
+
+    #if targetEnvironment(simulator)
+    private func selfTest() {
+        let e = ProcessInfo.processInfo.environment
+        guard let out = e["FS_OUT"], let pic = e["FS_PIC"], let src = e["FS_JS"], let code = try? String(contentsOfFile: src, encoding: .utf8) else { return }
+        DispatchQueue.global().async {
+            let seen = Eyes().check(pic, pitch: 0.035)
+            try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
+            DispatchQueue.main.async {
+                self.web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { r in
+                    let t: String
+                    switch r { case .success(let v): t = "\(v)"; case .failure(let x): t = "FAILED \(x)" }
+                    try? t.write(toFile: out + "/page.txt", atomically: true, encoding: .utf8)
+                }
+            }
+        }
+    }
+    #endif
 
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { loaded = false; w.reload() }
 
