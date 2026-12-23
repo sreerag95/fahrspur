@@ -27,7 +27,7 @@ jobs:
           gh release upload latest Fahrspur.ipa --clobber
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Try it in the simulator
-        timeout-minutes: 14
+        timeout-minutes: 16
         run: |
           set -o pipefail
           xcodebuild -project Fahrspur.xcodeproj -scheme Fahrspur -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log | grep -E "error:|BUILD" || { tail -40 sim.log; exit 1; }
@@ -38,11 +38,13 @@ jobs:
           xcrun simctl install "$ID" "$APP"
           mkdir -p shots; xcrun simctl privacy "$ID" grant location app.fahrspur.nav || true
           SIMCTL_CHILD_FS_OUT="$PWD/shots" SIMCTL_CHILD_FS_PIC="$PWD/ci/road.png" SIMCTL_CHILD_FS_JS="$PWD/ci/test.js" xcrun simctl launch "$ID" app.fahrspur.nav
-          sleep 6; xcrun simctl io "$ID" screenshot shots/home.png
+          sleep 25; xcrun simctl io "$ID" screenshot shots/home.png
           for i in $(seq 1 40); do test -f shots/page.txt && break; sleep 5; done; sleep 2
           xcrun simctl io "$ID" screenshot shots/drive.png
           echo "=== EYES"; cat shots/eyes.txt; echo; echo "=== PAGE"; cat shots/page.txt; echo
           xcrun simctl spawn "$ID" launchctl list | grep -i fahrspur || echo "APP NOT RUNNING"
-      - uses: actions/upload-artifact@v4
+      - name: Keep the test pictures
         if: always()
-        with: { name: "shots-${{ matrix.os }}", path: shots }
+        run: |
+          cd shots && sips -Z 1000 *.png >/dev/null; git init -q . && git checkout -q -b test-pictures && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Simulator pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-pictures

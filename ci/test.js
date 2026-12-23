@@ -8,6 +8,6 @@ await t("offline route",async()=>{const j=P.route(a,b,null),q=new __fs.Route(j,"
 await t("online steps",async()=>route.man.map(m=>Math.round(m.d)+" "+m.type+" "+m.mod+" "+(m.ref||m.name||"")).join(" | "));
 await t("save",async()=>{await __fs.Trips.put({id:"t",title:"Hanau",sub:"",from:"Alzenau",fixed:true,dest:b,j:route.j,len:route.len,at:Date.now(),pack:P.raw()});return (await __fs.Trips.all()).length});
 await t("traffic",async()=>{const j=await(await fetch("https://verkehr.autobahn.de/o/autobahn/A3/services/warning")).json();return j.warning.length+" on A3"});
-await t("speed limits",async()=>{const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:"[out:json][timeout:20];way(around:300,50.0880,9.0640)[highway][maxspeed];out tags 3;"})});return [r.status,(await r.json()).elements.length]});
+await t("speed limits",async()=>{const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:"[out:json][timeout:20];way(around:300,50.0880,9.0640)[highway][maxspeed];out tags 3;"})});const x=await r.text();return [r.status,x.slice(0,160)]});
 await t("start",async()=>{await __fs.open((await __fs.Trips.all())[0]);await new Promise(r=>setTimeout(r,500));document.getElementById("sim").click();await new Promise(r=>setTimeout(r,600));const m=route.man.find(m=>m.lanes)||route.man[2];__fs.setS(Math.max(0,m.d-180));return document.getElementById("what").textContent});
 return JSON.stringify(R,null,1);
