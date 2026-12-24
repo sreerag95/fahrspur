@@ -163,8 +163,8 @@ final class Natural {
         let rate = Int(first.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 24, as: UInt32.self) }), soft = rate / 125
         var pcm = [Int16]()
         for (n, d) in a.enumerated() where d.count > 44 {
-            var x = [Int16](repeating: 0, count: (d.count - 44) / 2)
-            _ = x.withUnsafeMutableBytes { d.copyBytes(to: $0, from: 44..<(44 + x.count * 2)) }
+            let long = (d.count - 44) / 2, all = d
+            var x = all.withUnsafeBytes { r in (0..<long).map { r.loadUnaligned(fromByteOffset: 44 + $0 * 2, as: Int16.self) } }
             let m = min(soft, x.count / 2)
             for i in 0..<m { let k = Float(i) / Float(m); if n > 0 { x[i] = Int16(Float(x[i]) * k) }; if n < a.count - 1 { x[x.count - 1 - i] = Int16(Float(x[x.count - 1 - i]) * k) } }
             if n > 0 { pcm.append(contentsOf: [Int16](repeating: 0, count: rate / 40)) }
