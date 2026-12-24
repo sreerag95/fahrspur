@@ -12,6 +12,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let ears = Ears()
     private let brain = Brain()
     private let card = Card()
+    private let traffic = TrafficMap()
     private var back = false
     private var loaded = false
 
@@ -40,6 +41,9 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.navigationDelegate = self
         web.uiDelegate = self
+        traffic.view.frame = view.bounds
+        traffic.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(traffic.view)
         view.addSubview(web)
         web.load(URLRequest(url: URL(string: "fahrspur://app/index.html")!))
 
@@ -153,6 +157,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 1)
         case "log": Log.add("page: " + (b["t"] as? String ?? ""))
         case "live": card.show(b)
+        case "apple": traffic.show(b)
+        case "appleAt": traffic.follow(b)
         case "share": share()
         case "hush": voice.stop()
         case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
