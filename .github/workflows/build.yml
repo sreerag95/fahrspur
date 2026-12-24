@@ -41,7 +41,7 @@ jobs:
           sleep 25; xcrun simctl io "$ID" screenshot shots/home.png
           for i in $(seq 1 40); do test -f shots/page.txt && break; sleep 5; done; sleep 2
           xcrun simctl io "$ID" screenshot shots/drive.png
-          echo "=== EYES"; cat shots/eyes.txt; echo; echo "=== PAGE"; cat shots/page.txt; echo
+          echo "=== EYES"; cat shots/eyes.txt; echo; echo "=== SPEECH"; cat shots/speech.txt; echo; echo "=== PAGE"; cat shots/page.txt; echo
           xcrun simctl spawn "$ID" launchctl list | grep -i fahrspur || echo "APP NOT RUNNING"
       - name: Keep the test pictures
         if: always()

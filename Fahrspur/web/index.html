@@ -68,6 +68,10 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 #w3{position:fixed;inset:0;width:100%;height:100%;display:block}#w3[hidden]{display:none}#ar{position:fixed;inset:0;background:transparent}
 .night #map{filter:invert(.9) hue-rotate(180deg) brightness(.95) contrast(.92)}.night #mapw{border-color:#39424d;background:#1b2027}.night #mapw i{color:#c9d2db;background:#0009}
 #signs{position:absolute;right:calc(12px + var(--r));top:calc(78px + var(--t));display:flex;gap:6px}#signs span{width:64px;height:64px;background:url(signs.png);background-size:768px auto;filter:drop-shadow(0 2px 5px #0008);animation:pop .3s}@keyframes pop{from{transform:scale(.4);opacity:0}}@media(orientation:portrait){#signs{right:auto;left:calc(12px + var(--l));top:auto;bottom:calc(168px + var(--b))}.sim #signs{bottom:calc(224px + var(--b))}}#lim.cam{box-shadow:0 0 0 3px #3b8bff}#lim.cond::after{content:"";position:absolute;width:26px;height:8px;margin-top:62px;background:#fff;border:2px solid #111;border-radius:2px}
+#ask,#micx{border-radius:50%}#ask{position:absolute;z-index:5;width:64px;height:64px;padding:0;display:grid;place-items:center;background:#0b4da2;color:#fff;border:3px solid #fff;left:calc(50% + 12px);bottom:calc(14px + var(--b));box-shadow:0 3px 12px #0007}#ask[hidden]{display:none}.hear #ask,.hear #mic{background:#c4161c;color:#fff;animation:hr 1s infinite}@keyframes hr{50%{box-shadow:0 0 0 14px #c4161c44}}
+#aib{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(90px + var(--b));width:max-content;max-width:min(430px,86%);background:#10151cf2;color:#fff;border-radius:16px;padding:9px 16px;text-align:center;font-size:19px;line-height:1.25}#aib[hidden]{display:none}#aib small{display:block;color:#a9b8c8;font-size:15px}#aib small:empty,#aib b:empty{display:none}
+#aih{font-size:16px;color:var(--mut);margin:8px 0 0;min-height:1.2em}
+@media(orientation:portrait){#ask{left:auto;right:calc(14px + var(--r));bottom:calc(190px + var(--b))}#aib{bottom:calc(270px + var(--b))}}.sim #ask{bottom:calc(84px + var(--b))}.sim #aib{bottom:calc(160px + var(--b))}
 #see{position:absolute;left:calc(12px + var(--l));bottom:calc(112px + var(--b));display:flex;gap:10px;align-items:center;background:#15181ce6;color:#fff;border-radius:14px;padding:7px 13px;font-size:19px}#see[hidden]{display:none}#see i{width:16px;height:16px;border-radius:50%;background:#7b8590;flex:none}#see.r i{background:#ff4438}#see.y i{background:#ffc400}#see.g i{background:#25d366}
 .sim #see{bottom:calc(168px + var(--b))}#hud.warn::after{content:"";position:absolute;inset:0;border:14px solid #ff2d20;pointer-events:none;animation:wn .3s infinite alternate}@keyframes wn{to{opacity:.25}}
 #mic{width:60px;flex:none;display:grid;place-items:center}
@@ -79,7 +83,7 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 </style>
 <div id="hud" hidden>
 <div id="card"><svg id="ic" viewBox="0 0 24 24"></svg><div><div id="dist"></div><div id="what"></div></div><div id="lanes"></div><div id="then"></div><div id="jam" hidden></div></div>
-<div id="signs"></div><div id="see" hidden><i></i><b></b></div>
+<div id="signs"></div><div id="aib" role="status" hidden><small></small><b></b></div><button id="ask" hidden aria-label="Ask the assistant"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div id="see" hidden><i></i><b></b></div>
 <div class="ctl"><button id="eye" aria-label="Switch between camera and drawn road" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.400"/></svg></button><button id="mute" aria-label="Voice on or off"></button><button id="set" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button><button id="stop" aria-label="End navigation"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="msg" role="status" hidden></div>
 <div id="offer" hidden><b id="offt"></b><div><button class="go" id="offy">Take it</button><button class="alt" id="offn">Stay</button></div></div>
@@ -98,8 +102,8 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 <div id="camo"><p>Park on a straight, flat road. Drag the picture until the yellow line sits on the horizon and the blue path sits in your lane.</p>
 <label>Path width on screen<input type="range" id="fov" min="50" max="85" step="1"></label>
 <label>Phone height above road<input type="range" id="hgt" min="0.9" max="1.9" step="0.05"></label></div>
-<label id="warnl" hidden>Camera warnings<select id="warn"><option value="1">On</option><option value="">Off</option></select></label><label id="hgtl" hidden>Phone height above road<input type="range" id="hgt2" min="0.9" max="2.2" step="0.05"></label>
-<label>Language<select id="lang"><option value="en">English</option><option value="de">Deutsch</option></select></label>
+<label id="wakel" hidden>Hands-free<select id="wake"><option value="">Off, tap the microphone</option><option value="1">On, say "Hey Navi"</option></select></label><label id="warnl" hidden>Camera warnings<select id="warn"><option value="1">On</option><option value="">Off</option></select></label><label id="hgtl" hidden>Phone height above road<input type="range" id="hgt2" min="0.9" max="2.2" step="0.05"></label>
+<label>Language<select id="lang"><option value="en">English (India)</option><option value="de">Deutsch</option></select></label>
 <label>TomTom key<input type="text" id="tkey" placeholder="Optional" autocomplete="off" autocapitalize="off" spellcheck="false" style="height:44px;font-size:16px"></label><p>Motorway traffic works without a key. A free TomTom key adds jams on other roads. It stays on this phone.</p>
 <div class="row"><button class="go" id="done">Done</button><button class="alt" id="reset">Reset</button></div>
 </section>
@@ -111,7 +115,7 @@ const DEMO={"routes":[{"duration":894.5,"legs":[{"steps":[{"nl":null,"maneuver":
 "use strict";{
 const $=i=>document.getElementById(i),RAD=Math.PI/180,TAU=Math.PI*2,KY=111195;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('fs_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('fs_'+k,JSON.stringify(v))}catch{}}};
-const cfg=Object.assign({fov:66,hgt:1.25,tx:0,ty:0,lang:'en',mute:false,view:'road',tkey:'',warn:'1',seen:0},store.get('cfg',{}));
+const cfg=Object.assign({fov:66,hgt:1.25,tx:0,ty:0,lang:'en',mute:false,view:'road',tkey:'',wake:'',home:null,work:null,warn:'1',seen:0},store.get('cfg',{}));
 const norm=a=>{a=(a+Math.PI)%TAU;return (a<0?a+TAU:a)-Math.PI};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
@@ -124,8 +128,8 @@ function laneIcon(l,want){const a=l.indications.filter(x=>x!=='none');if(!a.leng
 
 /* ---------- words ---------- */
 const T={en:{left:'left',right:'right','slight left':'slightly left','slight right':'slightly right','sharp left':'sharp left','sharp right':'sharp right',
- turn:m=>m==='uturn'?'Make a U-turn':m.startsWith('slight')?'Bear '+m.slice(7):m==='straight'?'Go straight on':m.startsWith('sharp')?'Turn '+m:'Turn '+m,
- fork:m=>m.includes('left')?'Keep left':m.includes('right')?'Keep right':'Keep straight on',merge:m=>'Merge'+(m.includes('left')?' left':m.includes('right')?' right':''),
+ turn:m=>m==='uturn'?'Make a U-turn':m.startsWith('slight')?'Take a '+m:m==='straight'?'Go straight':m.startsWith('sharp')?'Take a '+m:'Turn '+m,
+ fork:m=>m.includes('left')?'Keep left':m.includes('right')?'Keep right':'Keep straight',merge:m=>'Merge'+(m.includes('left')?' left':m.includes('right')?' right':''),
  on:m=>'Take the ramp'+(m.includes('left')?' on the left':m.includes('right')?' on the right':''),off:(m,e)=>(e?'Take exit '+e:'Take the exit')+(m.includes('left')?' on the left':''),
  rb:(n,m)=>n?`Roundabout: ${['','first','second','third','fourth','fifth','sixth'][n]||n+'th'} exit`:m==='straight'?'Roundabout: straight on':'Enter the roundabout',end:m=>'At the end, turn '+m,lane:()=>'Use the marked lane',arrive:'You have arrived',depart:'Set off',
  to:'towards',onto:'onto',in:(d)=>`In ${d}, `,then:'Then ',m:'metres',km:'kilometres',re:'Finding a new route',wait:'Waiting for GPS',weak:'GPS is weak',off_:'Off the route',left_:'left, without traffic'},
@@ -135,9 +139,13 @@ de:{turn:m=>m==='uturn'?'Bitte wenden':m==='straight'?'Geradeaus fahren':(m.star
  to:'Richtung',onto:'auf',in:d=>`In ${d} `,then:'Dann ',m:'Metern',km:'Kilometern',re:'Neue Route wird gesucht',wait:'Warte auf GPS',weak:'GPS ist schwach',off_:'Neben der Route',left_:'übrig, ohne Verkehr'}};
 const t=()=>T[cfg.lang]||T.en;
 const refs=r=>String(r||'').split(/;/)[0].trim();
-function sentence(m){const L=t(),k=m.type,mod=m.mod||'straight';let a;
+function sentence(m,sp){const L=t(),k=m.type,mod=m.mod||'straight';let a;
  if(k==='arrive')return L.arrive;if(k==='depart')a=L.depart;else if(k==='lane')a=L.lane();
- else if(/^(roundabout|rotary)$/.test(k))a=L.rb(m.exit,mod);else if(k==='fork')a=L.fork(mod);else if(k==='merge')a=L.merge(mod);else if(k==='on ramp')a=L.on(mod);else if(k==='off ramp')a=L.off(mod,m.exits);else if(k==='end of road'&&mod!=='straight')a=L.end(mod);else a=L.turn(mod);return a}
+ else if(/^(roundabout|rotary)$/.test(k))a=sp&&cfg.lang!=='de'?(m.exit?'At the roundabout, take the '+(['','first','second','third','fourth','fifth','sixth'][m.exit]||m.exit+'th')+' exit':'At the roundabout, go straight'):L.rb(m.exit,mod);else if(k==='fork')a=L.fork(mod);else if(k==='merge')a=L.merge(mod);else if(k==='on ramp')a=L.on(mod);else if(k==='off ramp')a=L.off(mod,m.exits);else if(k==='end of road'&&mod!=='straight')a=L.end(mod);else a=L.turn(mod);return a}
+/* German words inside an English sentence are marked, so that a German voice can say them */
+const G1='\u0002',G2='\u0003',de=x=>x?G1+x+G2:'',REF=/^(A|B|L|K|St|AB|E|S)\s?\d+/;
+const gname=x=>{x=String(x||'').trim();if(!x)return '';const m=x.match(/^((?:A|B)\s?\d+)[: ]*(.*)$/);if(m)return m[1]+(m[2]?', '+de(m[2]):'');if(REF.test(x)){const y=x.replace(/^\S+\s?\d+\s*[:,]?\s*/,'');return y?de(y):x}return de(x)};
+function saidTarget(m){if(m.type==='arrive')return gname(m.name);if(m.dest){const p=m.dest.replace(/: HU, -/,': Hanau-').replace(/, -/g,', ').replace(/^([^:]+):/,'$1,').split(/[,;]/).map(x=>x.trim()).filter(Boolean),big=p.filter(x=>/^[AB]\s?\d/.test(x)).slice(0,1),nm=p.filter(x=>!REF.test(x)).slice(0,2);const o=[...big,...nm];return t().to+' '+(o.length?o:p.slice(0,1)).map(gname).join(', ')}const rf=refs(m.ref),main=/^[AB]\s?\d/.test(rf)?rf:m.name||rf;return main&&m.type!=='lane'?t().onto+' '+gname(main):gname(m.name)}
 function target(m){if(m.type==='arrive')return m.name||'';if(m.dest)return t().to+' '+m.dest.replace(/: HU, -/,': Hanau-').replace(/, -/g,', ').split(/[,;]/).map(x=>x.trim()).slice(0,2).join(', ').replace(/^([AB] ?\d+): ?/,'$1 ');const n=[refs(m.ref),m.name].filter(Boolean);return n.length&&m.type!=='lane'?t().onto+' '+n[0]:m.name||''}
 const nice=d=>d<30?0:d<300?Math.round(d/10)*10:d<1000?Math.round(d/50)*50:d;
 const show=d=>{d=nice(d);return d<1000?d+' m':(d/1000).toFixed(d<10000?1:0)+' km'};
@@ -145,7 +153,11 @@ const spoken=d=>{d=nice(d);return d<1000?d+' '+t().m:String(Math.round(d/100)/10
 
 /* ---------- voice ---------- */
 let voices=[];const synth=window.speechSynthesis;if(synth){const f=()=>voices=synth.getVoices();f();synth.addEventListener?.('voiceschanged',f)}
-function say(s,cut){if(cfg.mute||!synth||!s)return;try{if(cut)synth.cancel();const u=new SpeechSynthesisUtterance(s.replace(/\b([AB]) (\d)/g,'$1$2').replace(/Str\./g,'Straße'));u.lang=cfg.lang==='de'?'de-DE':'en-GB';const v=voices.find(v=>v.lang.replace('_','-').startsWith(u.lang))||voices.find(v=>v.lang.startsWith(cfg.lang));if(v)u.voice=v;synth.speak(u)}catch{}}
+const AI={on:false,hold:null,heard:'',reply:'',last:'',ask:null,busy:0,prev:null,wake:false};
+/* one sentence -> pieces, each with its own voice */
+function pieces(s){const main=cfg.lang==='de'?'de-DE':'en-IN',fix=(x,l)=>l==='de-DE'?x.replace(/Str\./g,'Straße').replace(/str\./g,'straße').replace(/\bHbf\b/g,'Hauptbahnhof'):x.replace(/\b(A|B|L|K|St|AB) ?(\d+)\b/g,(_,a,n)=>/^[AB]$/.test(a)&&n.length<4?a+n:a+' '+(n.length>3?n.split('').join(' '):n)).replace(/\bkm\/h\b/g,'kilometres per hour');const o=[];for(const p of s.split(/(\u0002[^\u0003]*\u0003)/)){const g=p[0]===G1,x=p.replace(/[\u0002\u0003]/g,'').trim();if(!x||!/[\p{L}\p{N}]/u.test(x))continue;const l=g?'de-DE':main,q=o.at(-1);if(q&&q[0]===l)q[1]+=' '+fix(x,l);else o.push([l,fix(x.replace(/^[,.]\s*/,''),l)])}return o}
+const plain=s=>String(s||'').replace(/[\u0002\u0003]/g,'');
+function say(s,cut,force){if(!synth||!s||cfg.mute&&!force)return;if(s.trim())AI.last=s;if(AI.on&&!force){AI.hold=s;return}try{if(cut)synth.cancel();const P=s.trim()?pieces(s):[['en-IN',' ']];for(const[l,x]of P){const u=new SpeechSynthesisUtterance(x);u.lang=l;const v=voices.find(v=>v.lang.replace('_','-')===l)||voices.find(v=>v.lang.startsWith(l.slice(0,2)));if(v)u.voice=v;synth.speak(u)}}catch{}}
 
 /* ---------- route ---------- */
 function poly(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push([b/1e5,a/1e5])}return o}
@@ -323,7 +335,7 @@ function begin(r,sim){route=r;S={sim,s:sim?0:null,v:0,fast:1,said:{},off:0,lastF
  S.traf=0;if(NAT)nat('drive',{on:!sim,hgt:cfg.hgt,lang:cfg.lang});$('eye').hidden=!NAT||sim;A.obj.clear();A.shift=0;Object.assign(SG,{t:[],seen:[],lim:null,said:{},k:'',red:null,stop:false});if(!sim){if(!NAT&&cfg.view==='camera'){addEventListener('deviceorientation',onOri);try{window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{})}catch{}
   startCam()}S.watch=navigator.geolocation.watchPosition(onFix,e=>note(e.code===1?'Location is blocked. Allow it in the browser settings.':t().wait),{enableHighAccuracy:true,maximumAge:0,timeout:15000});note(t().wait)}}
 async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});if(mode!=='drive'){s.getTracks().forEach(x=>x.stop());return}video=$('cam');video.srcObject=s;video.hidden=false;await video.play()}catch(e){video=null;$('cam').hidden=true;flash('No camera. Showing a drawn road instead.')}}
-function end(){mode='home';if(NAT)nat('drive',{on:false});A.obj.clear();$('see').hidden=true;$('hud').classList.remove('warn');if(S?.watch!=null)navigator.geolocation.clearWatch(S.watch);removeEventListener('deviceorientation',onOri);$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').srcObject=null;$('cam').hidden=true;video=null;lock?.release?.().catch(()=>{});lock=null;synth?.cancel();S=null;align=false;document.body.classList.remove('big');note('');$('hud').hidden=true;$('opts').hidden=true;$('offer').hidden=true;$('home').hidden=false;recent()}
+function end(){AI.prev=null;AI.ask=null;mode='home';if(NAT)nat('drive',{on:false});A.obj.clear();$('see').hidden=true;$('hud').classList.remove('warn');if(S?.watch!=null)navigator.geolocation.clearWatch(S.watch);removeEventListener('deviceorientation',onOri);$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').srcObject=null;$('cam').hidden=true;video=null;lock?.release?.().catch(()=>{});lock=null;synth?.cancel();S=null;align=false;document.body.classList.remove('big');note('');$('hud').hidden=true;$('opts').hidden=true;$('offer').hidden=true;$('home').hidden=false;recent()}
 async function keepOn(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='drive'){keepOn();if(video)video.play().catch(()=>{})}});
 let nt;function note(s){$('msg').hidden=!s;$('msg').textContent=s||'';clearTimeout(nt)}function flash(s){note(s);nt=setTimeout(()=>note(''),4000)}
@@ -383,7 +395,7 @@ const mine=t=>t.X>(route&&S?.s!=null&&route.base(S.s).mw?-17:-9)&&t.X<11&&t.up>(
 /* a working traffic light overrules stop, give way and priority signs beside it */
 const lit=t=>/^(205|206|301|306)$/.test(t.code)&&[...A.obj.values()].some(o=>o.k===6&&o.light>0&&Math.abs(o.z-t.z)<22&&Math.abs(o.x-t.X)<14);
 function act(t,v,now){if(t.told||!mine(t)||t.z>Math.max(26,v*5))return;const c=t.code,k=(SN[c]||[])[2]||'i';if(k==='x')return;t.told=true;
- SG.seen=SG.seen.filter(e=>e.c!==c);SG.seen.push({c,at:now});if(SG.seen.length>3)SG.seen.shift();const last=SG.said[c]||-1e9;SG.said[c]=now;if(now-last<20000||!cfg.warn)return;if(k==='a'&&v>2&&!(c==='205'&&v<6)&&!(/^103|^105|^625/.test(c)&&v<13))say(signName(c))}
+ SG.seen=SG.seen.filter(e=>e.c!==c);SG.seen.push({c,at:now});AI.sign={c,at:now};if(SG.seen.length>3)SG.seen.shift();const last=SG.said[c]||-1e9;SG.said[c]=now;if(now-last<20000||!cfg.warn)return;if(k==='a'&&v>2&&!(c==='205'&&v<6)&&!(/^103|^105|^625/.test(c)&&v<13))say(signName(c))}
 function setLim(v,t){SG.lim={v,s:S?.s||0,at:performance.now(),cond:(t.sup||0)>1.5};lims=''}
 /* a limit counts from the moment the sign is passed */
 function pass(t,now){if(!mine(t)||t.near>30+(S?.v||0)*.7||t.n<3)return;const c=t.code;if(/^274-/.test(c))setLim(+c.slice(4),t);else if(c==='274.1')setLim(30,t);else if(c==='325.1')setLim(7,t);else if(c==='310')setLim(50,t);else if(c==='330.1')setLim(999,t);else if(/^278-|^282|^274\.2|^311|^325\.2|^330\.2/.test(c)){SG.lim=c==='282'||/^278/.test(c)?{v:0,s:S?.s||0,at:now,end:true}:null;lims=''}}
@@ -391,6 +403,186 @@ function limit(R,s){const b=R.base(s).ms||0,L=SG.lim;if(!L)return {v:b};const tu
 /* traffic lights: warn when it is red and I am still too fast */
 function signal(v,now,T){const de=cfg.lang==='de';if(T&&T.light===1){if(!SG.red||SG.red.id!==T.id)SG.red={id:T.id,since:now};const need=v*1.1+v*v/(2*2.6)+4,hard=v*.6+v*v/(2*5.2)+3;if(now-SG.red.since>300&&v>4){if(T.z<need&&now-SG.redAt>9000){SG.redAt=now;if(cfg.warn){beep(980,2);say(de?'Rote Ampel':'Red light',true)}}SG.stop=T.z<hard}else SG.stop=false}else{SG.stop=false;if(!T)SG.red=null}return SG.stop}
 function signBar(now){const B=$('signs');SG.seen=SG.seen.filter(e=>now-e.at<9000);const k=SG.seen.map(e=>e.c).join();if(k===SG.k)return;SG.k=k;B.innerHTML=SG.seen.map(e=>{const i=SC.indexOf(e.c);return `<span role="img" aria-label="${esc(signName(e.c))}" style="background-position:${-(i%12)*64}px ${-Math.floor(i/12)*64}px"></span>`}).join('')}
+
+/* ---------- assistant ---------- */
+const NUM={first:0,one:0,'1':0,second:1,two:1,'2':1,third:2,three:2,'3':2};
+const POI=[
+ [/petrol|gas station|fuel|filling station|diesel|tankstelle|tank up|refuel/,'petrol station','"amenity"="fuel"'],
+ [/charg(ing|er)|ladestation|ladesäule|\bev\b/,'charging station','"amenity"="charging_station"'],
+ [/parking|car ?park|park the car|place to park|(can|could|should|to) (i |we )?park\b|parkplatz|parkhaus/,'car park','"amenity"="parking"]["access"!~"private|customers|no"'],
+ [/tea|chai|coffee|caf[eé]|starbucks/,'café','"amenity"="cafe"'],
+ [/indian (food|restaurant)|biryani|dosa|curry/,'Indian restaurant','"amenity"~"restaurant|fast_food"]["cuisine"~"indian"'],
+ [/food|eat|restaurant|hungry|lunch|dinner|breakfast|mcdonald|burger/,'place to eat','"amenity"~"^(restaurant|fast_food)$"'],
+ [/toilet|wash ?room|rest ?room|bathroom|\bloo\b|\bwc\b/,'toilet','"amenity"="toilets"'],
+ [/rest (area|stop)|service area|take a break|raststätte/,'rest area','"highway"~"^(rest_area|services)$"'],
+ [/hospital|emergency room|krankenhaus/,'hospital','"amenity"="hospital"'],
+ [/pharmacy|medical (shop|store)|chemist|apotheke/,'pharmacy','"amenity"="pharmacy"'],
+ [/\batm\b|cash machine|cash point|geldautomat/,'cash machine','"amenity"~"^(atm|bank)$"'],
+ [/supermarket|grocer(y|ies)|provision store|\b(rewe|aldi|lidl|edeka)\b/,'supermarket','"shop"="supermarket"'],
+ [/mechanic|garage|car (repair|workshop)|puncture|werkstatt/,'car workshop','"shop"~"^(car_repair|tyres)$"'],
+ [/hotel|lodge|place to stay/,'hotel','"tourism"="hotel"'],
+];
+/* what was asked, from English as spoken in India; works without internet */
+function intent(raw){
+ let s=' '+String(raw||'').toLowerCase().replace(/[’']/g,"'").replace(/[?!,;]|\.(?!\d)/g,' ').replace(/\s+/g,' ').trim()+' ';
+ s=s.replace(/^ (hey|hi|hello|ok|okay) (navi|navy|nabi|navigator|fahrspur|google|siri) /,' ').replace(/ (please|kindly|yaar|na|bro|boss|sir|just|actually) /g,' ').replace(/^ (can|could|will|would) you /,' ').replace(/^ (so|and|ok|okay|hey|then|now|um|uh) (?=\S)/,' ');
+ const q=s.trim(),has=r=>r.test(s);
+ if(!q)return {k:'none'};
+ if(/^(yes|yeah|yep|ya|yah|ha|haan|sure|correct|right|ok|okay|do it|go|go ahead|start|start it|start now|lets go|let's go|that one|fine|yes start|yes go|yes do it)( (yes|please|start|it|go|ahead))*$/.test(q))return {k:'yes'};
+ if(/^(no|nope|nah|not that|wrong|no thanks|no thank you|not now|don't|leave it)( .{0,12})?$/.test(q))return {k:'no'};
+ if(/^(cancel|never ?mind|forget it|nothing)$/.test(q))return {k:'cancel'};
+ if(/^(next|another|another one|next one|other one|show me another)$/.test(q))return {k:'other'};
+ {const m=q.match(/^(?:the |number |option |take |choose )*(first|second|third|one|two|three|[123])(?: one| option)?$/);if(m)return {k:'pick',n:NUM[m[1]]}}
+ if(has(/ (this is|save (this|here|it)( place| location)? as|set (this|here)( place| location)? as|make (this|here)) (my )?(home|house|office|work|work ?place) /))return {k:'savehere',w:/home|house/.test(s)?'home':'work'};
+ {const m=q.match(/^(?:set|save|make|change|my) ?(?:my )?(home|house|office|work|work ?place)(?: address| location)? (?:to|as|is at|is in|is|at) (.+)$/);if(m)return {k:'saveplace',w:/home|house/.test(m[1])?'home':'work',q:tail(raw,m[2])}}
+ if(has(/ (what can you do|help me with|how (do|to) (i )?use|what (all )?can i (say|ask)|commands) /)||q==='help')return {k:'help'};
+ if(has(/ (stop|end|cancel|exit|quit|close|finish) (the |this |my )?(navigation|navigating|route|guidance|trip|drive|driving|directions|journey) /)||/^(stop|exit|quit)$/.test(q))return {k:'end'};
+ if(has(/ (unmute|voice on|sound on|speak again|start (talking|speaking)|turn on (the )?(voice|sound)|(switch|put) on (the )?(voice|sound)) /))return {k:'mute',on:false};
+ if(has(/ (mute|be quiet|shut up|keep quiet|silent|silence|voice off|sound off|stop (talking|speaking)|turn off (the )?(voice|sound)|(switch|put) off (the )?(voice|sound)|don't (talk|speak)) /))return {k:'mute',on:true};
+ if(has(/ (continue|resume|go back to|back to) (with )?(my |the |our )?(old |original |previous |last |first )?(trip|route|journey|destination|navigation|drive) /))return {k:'back'};
+ if(has(/ (red light|traffic (light|signal)|signal) /)&&!has(/ (navigate|take me) /))return {k:'light'};
+ if(has(/ (repeat|say (that|it) again|come again|once (more|again)|pardon|what did you say|again) /)&&q.split(' ').length<7)return {k:'repeat'};
+ if(has(/ (camera) /)&&has(/ (show|switch|open|view|turn|use|put|go|on|off|close) /))return {k:'view',v:/ (off|close|without) /.test(s)?'road':'camera'};
+ if(has(/ (road view|drawn road|3d|three d|3 d|map view|normal view|animation) /))return {k:'view',v:'road'};
+ if(has(/ (full|big|bigger|large|open the|show the|show me the) map | map (bigger|full) /))return {k:'map',v:true};
+ if(has(/ (small|smaller|close the|hide the) map /))return {k:'map',v:false};
+ if(has(/ (last|that|this|which|what|previous) (traffic |road )?sign(board| board)? | sign ?board /)&&!has(/ (navigate|take me) /))return {k:'sign'};
+ if(has(/ speed limit | (max|maximum|allowed|permitted) speed | how fast (can|may|should|am i allowed) | limit here | over ?speed(ing)? | too fast | am i speeding /))return {k:'limit'};
+ if(has(/ (my|current|what) speed | how fast am i /))return {k:'speed'};
+ if(has(/ (avoid|other|another|alternate|alternative|different|faster|quicker|shorter|better) (the |a )?(traffic|jam|route|way|road) | reroute | re route /))return {k:'alt'};
+ if(has(/ (traffic|jam|congestion|accident|road ?works?|stau) /)&&!has(/ (navigate|take me) /))return {k:'traffic'};
+ if(has(/ (which|what|name of the|name of this) (road|street|town|city|village|place|motorway|highway|area) (am|are|is|we|i|this) | where (am i|are we|i am|we are) | my (location|position) /))return {k:'where'};
+ if(has(/ (weather|rain|raining|temperature|snow|snowing|how (cold|hot)|umbrella) /))return {k:'weather',there:/ (there|destination|when i (reach|arrive)) /.test(s)};
+ if(has(/ what('s| is) the time | what time is it | time now | current time /)&&!has(/ (reach|arriv|get there) /))return {k:'clock'};
+ if(has(/ (when|what time|by when) (will|do|can|would|are|am|shall) .*(reach|arriv|get|there|be) | (eta|arrival( time)?) | how (much (more )?time|long|many (more )?(minutes|hours)|much longer) | (time|minutes) (is )?(left|remaining) /))return {k:'eta'};
+ if(has(/ how (far|much distance|many (more )?(kilomet(er|re)s?|kms?)) | (distance|kilomet(er|re)s?|km) (is )?(left|remaining|more) | how much (more )?(left|remaining|far) | remaining distance /))return {k:'far'};
+ if(has(/ (which|what) lane | lane (should|do|to) /))return {k:'lane'};
+ if(has(/ (where (are we|am i) going|what('s| is) (my|the|our) destination) /))return {k:'goal'};
+ if(has(/ (next|coming|upcoming) (turn|turning|step|instruction|direction|exit|move|one) | (where|when|which side|which way|what) (do|should|shall|to|must|have) .*(turn|go|do|take)( now| next)? | left or right | what('s| is)? next | what now /)&&!has(/ (navigate|take me) /))return {k:'next'};
+ if(has(/ (saved|my) (trips|places|routes) /))return {k:'trips'};
+ const near=has(/ (near|nearest|nearby|closest|near by|next|any|some|find|search|look for|where is|where can|i need|i want|i am|i'm|we need|is there|are there|show|on the way|along|around|low on|running) /);
+ const nav=q.match(/^(?:.*?\b)?(?:navigate|navigation|route|directions?|drive|driving|take|bring|drop|guide|show|get|go|going|reach|head|start|travel|lead)(?: (?:me|us|the way|way|a route|route|navigation|driving|directions?|now|back|out|over))*(?: (?:to|towards?|till|until|for|upto|up to|at|in)) (?:the )?(.+)$/)||q.match(/^(?:navigate|take me|bring me|reach|drive me|drop me|go|destination(?: is)?|find|search(?: for)?|look for|where is|visit) (?:the )?(.+)$/)||q.match(/^(?:i|we) (?:want|need|have|would like|wanna|wish) (?:to )?(?:go|reach|drive|visit|get|navigate)(?: to)? (?:the )?(.+)$/);
+ for(const p of POI)if(p[0].test(s)){const said=nav&&nav[1].split(' ').length>4&&!/ near(est|by)? /.test(s);if(!said&&(near||nav||q.split(' ').length<4))return {k:'poi',n:p[1],f:p[2]}}
+ if(nav){const x=nav[1].replace(/ (please|now|fast|quickly|by car)$/,'').trim();
+  if(/^(my )?(home|house|place)$/.test(x))return {k:'saved',w:'home'};if(/^(my |the )?(office|work|work ?place|factory|company)$/.test(x))return {k:'saved',w:'work'};if(/^(trip|navigation|drive|driving)$/.test(x))return {k:'yes'};
+  if(x)return {k:'go',q:tail(raw,x)}}
+ if(/^(go |take me |drive |navigate |i want to go |let's go )?(back )?home$/.test(q))return {k:'saved',w:'home'};
+ if(/^(start|begin) (the )?(navigation|trip|drive|driving|route|journey)$/.test(q))return {k:'yes'};
+ if(/^(thanks|thank you|super|great|nice|good)( .*)?$/.test(q))return {k:'thanks'};
+ const ask=/^(what|who|why|how|when|where|which|is|are|do|does|did|can|should|tell|explain|give|will|am|was|were|say|i|you)\b/.test(q);
+ return ask||q.split(' ').length>7?{k:'chat',q:String(raw).trim()}:{k:'maybe',q:String(raw).trim()}}
+/* the same words with their capitals */
+function tail(raw,x){const w=String(raw).replace(/[?!,;]|\.(?=\s|$)/g,' ').replace(/\s+/g,' ').trim().split(' '),n=x.split(' ').length,low=w.map(y=>y.toLowerCase().replace(/’/g,"'"));for(let i=w.length-n;i>=0;i--)if(low.slice(i,i+n).join(' ')===x)return w.slice(i,i+n).join(' ');return x}
+
+/* how a name sounds, so that "Hanover Strasse" still finds "Hanauer Straße" */
+const snd=x=>String(x||'').toLowerCase().replace(/ß/g,'ss').replace(/ä/g,'e').replace(/ö/g,'o').replace(/ü/g,'u').replace(/\b(strasse|street|strasser|str\.?|straw|strass)\b/g,'str').replace(/strasse\b/g,'str').replace(/tsch|sch|sh/g,'x').replace(/ch|ck|gh|q|c/g,'k').replace(/ph|pf|v|w/g,'f').replace(/tz|ts|z/g,'s').replace(/dt|th|d/g,'t').replace(/b/g,'p').replace(/g/g,'k').replace(/ei|ai|ay|ey|y|igh/g,'i').replace(/eu|äu|oi|oy/g,'oi').replace(/ou|oo|au|ow/g,'o').replace(/ie|ee|ea/g,'i').replace(/h/g,'').replace(/(.)\1+/g,'$1').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b){const n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const like=(a,b)=>{a=snd(a).replace(/ /g,'');b=snd(b).replace(/ /g,'');const n=Math.max(a.length,b.length);return n?1-lev(a,b)/n:0};
+/* how well a found place fits what was heard: every heard word should have a partner */
+function fit(heard,r){const H=snd(heard).split(' ').filter(w=>w&&!/^(in|an|im|am|ter|to|the|str)$/.test(w)),P=snd(r.name+' '+(r.sub||'')).split(' ').filter(Boolean),J=P.concat(P.slice(1).map((w,i)=>P[i]+w));if(!H.length)return 0;let t=0,n=0;for(const h of H){const w=/^\d+$/.test(h)?2:h.length;n+=w;let b=0;for(const p of J)b=Math.max(b,/^\d/.test(h)||/^\d/.test(p)?(h===p?1:0):1-lev(h,p)/Math.max(h.length,p.length));t+=b*w}return t/n}
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let aiT=0;
+function abox(you,me,ms){$('aib').hidden=!(you||me);$('aib').querySelector('small').textContent=you||'';$('aib').querySelector('b').textContent=me||'';if(mode!=='drive'){$('aib').hidden=true;$('aih').textContent=me||you||''}else $('aih').textContent='';clearTimeout(aiT);if(ms)aiT=setTimeout(()=>{$('aib').hidden=true;$('aih').textContent=''},ms)}
+/* the assistant itself always speaks English, only names are German */
+function reply(s,ask){AI.reply=plain(s);AI.ask=ask||null;AI.listenNext=!!ask;abox(AI.heard,AI.reply,ask?15000:Math.max(5000,AI.reply.length*90));say(s,true,true);clearTimeout(AI.lt);if(ask)AI.lt=setTimeout(()=>{if(AI.listenNext)fsSpoke()},Math.max(4000,AI.reply.length*110))}
+window.fsSpoke=()=>{if(AI.listenNext&&AI.ask&&!AI.on){AI.listenNext=false;clearTimeout(AI.lt);setTimeout(()=>{if(AI.ask&&!AI.on)listen()},250)}};
+function hints(){const o=new Set(),R=route;for(const p of[cfg.home,cfg.work])if(p)o.add(p.name);for(const r of AI.trips||[]){o.add(r.title);const c=(r.sub||'').replace(/^.*\d{5}\s*/,'');if(c)o.add(c)}if(R)for(const g of R.seg)if(g.name)o.add(g.name);return [...o].filter(Boolean).slice(0,90)}
+function listen(){if(!NAT)return;if(AI.on){nat('listenEnd');return}AI.on=true;AI.hold=null;AI.listenNext=false;AI.id=(AI.id||0)+1;$('offer').hidden||(AI.offer=true);document.body.classList.add('hear');abox('','Listening');nat('listen',{names:hints()});clearTimeout(AI.to);AI.to=setTimeout(()=>AI.on&&fsHeard('',true),20000)}
+window.fsHeard=(x,done,seg)=>{if(!done){if(AI.on&&x)abox(x,'');return}if(!AI.on)return;AI.on=false;clearTimeout(AI.to);document.body.classList.remove('hear');AI.heard=x||'';AI.seg=seg||null;const h=AI.hold;AI.hold=null;
+ if(h)say(h,true);
+ if(!x){AI.ask=null;abox('','I did not hear anything',3000);return}
+ const id=AI.id;answer(x).catch(e=>{console.warn(e);if(id===AI.id)reply('Sorry, that did not work. Please try again.')})};
+window.fsWake=()=>{if(!AI.on&&!AI.busy)listen()};
+/* the German ear hears the same recording again, only the part with the place */
+let ag=null;window.fsAgain=x=>{ag&&ag(x||'')};
+function german(q){const n=q.trim().split(/\s+/).length,g=AI.seg,from=g&&g.length>=n&&g.at(-1)[1]>0?Math.max(0,g[g.length-n][1]-.12):0;return new Promise(ok=>{const k=setTimeout(()=>ok(''),4500);ag=x=>{clearTimeout(k);ag=null;ok(from>0?x:x.replace(/^.*?\b(to|tu|zu|zum|zur|two|nach|du|tuh)\s+/i,''))};nat('again',{from,names:hints()})})}
+async function photon(q){const j=await(await timed('https://photon.komoot.io/api/?limit=6&lang=de&q='+encodeURIComponent(q)+(here?`&lon=${here[0]}&lat=${here[1]}`:''),7000)).json();return j.features.map(f=>{const p=f.properties;return {name:p.name||[p.street,p.housenumber].filter(Boolean).join(' '),sub:[p.name&&p.street?[p.street,p.housenumber].filter(Boolean).join(' '):'',p.postcode,p.city].filter(Boolean).join(' ')||p.state||'',ll:f.geometry.coordinates}})}
+const spot=()=>{if(S&&route)return S.sim||!S.ll?route.toLL(route.raw(S.s||0)):S.ll;return here};
+const km=(a,b)=>Math.hypot((a[0]-b[0])*Math.cos(a[1]*RAD)*111320,(a[1]-b[1])*110540);
+const mins=t=>{const m=Math.max(1,Math.round(t/60)),h=Math.floor(m/60),r=m%60;return h?`${h} hour${h>1?'s':''}${r?` ${r} minute${r>1?'s':''}`:''}`:`${m} minute${m>1?'s':''}`};
+const dist=d=>{d=nice(d);return d<1000?`${Math.max(10,d)} metres`:`${d<20000?Math.round(d/100)/10:Math.round(d/1000)} kilometres`};
+const clock=d=>d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?([ap])\.?m\.?/i,(_,a)=>' '+a.toUpperCase()+'M');
+const town=r=>(r.sub||'').replace(/^.*?\d{5}\s*/,'').trim();
+const full=r=>{const c=town(r);return de(r.name)+(c&&!r.name.includes(c)?' in '+de(c):'')};
+
+/* find the place that was meant */
+const ger=q=>String(q||'').replace(/\b(the )?(central|main) (railway |train |bus )?station\b/gi,'Hauptbahnhof').replace(/\b(railway|train|rail) ?way? ?station\b|\b(railway|train) station\b/gi,'Bahnhof').replace(/\bbus (stand|station)\b/gi,'Busbahnhof').replace(/\bairport\b/gi,'Flughafen').replace(/\bmunich\b/gi,'München').replace(/\bcologne\b/gi,'Köln').replace(/\bnuremberg\b/gi,'Nürnberg').replace(/\b(town|city) hall\b/gi,'Rathaus').replace(/\bstreet\b/gi,'Straße').replace(/\b(house )?number (?=\d)/gi,'');
+async function seek(q){const de1=NAT&&AI.seg!==undefined?ger(await german(q)):'',V=[...new Set([de1,ger(q)].map(x=>(x||'').trim()).filter(Boolean))],best=r=>Math.max(...V.map((v,i)=>fit(v,r)-(i&&V.length>1?.03:0)));AI.v=V;
+ const own=[];for(const[w,p]of[['home',cfg.home],['work',cfg.work]])if(p)own.push({...p});for(const r of AI.trips=await Trips.all())own.push({name:r.title,sub:r.sub,ll:r.dest,trip:r});
+ const o=own.map(r=>({...r,m:Math.max(best(r),...V.map(v=>like(v,r.name)))})).sort((a,b)=>b.m-a.m)[0];if(o&&o.m>.8)return [o];
+ if(!navigator.onLine)return o&&o.m>.62?[o]:null;
+ here=spot()||here||await pos(6000).catch(()=>here);
+ let L=[];const add=async f=>{try{for(const r of await f()){if(r.name&&!L.some(x=>x.name===r.name&&km(x.ll,r.ll)<400))L.push({...r,m:best(r)})}}catch(e){console.warn(e)}},top=()=>Math.max(0,...L.map(r=>r.m));
+ await add(()=>search(V[0]));if(top()<.8&&V[1]){await wait(L.length?0:700);await add(()=>search(V[1]))}if(top()<.8)for(const v of V)await add(()=>photon(v));
+ if(o&&o.m>.7)L.push(o);return L.filter(r=>r.m>.42).sort((a,b)=>b.m-a.m||0).sort((a,b)=>{const d=b.m-a.m;return Math.abs(d)>.08||!here?d:km(here,a.ll)-km(here,b.ll)}).slice(0,3)}
+
+async function travel(r,stop){ /* start or change the drive */
+ if(mode==='drive'&&S){const me=S,old=route,j=await quick(r);if(S!==me)return;if(!j)return reply('I could not find a route to '+de(r.name)+(navigator.onLine?'.':' without internet.'));
+  if(stop){AI.prev=AI.prev||{name:old.title,sub:old.sub||'',ll:old.dest||old.pts.at(-1),pack:old.pack}}else if(stop!==null)AI.prev=null;
+  j.sub=r.sub;swap(j);if(!stop&&r.name&&!S.sim)keep(j).catch?.(()=>{});return reply(`Going to ${de(r.name)}. ${dist(j.len)}, ${mins(j.dur+j.delay())}.`+(stop?' Say continue my trip, when you are done.':''))}
+ if(r.trip){await openTrip(r.trip)}else{start0=null;await choose(r)}
+ if(mode!=='plan')return reply('I could not find a route to '+de(r.name)+'. '+(here?'':'There is no GPS position yet.'));
+ const R=route;reply(`${de(r.name)}, ${dist(R.len)}, ${mins(R.dur+Math.min(R.delay(),7200))}. Shall I start?`,{yes:()=>{begin(R,false);say('Okay. Drive safely.',true,true)},no:()=>reply('Okay.')})}
+async function quick(r){let j=null;try{if(navigator.onLine)j=await getRoute(spot(),r.ll,S.sim?null:S.course,8000)}catch{}const P=r.pack||route.pack;if(!j&&P)try{j=P.route(spot(),r.ll,null)}catch{}if(!j)return null;const C=j.routes.map((_,i)=>new Route(one(j,i),r.name,r.ll));C.forEach(c=>c.match(Traf.ev));const q=C.sort((a,b)=>a.dur+a.delay()-b.dur-b.delay())[0];if(P)q.attach(P);return q}
+function offerPlace(L,i,stop){const r=L[i],inf=spot()&&!r.trip?', '+dist(r.ahead??km(spot(),r.ll))+(r.ahead!=null?' ahead':' away'):'';
+ const go=()=>travel(r,stop),more=L.length>i+1;
+ reply((i?'What about ':stop?'I found ':'Do you mean ')+(stop&&!i&&!r.own?de(r.name):full(r))+inf+(stop?'. Shall we go there?':'?'),{yes:go,no:()=>more?offerPlace(L,i+1,stop):reply(stop?'Okay, I have no other one.':'Okay. Please say the place again, with the town.'),pick:n=>L[n]?travel(L[n],stop):go()})}
+
+async function nearby(n,f){if(!navigator.onLine)return reply(`I need internet to look for a ${n}.`);const drive=mode==='drive'&&S&&route;const at=spot()||(here=await pos(6000).catch(()=>null));if(!at)return reply('There is no GPS position yet.');
+ const R=route,s=S?.s||0;abox(AI.heard,`Looking for a ${n}`);
+ const ask=async ar=>{const j=await(await timed('https://overpass-api.de/api/interpreter',12000,{method:'POST',body:new URLSearchParams({data:`[out:json][timeout:10];nwr[${f}](around:${ar});out center tags 60;`})})).json();return j.elements.map(e=>{const t=e.tags||{},ll=[e.lon??e.center?.lon,e.lat??e.center?.lat];return {name:t.name||t.brand||t.operator||'',own:!(t.name||t.brand||t.operator),sub:[t['addr:postcode'],t['addr:city']].filter(Boolean).join(' '),ll}}).filter(e=>e.ll[0]!=null)};
+ let L=[];if(drive){const p=[];for(let d=s+300;d<Math.min(R.len,s+25000);d+=700)p.push(R.toLL(R.raw(d)));if(p.length)L=(await ask('900,'+p.map(q=>q[1].toFixed(5)+','+q[0].toFixed(5)).join(','))).map(e=>{const m=R.near(e.ll,s,R.len);return {...e,ahead:Math.max(0,m.s-s)+m.d,c:m.s-s+m.d*4}}).filter(e=>e.ahead>200).sort((a,b)=>a.c-b.c)}
+ if(!L.length)L=(await ask(`6000,${at[1].toFixed(5)},${at[0].toFixed(5)}`)).map(e=>({...e,c:km(at,e.ll)})).sort((a,b)=>a.c-b.c);
+ if(!L.length)return reply(`I found no ${n} near here.`);
+ L=L.slice(0,3).map(e=>({...e,name:e.name||n[0].toUpperCase()+n.slice(1)}));offerPlace(L,0,drive?true:false)}
+
+/* the next thing to do, in words */
+function nextSay(){const R=route,[m,n]=next(R,S.s||0);if(!m)return 'Just follow the road.';const d=m.d-(S.s||0),x=m.type==='lane'?sentence(m,true):[sentence(m,true),saidTarget(m)].filter(Boolean).join(' ');if(m.type==='arrive')return `Your destination is in ${dist(d)}.`;return `In ${dist(d)}, ${x[0].toLowerCase()+x.slice(1)}.`}
+const WX=c=>c===0?'clear sky':c<3?'partly cloudy':c===3?'cloudy':c<50?'foggy':c<60?'light drizzle':c<70?'rain':c<80?'snow':c<83?'rain showers':c<87?'snow showers':'thunderstorms';
+const facts=()=>{const o=[`Time ${clock(new Date())}.`];if(S&&route){const s=S.s||0;o.push(`Driving to ${route.title} ${route.sub||''}.`,`${dist(route.len-s)} and ${mins(route.timeLeft(s)+Math.min(route.delay(s),7200))} left.`,`Next: ${plain(nextSay())}`)}else o.push('Not driving now.');return o.join(' ')};
+let tk=null;window.fsThink=x=>{tk&&tk(x)};
+const think=q=>new Promise(ok=>{const k=setTimeout(()=>{tk=null;ok(null)},15000);tk=x=>{clearTimeout(k);tk=null;ok(x)};nat('think',{q,facts:facts()})});
+
+async function answer(x){AI.busy=1;try{const A0=AI.ask;AI.ask=null;AI.listenNext=false;const I=intent(x);AI.k=I.k;await act2(I,x,A0,0)}finally{AI.busy=0}}
+async function act2(I,x,A0,deep){const drive=mode==='drive'&&S&&route,R=route,s=S?.s||0,need='Tell me a destination first. For example, navigate to '+de('Hanau')+'.';
+ if(A0){if(I.k==='yes')return A0.yes();if(I.k==='no'||I.k==='other')return A0.no();if(I.k==='cancel')return reply('Okay.');if(I.k==='pick')return A0.pick?A0.pick(I.n):A0.yes()}
+ switch(I.k){
+ case 'yes':if(!$('offer').hidden){$('offy').click();return reply('Okay, taking the new route.')}if(mode==='plan'){begin(route,false);return say('Okay. Drive safely.',true,true)}return reply(drive?'Okay.':need);
+ case 'no':case 'cancel':case 'other':$('offer').hidden=true;return reply('Okay.');
+ case 'thanks':return reply('You are welcome.');
+ case 'pick':return reply(need);
+ case 'help':return reply('You can say: navigate to a place, take me home, find a petrol station, how much time is left, what is the speed limit, any traffic ahead, repeat, mute, or stop navigation.');
+ case 'end':if(drive){end();return reply('Navigation stopped.')}if(mode==='plan'){$('back1').click();return reply('Okay.')}return reply('Navigation is not running.');
+ case 'mute':cfg.mute=I.on;save();muteIcon();return reply(I.on?'Okay, I will be quiet. Warnings still beep.':'Okay, I will speak again.');
+ case 'repeat':return drive?reply(nextSay()):reply(AI.last&&plain(AI.last)!==''?AI.last:need);
+ case 'next':case 'lane':return drive?reply(nextSay()):reply(need);
+ case 'goal':return drive||mode==='plan'?reply('We are going to '+full({name:R.title,sub:R.sub})+'.'):reply(need);
+ case 'eta':case 'far':{if(!drive&&mode!=='plan')return reply(need);const t=R.timeLeft(s)+Math.min(R.delay(s),7200);return reply(I.k==='eta'?`${mins(t)} left. You will arrive at ${clock(new Date(Date.now()+t*1000))}.`:`${dist(R.len-s)} left, about ${mins(t)}.`)}
+ case 'speed':return drive?reply(`You are driving ${Math.round((S.sim?S.v:S.gpsV||0)*3.6)} kilometres per hour.`):reply('We are not driving now.');
+ case 'limit':{if(!drive)return reply('I can tell you the speed limit while we are driving.');const l=limit(R,s),v=Math.round((S.sim?S.v:S.gpsV||0)*3.6);if(!l.v)return reply('I do not know the limit here. Please look at the signs.');if(l.v>=900)return reply('There is no speed limit here. 130 is recommended.');return reply(`The limit is ${l.v}${l.cam?', from the last sign':''}. You are driving ${v}${v>l.v+3?', that is too fast':''}.`)}
+ case 'light':{const T=[...A.obj.values()].filter(o=>o.k===6&&o.light>0).sort((a,b)=>a.z-b.z)[0];return reply(T?`The light ahead is ${['','red','yellow','green'][T.light]}. Please check it yourself.`:'I do not see a traffic light now.')}
+ case 'sign':{const c=AI.sign;return reply(c&&performance.now()-c.at<180000?`The last sign was: ${signEn(c.c)}.`:'I have not seen a sign in the last minutes.')}
+ case 'where':{const p=spot()||(here=await pos(6000).catch(()=>null));let a='';if(drive){const g=R.segAt(s),n=[refs(g.ref),g.name].filter(Boolean)[0];if(n)a='You are on '+gname(n)}if(p&&navigator.onLine)try{const j=await(await timed(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=de&lat=${p[1]}&lon=${p[0]}`,6000)).json(),q=j.address||{},c=q.city||q.town||q.village||q.municipality;if(!a&&q.road)a='You are on '+gname(q.road);if(c)a+=(a?', in ':'You are in ')+de(c)}catch{}return reply(a?a+'.':p?'I need internet to tell you the place.':'There is no GPS position yet.')}
+ case 'traffic':{if(!drive&&mode!=='plan')return reply(need);if(!navigator.onLine)return reply('There is no internet now, so I have no live traffic.');if(Date.now()-Traf.at>120000)try{await loadTraffic([R]);R.match(Traf.ev)}catch{}const E=(R.ev||[]).filter(e=>e.b>s&&e.k!=='works').sort((a,b)=>a.a-b.a),W=(R.ev||[]).filter(e=>e.b>s&&e.k==='works').length;if(!E.length)return reply((W?`No traffic jam on our route, but ${W} roadwork${W>1?'s':''}.`:'No traffic jam is reported on our motorways.')+(cfg.tkey?'':' I cannot see traffic in towns.'));const e=E[0];return reply(`${kind0(e.k)}${e.road?' on '+gname(e.road):''} in ${dist(Math.max(0,e.a-s))}${e.min?`, about ${e.min} minutes delay`:''}.${E.length>1?` And ${E.length-1} more after that.`:''}`)}
+ case 'alt':{if(!drive)return reply(need);if(!navigator.onLine)return reply('I need internet for another route.');try{await loadTraffic([R]);R.match(Traf.ev)}catch{}const j=await getRoute(spot(),R.dest||R.pts.at(-1),S.sim?null:S.course,8000),C=j.routes.map((_,i)=>new Route(one(j,i),R.title,R.dest));C.forEach(c=>c.match(Traf.ev));const now=R.timeLeft(s)+R.delay(s),B=C.sort((a,b)=>a.dur+a.delay()-b.dur-b.delay()),b=B.find(c=>Math.abs(c.len-(R.len-s))>400);if(!b)return reply('I found no other sensible route. This one is the best now.');const w=now-b.dur-b.delay(),v=b.seg.filter(g=>g.b-g.a>900).sort((a,c)=>c.b-c.a-a.b+a.a)[0];b.sub=R.sub;return reply(`There is another route${v&&(refs(v.ref)||v.name)?' over '+gname(refs(v.ref)||v.name):''}. It is ${Math.abs(w)<60?'about the same time':w>0?mins(w)+' faster':mins(-w)+' slower'}. Shall I take it?`,{yes:()=>{if(!S)return;if(R.pack)b.attach(R.pack);swap(b);reply('Okay, new route.')},no:()=>reply('Okay, we stay on this route.')})}
+ case 'back':{const p=AI.prev;if(!p)return reply(drive?'We are already on your trip.':need);AI.prev=null;return travel(p,null)}
+ case 'view':cfg.view=I.v;save();$('view').value=I.v;return reply(I.v==='camera'?'Showing the camera.':'Showing the drawn road.');
+ case 'map':document.body.classList.toggle('big',I.v);return reply('Okay.');
+ case 'clock':return reply('It is '+clock(new Date())+'.');
+ case 'trips':{const L=await Trips.all();if(!L.length)return reply('You have no saved trips yet.');return reply('Your saved trips are: '+L.sort((a,b)=>b.at-a.at).slice(0,4).map(r=>de(r.title)).join(', ')+'.')}
+ case 'weather':{const p=I.there&&route?.dest||spot()||(here=await pos(6000).catch(()=>null));if(!p||!navigator.onLine)return reply('I need internet for the weather.');const j=await(await timed(`https://api.open-meteo.com/v1/forecast?latitude=${p[1].toFixed(3)}&longitude=${p[0].toFixed(3)}&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_hours=4&timezone=auto`,7000)).json(),c=j.current,pr=Math.max(0,...(j.hourly?.precipitation_probability||[]));return reply(`${I.there?'At the destination it is':'It is'} ${Math.round(c.temperature_2m)} degrees, ${WX(c.weather_code)}. The chance of rain in the next hours is ${pr} percent.`+(c.temperature_2m<=3?' The road can be icy.':''))}
+ case 'savehere':{const p=spot()||await pos(8000).catch(()=>null);if(!p)return reply('There is no GPS position yet.');cfg[I.w]={name:I.w==='home'?'Home':'Work',sub:'',ll:p};save();return reply(`Saved this place as your ${I.w}.`)}
+ case 'saveplace':{abox(AI.heard,'Searching');const L=await seek(I.q);if(!L?.length)return reply('I could not find that place. Please say the street and the town.');const r=L[0];return reply(`Save ${full(r)} as your ${I.w}?`,{yes:()=>{cfg[I.w]={name:r.name,sub:r.sub,ll:r.ll};save();reply('Saved.')},no:()=>reply('Okay, not saved.')})}
+ case 'saved':{const p=cfg[I.w];return p?travel(p):reply(`I do not know your ${I.w} yet. Say: set my ${I.w} to, and then the street and the town.`)}
+ case 'poi':return nearby(I.n,I.f);
+ case 'go':case 'maybe':{abox(AI.heard,'Searching');const L=await seek(I.q);if(!L)return reply('There is no internet now. I can only open your saved trips.');if(!L.length)return I.k==='maybe'?chat(x,A0,deep):reply('I could not find '+de(AI.v[0])+'. Please say the street and the town.');
+  const a=L[0];if(a.m>=(I.k==='maybe'?.86:.8)&&(!drive)&&(!L[1]||a.m-L[1].m>.06||L[1].name!==a.name||!town(L[1])))return travel(a);if(I.k==='maybe'&&a.m<.7)return chat(x,A0,deep);return offerPlace(L,0,false)}
+ default:return chat(x,A0,deep)}}
+/* anything else goes to the language model inside the iPhone, if it has one */
+async function chat(x,A0,deep){abox(AI.heard,'Thinking');const a=NAT?await think(x):null;if(!a)return reply('Sorry, I did not understand that. Say help, to hear what I can do.');const m=a.match(/\bDO:\s*(.+)/i);if(m&&!deep){const I=intent(m[1]);if(!/chat|maybe|none/.test(I.k)){AI.k=I.k;AI.seg=undefined;return act2(I,m[1],A0,1)}}if(m)return reply('Sorry, I did not understand that. Say help, to hear what I can do.');reply(a.replace(/[*_#`]/g,'').trim().slice(0,400))}
+const kind0=k=>KIND.en[k]||'Warning',signEn=c=>{const l=cfg.lang;cfg.lang='en';try{return signName(c)}finally{cfg.lang=l}};
+setTimeout(()=>{if(NAT)Trips.all().then(L=>AI.trips=L)},500);
 
 /* ---------- 3D world ---------- */
 const D3=()=>window.V3&&V3.ready;let sunAt=0,sunNow=[.6,2.6],lastV=0,brk=0;
@@ -481,7 +673,7 @@ function panel(R,s,m,n){const d=m.d-s,k=[m.d,m.type,cfg.lang,n?.d,R.title,d>40].
  put('spd',String(Math.round((S.sim?S.v:S.gpsV||0)*3.6)));const left=R.timeLeft(s)+Math.min(R.delay(s),7200),e=new Date(Date.now()+left*1000);put('eta',e.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));put('rem',`${show(R.len-s)}, ${Math.max(1,Math.round(left/60))} min`)}
 let lims='';function extras(R,s){const q=limit(R,s),v=(S.sim?S.v:S.gpsV||0)*3.6,l=q.v&&q.v<999?String(q.v):'',ck=l+(q.cam?'c':'')+(q.cond?'d':'');if(ck!==lims){lims=ck;$('lim').hidden=!l;$('lim').textContent=l;$('lim').className=(q.cam?'cam':'')+(q.cond?' cond':'')}$('hud').classList.toggle('fast',!!l&&v>q.v+5);if(q.cam&&l&&!q.cond&&v>q.v+9&&cfg.warn&&SG.lim&&!SG.lim.beep&&performance.now()-SG.lim.at>2500){SG.lim.beep=true;beep(620,2)}
  const up=(R.ev||[]).filter(e=>e.b>s),e=up.find(e=>e.k!=='works'&&e.a-s<15000)||up.find(e=>e.a-s<3000),J=$('jam');J.hidden=!e;if(e){const d=e.a-s;put('jam',evText(e)+(d>0?' in '+show(d):''));S.told??=new Set();const id=e.k+Math.round(e.a/500);if(e.k!=='works'&&d<6000&&d>0&&!S.told.has(id)){S.told.add(id);say(t().in(spoken(d))+kind(e.k).toLowerCase()+(e.min?(cfg.lang==='de'?`, ${e.min} Minuten Verzögerung`:`, ${e.min} ${e.min===1?'minute':'minutes'} delay`):''))}}}
-function talk(R,s,m,n){const v=Math.max(S.v,3),d=m.d-s,id=Math.round(m.d);const st=S.said[id]||0,near=Math.max(28,v*4.500),mid=Math.max(170,v*15),far=v>22?1600:0;const body=[sentence(m),target(m)].filter(Boolean).join(' ');
+function talk(R,s,m,n){const v=Math.max(S.v,3),d=m.d-s,id=Math.round(m.d);const st=S.said[id]||0,near=Math.max(28,v*4.500),mid=Math.max(170,v*15),far=v>22?1600:0;const body=[sentence(m,true),saidTarget(m)].filter(Boolean).join(' ');
  const low=x=>m.type==='arrive'&&x===body?(cfg.lang==='de'?'erreichen Sie Ihr Ziel':'you will reach your destination'):x[0].toLowerCase()+x.slice(1);if(m.type==='lane'){if(d<mid&&st<1){S.said[id]=3;const ok=m.lanes.map((l,i)=>l.valid?i:-1).filter(i=>i>=0),N=m.lanes.length,p=ok.length>1?'':ok[0]===0?['left','linke']:ok[0]===N-1?['right','rechte']:['middle','mittlere'];say(p?(cfg.lang==='de'?`Bitte ${p[1]} Spur`:`Use the ${p[0]} lane`):'')}return}
  if(d<near&&st<3){S.said[id]=3;say(body+(n&&n.d-m.d<180&&n.type!=='arrive'?'. '+t().then+low(sentence(n)):''),true)}
  else if(d<mid&&d>near*1.4&&st<2){S.said[id]=2;say(t().in(spoken(d))+low(body))}
@@ -550,11 +742,12 @@ function muteIcon(){$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" st
 $('mute').onclick=()=>{cfg.mute=!cfg.mute;if(cfg.mute)synth?.cancel();save();muteIcon()};
 const save=()=>store.set('cfg',cfg);
 $('set').onclick=()=>{if(!S.sim&&S.v>3){flash('Stop the car before changing settings');return}align=true;fillOpts();$('opts').hidden=false};
-function fillOpts(){$('fov').value=135-cfg.fov;$('hgt').value=cfg.hgt;$('lang').value=cfg.lang;$('view').value=cfg.view;$('tkey').value=cfg.tkey||'';$('warn').value=cfg.warn;$('hgt2').value=cfg.hgt;$('camo').hidden=!(cfg.view==='camera'&&video)}
+function fillOpts(){$('fov').value=135-cfg.fov;$('hgt').value=cfg.hgt;$('lang').value=cfg.lang;$('view').value=cfg.view;$('tkey').value=cfg.tkey||'';$('warn').value=cfg.warn;$('wake').value=cfg.wake||'';$('hgt2').value=cfg.hgt;$('camo').hidden=!(cfg.view==='camera'&&video)}
 $('eye').onclick=()=>{cfg.view=cfg.view==='camera'?'road':'camera';save();$('view').value=cfg.view};
 $('warn').onchange=e=>{cfg.warn=e.target.value;save()};$('hgt2').onchange=e=>{cfg.hgt=+e.target.value;save();nat('height',{hgt:cfg.hgt})};
-$('mic').onclick=()=>{$('q').placeholder='Listening';nat('listen',{lang:cfg.lang})};window.fsHeard=(x,done)=>{if(x)$('q').value=x;if(done){$('q').placeholder='Street and town';if(x)$('find').requestSubmit()}};
-if(NAT){document.documentElement.classList.add('nat');$('mic').hidden=false;$('warnl').hidden=$('hgtl').hidden=false}
+$('mic').onclick=()=>listen();$('ask').onclick=()=>listen();$('wake').onchange=e=>{cfg.wake=e.target.value;save();nat('wake',{on:!!cfg.wake})};
+if(NAT&&cfg.wake)nat('wake',{on:true});
+if(NAT){$('wakel').hidden=false;$('ask').hidden=false;document.documentElement.classList.add('nat');$('mic').hidden=false;$('warnl').hidden=$('hgtl').hidden=false}
 $('view').onchange=e=>{cfg.view=e.target.value;save();if(S&&!S.sim&&!NAT){if(cfg.view==='camera'){addEventListener('deviceorientation',onOri);try{window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{})}catch{}startCam().then(fillOpts)}else{$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').hidden=true;video=null;fillOpts()}}};
 $('tkey').onchange=e=>{cfg.tkey=e.target.value.trim();Traf.at=0;save()};
 $('fov').oninput=e=>{cfg.fov=135-e.target.value;save()};$('hgt').oninput=e=>{cfg.hgt=+e.target.value;save()};$('lang').onchange=e=>{cfg.lang=e.target.value;save()};
@@ -563,6 +756,6 @@ let dr=null;cv.onpointerdown=e=>{if(align)dr=[e.clientX,e.clientY,cfg.tx,cfg.ty]
 if(!NAT&&(framed||!isSecureContext)){$('note').hidden=false;$('note').textContent='This is the demo copy: watch the simulated drive below. Live GPS, search and offline trips need the page on its own web address.';$('find').hidden=true}
 else{recent();const sh=x=>$('shell').textContent=x,alone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;if(NAT)sh('The camera helps, but it can miss things. Watch the road, not the phone.');else if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>sh(alone?'The app is stored on this phone and opens without internet.':'Tap Share, then Add to Home Screen. Open Fahrspur from there before you save trips.')).catch(()=>sh('Offline start is not set up: sw.js is missing next to this page.'))}
 if(window.V3)V3.init($('w3'));
-window.__fs={SG,limit,signName,A,cfg,Pack,Trips,tilePack,getS:()=>S,traffic,Traf,open:openTrip,setS:x=>{S.s=x;S.hd=null},pj:(...a)=>pj(...a),view:()=>[W,H,cx,cy,foc],Route,get S(){return S},get route(){return route},ori};
+window.__fs={AI,getMode:()=>mode,setHere:x=>here=x,intent,pieces,fit,like,listen,saidTarget,sentence,answer,plain,SG,limit,signName,A,cfg,Pack,Trips,tilePack,getS:()=>S,traffic,Traf,open:openTrip,setS:x=>{S.s=x;S.hd=null},pj:(...a)=>pj(...a),view:()=>[W,H,cx,cy,foc],Route,get S(){return S},get route(){return route},ori};
 }
 </script></body></html>

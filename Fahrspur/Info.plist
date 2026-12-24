@@ -20,7 +20,7 @@
 <key>UIBackgroundModes</key><array><string>location</string><string>audio</string></array>
 <key>NSCameraUsageDescription</key><string>The camera finds your lane and the cars around you. Pictures stay on this phone and are not stored.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>Your position is needed to guide you along the route.</string>
-<key>NSMicrophoneUsageDescription</key><string>So that you can say your destination.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>Turns your spoken destination into text.</string>
+<key>NSMicrophoneUsageDescription</key><string>So that you can talk to the assistant and say your destination.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the assistant into text.</string>
 <key>NSMotionUsageDescription</key><string>Measures how the phone is tilted in its holder.</string>
 </dict></plist>

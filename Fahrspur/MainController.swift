@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import AVFoundation
+import Speech
 
 /// Camera picture at the back, the navigation page (transparent) in front of it.
 final class MainController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
@@ -9,6 +10,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let place = Place()
     private let voice = Voice()
     private let ears = Ears()
+    private let brain = Brain()
     private var loaded = false
 
     override var prefersStatusBarHidden: Bool { true }
@@ -47,7 +49,17 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         }
         place.onError = { [weak self] code in self?.js("window.__geo&&__geo.err(\(code))") }
         place.onSpeed = { [weak self] v in self?.eyes.speed = v }
-        ears.onText = { [weak self] text, done in self?.js("window.fsHeard&&fsHeard(\(quote(text)),\(done))") }
+        ears.onText = { [weak self] text, done, words in
+            let w = "[" + words.map { "[\(quote($0.0)),\($0.1)]" }.joined(separator: ",") + "]"
+            self?.js("window.fsHeard&&fsHeard(\(quote(text)),\(done),\(w))")
+        }
+        ears.onAgain = { [weak self] text in self?.js("window.fsAgain&&fsAgain(\(quote(text)))") }
+        ears.onWake = { [weak self] in self?.voice.beep(1200, 1); self?.js("window.fsWake&&fsWake()") }
+        ears.onOpen = { [weak self] on in self?.voice.micOpen = on }
+        voice.onQuiet = { [weak self] in self?.js("window.fsSpoke&&fsSpoke()") }
+        voice.hearing = { [weak self] in self?.ears.active ?? false }
+        Net.start()
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.voice.refresh() }
     }
 
     override func viewDidLayoutSubviews() {
@@ -78,6 +90,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         guard let out = e["FS_OUT"], let pic = e["FS_PIC"], let src = e["FS_JS"], let code = try? String(contentsOfFile: src, encoding: .utf8) else { return }
         DispatchQueue.global().async {
             let seen = Eyes().check(pic, pitch: 0.035)
+            let v = AVSpeechSynthesisVoice.speechVoices().filter { ["en-IN", "de-DE"].contains($0.language) }.map { "\($0.language) \($0.name) \($0.quality.rawValue) \($0.identifier)" }
+            let speech = ["voices: " + v.joined(separator: ", "), "chosen: \(Voice.pick("en-IN")?.name ?? "-") \(Voice.pick("de-DE")?.name ?? "-")",
+                          "ears: " + ["en-IN", "de-DE"].map { i in let r = SFSpeechRecognizer(locale: Locale(identifier: i)); return "\(i) \(r != nil) on phone \(r?.supportsOnDeviceRecognition ?? false)" }.joined(separator: ", "),
+                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)"].joined(separator: "\n")
+            try? speech.write(toFile: out + "/speech.txt", atomically: true, encoding: .utf8)
             try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
             DispatchQueue.main.async {
                 self.web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { r in
@@ -124,7 +141,14 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
         case "listen":
             voice.stop()
-            ears.listen(b["lang"] as? String ?? "en")
+            ears.listen(b["names"] as? [String] ?? [])
+        case "listenEnd": ears.finish()
+        case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
+        case "wake": ears.handsFree(b["on"] as? Bool ?? false)
+        case "think":
+            brain.ask(b["q"] as? String ?? "", b["facts"] as? String ?? "") { [weak self] t in
+                self?.js("window.fsThink&&fsThink(\(t.map(quote) ?? "null"))")
+            }
         default: break
         }
     }
