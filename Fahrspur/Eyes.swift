@@ -175,6 +175,26 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         return bh
     }
 
+    /// How much a picture looks along a road: lane lines in its lower middle. Used to choose between street pictures.
+    func along(_ g: CGImage, _ done: @escaping (Float) -> Void) {
+        q.async {
+            if self.laneModel == nil { let c = MLModelConfiguration(); c.computeUnits = .all; self.laneModel = Self.net("LaneNet", c) }
+            var n: Float = 0
+            if let m = self.laneModel {
+                let r = VNCoreMLRequest(model: m); r.imageCropAndScaleOption = .scaleFill
+                try? VNImageRequestHandler(cgImage: g, options: [:]).perform([r])
+                if let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 2 * 640 * 384 {
+                    let v = MLShapedArray<Float>(converting: a).scalars
+                    // lines in the left half that lean right and lines in the right half that lean left meet in the middle: count both halves
+                    var l: Float = 0, e: Float = 0
+                    for y in stride(from: 200, to: 384, by: 2) { for x in stride(from: 60, to: 580, by: 2) where v[y * 640 + x] > 0.5 { if x < 320 { l += 1 } else { e += 1 } } }
+                    n = min(l, e) * 2 + max(l, e) * 0.5
+                }
+            }
+            DispatchQueue.main.async { done(n) }
+        }
+    }
+
     func turn(_ o: UIInterfaceOrientation) { if o != .unknown && o != side { side = o; applyTurn() } }
     private func applyTurn() {
         let v: AVCaptureVideoOrientation = side == .landscapeLeft ? .landscapeLeft : side == .landscapeRight ? .landscapeRight : .portrait

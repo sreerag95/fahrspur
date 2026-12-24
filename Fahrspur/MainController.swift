@@ -63,6 +63,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             self?.js("window.fsHeard&&fsHeard(\(quote(text)),\(done),\(w))")
         }
         ears.onAgain = { [weak self] text in self?.js("window.fsAgain&&fsAgain(\(quote(text)))") }
+        street.judge = { [weak self] g, f in if let e = self?.eyes { e.along(g, f) } else { f(0) } }
         ears.onWake = { [weak self] in self?.voice.beep(1200, 1); self?.js("window.fsWake&&fsWake()") }
         voice.onQuiet = { [weak self] in self?.js("window.fsSpoke&&fsSpoke()") }
         voice.hearing = { [weak self] in self?.ears.active ?? false }
@@ -164,7 +165,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "cam": eyes.showing = b["on"] as? Bool ?? false; eyes.wantsClear = b["clear"] as? Bool ?? true; if !eyes.showing { eyes.clear.isHidden = true }
         case "street":
             let k = b["k"] as? String ?? ""
-            street.picture(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, b["w"] as? Double ?? 360, b["h"] as? Double ?? 240) { [weak self] t in self?.js("window.fsStreet&&fsStreet(\(quote(k)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
+            street.picture(b["at"] as? [[Double]] ?? [], b["w"] as? Double ?? 360, b["h"] as? Double ?? 240) { [weak self] t in self?.js("window.fsStreet&&fsStreet(\(quote(k)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
         case "streetOpen": street.open(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, self) { [weak self] in self?.js("window.fsNoStreet&&fsNoStreet()") }
         case "apple": traffic.show(b)
         case "appleAt": traffic.follow(b)
