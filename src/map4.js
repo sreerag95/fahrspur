@@ -96,17 +96,19 @@ function images(map) {
 }
 
 /* ---- the part drawn by three.js ---- */
-const G = { on: false, cars: new Map(), posts: new Map(), lamps: new Map() };
+const G = { on: false, ok: false, cars: new Map(), posts: new Map(), lamps: new Map(), gone() { this.ok = false; this.r = null; this.lines = null; this.cars.clear(); this.posts.clear(); this.lamps.clear(); } };
+// iOS can take the graphics memory away at any time (start, app in the background). Then everything 3D is made again.
+function ensure(o) { try { if (!map?.style?._loaded || map.painter.context.gl.isContextLost() || G.ok && map.getLayer('fs3d')) return; if (map.getLayer('fs3d')) map.removeLayer('fs3d'); map.addLayer(layer3, 'ref-a'); } catch (e) { if (!G.said) { G.said = 1; o?.log?.('3D layer', String(e?.stack || e).slice(0, 300)); } } }
 const layer3 = { id: 'fs3d', type: 'custom', renderingMode: '3d',
   onAdd(map, gl) {
-    if (!G.r) { G.r = new T.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true }); G.r.autoClear = false; G.r.toneMapping = T.ACESFilmicToneMapping;
+    if (G.r || gl.isContextLost()) return; G.gone(); try { G.r = new T.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true }); G.r.autoClear = false; G.r.toneMapping = T.ACESFilmicToneMapping;
       G.m = materials(); G.s = new T.Scene(); G.c = new T.Camera(); G.h = new T.HemisphereLight(0xe6f0ff, 0x8a8f96, 1.1); G.d = new T.DirectionalLight(0xffffff, 2.6); G.d.position.set(-4, 9, 5); G.s.add(G.h, G.d);
       const pm = new T.PMREMGenerator(G.r), e = new T.Scene(); e.add(new T.Mesh(new T.SphereGeometry(50, 24, 16), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;void main(){float y=normalize(v).y;vec3 c=mix(vec3(.55,.62,.7),vec3(.95,.98,1.05),smoothstep(-.05,.5,y));c=mix(vec3(.2,.21,.22),c,smoothstep(-.12,.02,y));gl_FragColor=vec4(c,1.);}' }))); G.s.environment = pm.fromScene(e).texture; G.s.environmentIntensity = .55; pm.dispose(); G.r.resetState();
       G.me = car('estate', 0x2f7bff, true); blob(G.me, 2.0, 4.75); G.s.add(G.me);
-      G.lm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false }); G.lines = new T.Mesh(new T.BufferGeometry(), G.lm); G.lines.frustumCulled = false; G.lines.renderOrder = 1; G.s.add(G.lines); }
+      G.lm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false }); G.lines = new T.Mesh(new T.BufferGeometry(), G.lm); G.lines.frustumCulled = false; G.lines.renderOrder = 1; G.s.add(G.lines); G.ls = -1e9; G.key = null; G.ok = true; } catch (e) { G.r = null; if (!gl.isContextLost()) throw e; }
   },
   render(gl, a) {
-    if (!G.on || !G.o) return; const k = maplibregl.MercatorCoordinate.fromLngLat(G.o, 0), s = k.meterInMercatorCoordinateUnits();
+    if (!G.ok || !G.on || !G.o) return; const k = maplibregl.MercatorCoordinate.fromLngLat(G.o, 0), s = k.meterInMercatorCoordinateUnits();
     const m = new T.Matrix4().fromArray(a.defaultProjectionData?.mainMatrix || a.modelViewProjectionMatrix || a), l = new T.Matrix4().makeTranslation(k.x, k.y, k.z).scale(new T.Vector3(s, -s, s)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2));
     m.multiply(l); const e = new T.Vector4(0, 0, 1, 0).applyMatrix4(m.clone().invert()), V = new T.Matrix4().makeTranslation(-e.x / e.w, -e.y / e.w, -e.z / e.w); G.c.matrixWorldInverse.copy(V); G.c.matrixWorld.copy(V).invert(); G.c.matrixAutoUpdate = G.c.matrixWorldAutoUpdate = false; G.c.projectionMatrix.copy(m).multiply(G.c.matrixWorld); G.c.projectionMatrixInverse.copy(G.c.projectionMatrix).invert(); G.r.resetState(); G.r.render(G.s, G.c); G.r.resetState();
   } };
@@ -141,10 +143,13 @@ function things(f, at) {
 window.M3 = {
   G, ready: false, err: '', T: getTile, putTile, tidy, template,
   init(box, o = {}) {
-    try {
+    this.args = [box, o]; try {
       night = !!o.night; P = night ? NIGHT : DAY; tap = o.tap;
       map = new maplibregl.Map({ container: box, style: style(P), center: o.center || [9.0, 50.1], zoom: o.zoom ?? 12, pitch: 0, maxPitch: 80, attributionControl: false, fadeDuration: 120, canvasContextAttributes: { antialias: true, powerPreference: 'high-performance' }, pixelRatio: Math.min(2, devicePixelRatio || 1), dragRotate: true, localIdeographFontFamily: false, maxTileCacheSize: 160, refreshExpiredTiles: false, cancelPendingTileRequestsWhileZooming: true });
-      map.on('style.load', () => { images(map); for (const k in data) map.getSource(k)?.setData(data[k]); try { map.addLayer(layer3, 'ref-a'); } catch (e) { o.log?.('3D layer', String(e)); } this.flow(tom); });
+      map.on('style.load', () => { images(map); for (const k in data) map.getSource(k)?.setData(data[k]); ensure(o); this.flow(tom); });
+      const me = map, cv = map.getCanvas(); let wait;
+      cv.addEventListener('webglcontextlost', () => { if (me !== map) return; G.gone(); this.lost = (this.lost || 0) + 1; o.log?.('map graphics lost', this.lost); const look = n => { clearTimeout(wait); wait = setTimeout(() => { if (me !== map || !me.painter.context.gl.isContextLost()) return; if (document.hidden) return look(1500); this.renew(); }, n); }; look(4000); });
+      cv.addEventListener('webglcontextrestored', () => { clearTimeout(wait); o.log?.('map graphics back'); for (const n of [300, 1500, 4000]) setTimeout(() => me === map && ensure(o), n); });
       map.on('load', () => { ok = this.ready = true; okAt = Date.now(); o.load?.(); tidy(); });
       map.on('error', e => { const m = String(e.error?.message || e.error); if (/tile |fetch|Load failed|abort/i.test(m)) return; this.err = m; o.log?.('map', m.slice(0, 300)); });
       map.on('click', e => { const f = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['alt', 'poi', 'ev'].filter(l => map.getLayer(l)) })[0]; tap?.(f ? { layer: f.layer.id, p: f.properties, ll: f.geometry.type === 'Point' ? f.geometry.coordinates : [e.lngLat.lng, e.lngLat.lat] } : { ll: [e.lngLat.lng, e.lngLat.lat] }); });
@@ -168,6 +173,7 @@ window.M3 = {
   look(ll, z, o = {}) { map?.easeTo({ center: ll, zoom: z, pitch: o.pitch || 0, bearing: o.bearing || 0, padding: o.pad || { top: 0, bottom: 0, left: 0, right: 0 }, duration: o.ms ?? 700 }); },
   free: () => performance.now() - idle < 9000 && idle > 0, follow() { idle = 0; },
   dirty() { cur = null; },
+  renew() { const [box, o] = this.args, c = map.getCenter(), z = map.getZoom(); o.log?.('map starts again'); ok = this.ready = false; G.gone(); try { map.remove(); } catch { } box.replaceChildren(); cur = null; this.init(box, { ...o, night, center: [c.lng, c.lat], zoom: z }); },
   /* one picture of the drive. f: R s v hd ego base now pad next(man) objs signs all */
   drive(f) {
     if (!ok) return; const { R, s } = f; const at = (z, x) => { const a = Math.max(0, Math.min(R.len, z)), q = R.at(a), h = R.head(a); return [q[0] + Math.cos(h) * x - G.xy[0], -(q[1] - Math.sin(h) * x - G.xy[1]), h]; };
@@ -178,8 +184,9 @@ window.M3 = {
     if (f.road !== this.rd) { this.rd = f.road; map.getLayer('names') && map.setFilter('names', f.road ? ['all', ['has', 'name'], ['!=', ['get', 'name'], f.road]] : ['has', 'name']); }
     const m = f.man; if (m !== this.ma) { this.ma = m; const o = []; if (m && m.type !== 'arrive') { const a = Math.max(0, m.d - 32), b = Math.min(R.len, m.d + 30), c = pts(R, a, b, 3), h = R.head(b), p = R.at(b), l = R.lat(b), F = (x, y) => R.toLL([p[0] + Math.cos(h) * (l + x) + Math.sin(h) * y, p[1] - Math.sin(h) * (l + x) + Math.cos(h) * y]); o.push(line(c), { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[F(-2.1, -.4), F(0, 4), F(2.1, -.4), F(-2.1, -.4)]] } }); } set('arr', fc(o)); }
     // three.js part, around the car
-    const p = R.at(s), h = R.head(s); G.on = true; G.xy = p; G.o = R.toLL(p); if (Math.abs(s - G.ls) > 25 || this.key !== G.key) { G.key = this.key; lanes3(R, s); this.lp = p; } const d = this.lp; G.lines.position.set(d[0] - p[0], 0, -(d[1] - p[1])); G.lm.opacity = night ? .55 : 1; G.lm.color.set(0xffffff);
-    const q = at(s, f.ego), k = f.scale || 1.25; G.me.position.set(q[0], .03, q[1]); G.me.rotation.y = -f.hd; G.me.scale.setScalar(k); G.me.tail.forEach(t => t.material = f.brake ? G.m.brake : G.m.red); G.h.intensity = night ? .7 : 1.1; G.d.intensity = night ? .9 : 1.7; G.r.toneMappingExposure = night ? .95 : 1.05; things(f, at);
+    const p = R.at(s), h = R.head(s); G.on = true; G.xy = p; G.o = R.toLL(p); if (!G.ok) { if (f.now - (this.en || 0) > 2000) { this.en = f.now; ensure(this.args[1]); } } else {
+    if (Math.abs(s - G.ls) > 25 || this.key !== G.key) { G.key = this.key; lanes3(R, s); this.lp = p; } const d = this.lp; G.lines.position.set(d[0] - p[0], 0, -(d[1] - p[1])); G.lm.opacity = night ? .55 : 1; G.lm.color.set(0xffffff);
+    const q = at(s, f.ego), k = f.scale || 1.25; G.me.position.set(q[0], .03, q[1]); G.me.rotation.y = -f.hd; G.me.scale.setScalar(k); G.me.tail.forEach(t => t.material = f.brake ? G.m.brake : G.m.red); G.h.intensity = night ? .7 : 1.1; G.d.intensity = night ? .9 : 1.7; G.r.toneMappingExposure = night ? .95 : 1.05; things(f, at); }
     // camera
     if (this.free()) { map.triggerRepaint(); return; }
     const near = m ? Math.max(0, Math.min(1, 1 - (m.d - s - 60) / 260)) : 0, zt = f.all ? 0 : (f.v > 25 ? 18.3 : f.v > 15 ? 18.7 : 19.15) + near * .35 * (f.v < 25 ? 1 : .6); zNow += (zt - zNow) * Math.min(1, (f.dt || .03) * 1.1); if (Math.abs(zNow - zt) > 3) zNow = zt;
