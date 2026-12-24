@@ -65,7 +65,8 @@ final class Natural {
             jobs.append(Job(text: p.0, accent: p.1, voice: voice, urgent: false, wanted: { true }, done: { _ in }))
         }
         while jobs.count > 40 { jobs.remove(at: jobs.firstIndex { !$0.urgent } ?? 0) }
-        work()
+        // a sentence that is needed now often comes in the same moment: let it go first
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.work() }
     }
 
     private func work() {
@@ -113,7 +114,7 @@ final class Natural {
         g.speed = accent == "de" ? 1.05 : 1.1
         g.sid = Int32(voice)
         // fewer steps if the phone is slow just now and the sentence is needed at once
-        g.num_steps = urgent && pace > 0.4 ? 5 : 8
+        g.num_steps = urgent && pace > 0.75 ? 6 : 8
         let extra = strdup("{\"lang\": \"\(accent)\"}")
         defer { free(extra) }
         g.extra = UnsafePointer(extra)
@@ -122,7 +123,7 @@ final class Natural {
         guard a.pointee.n > 0, let s = a.pointee.samples else { return nil }
         let d = Self.wav(UnsafeBufferPointer(start: s, count: Int(a.pointee.n)), Int(a.pointee.sample_rate))
         let took = Date().timeIntervalSince(t), long = Double(d.count) / 2 / Double(a.pointee.sample_rate)
-        pace += (took / max(0.3, long) / (g.num_steps == 5 ? 0.7 : 1) - pace) * 0.3
+        pace += (took / max(0.3, long) / (g.num_steps == 6 ? 0.8 : 1) - pace) * 0.3
         Log.add(String(format: "made %.1f s of speech in %.2f s, %d steps%@", long, took, Int(g.num_steps), urgent ? "" : ", ahead"))
         keep(key, d)
         if g.num_steps == 8 { try? d.write(to: file) }
@@ -156,6 +157,26 @@ final class Natural {
         return d
     }
 
+    /// Joins the parts of a sentence into one sound, with a short natural pause and soft edges.
+    static func join(_ a: [Data]) -> Data {
+        guard a.count > 1, let first = a.first, first.count > 44 else { return a.first ?? Data() }
+        let rate = Int(first.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 24, as: UInt32.self) }), soft = rate / 125
+        var pcm = [Int16]()
+        for (n, d) in a.enumerated() where d.count > 44 {
+            var x = [Int16](repeating: 0, count: (d.count - 44) / 2)
+            _ = x.withUnsafeMutableBytes { d.copyBytes(to: $0, from: 44..<(44 + x.count * 2)) }
+            let m = min(soft, x.count / 2)
+            for i in 0..<m { let k = Float(i) / Float(m); if n > 0 { x[i] = Int16(Float(x[i]) * k) }; if n < a.count - 1 { x[x.count - 1 - i] = Int16(Float(x[x.count - 1 - i]) * k) } }
+            if n > 0 { pcm.append(contentsOf: [Int16](repeating: 0, count: rate / 40)) }
+            pcm.append(contentsOf: x)
+        }
+        var o = first.prefix(44)
+        func w32(_ at: Int, _ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { o.replaceSubrange((o.startIndex + at)..<(o.startIndex + at + 4), with: $0) } }
+        w32(4, 36 + pcm.count * 2); w32(40, pcm.count * 2)
+        pcm.withUnsafeBytes { o.append(contentsOf: $0) }
+        return Data(o)
+    }
+
     #if targetEnvironment(simulator)
     func check(_ out: String) -> String {
         var r = ""
@@ -163,6 +184,7 @@ final class Natural {
             r = "natural voice loaded \(tts != nil) in \(String(format: "%.1f", loadTime)) s"
             for (i, p) in [("In eight hundred metres, take the exit towards A sixty six,", "hi"), ("Frankfurt, Hanau.", "de"), ("Hanauer Straße, Aschaffenburg.", "de"), ("I found a petrol pump two point five kilometres ahead. Shall we go there?", "hi")].enumerated() {
                 let t = Date(), d = speech(p.0, p.1, 1)
+                if i == 0, let d, let e = speech("Würzburg, Schweinfurt.", "de", 1) { try? Self.join([d, e]).write(to: URL(fileURLWithPath: out + "/voicejoin.wav")) }
                 try? d?.write(to: URL(fileURLWithPath: out + "/voice\(i).wav"))
                 r += String(format: "; %.1f s sound in %.1f s", Double(d?.count ?? 0) / 88200, Date().timeIntervalSince(t))
             }

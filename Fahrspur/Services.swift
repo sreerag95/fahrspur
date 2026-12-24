@@ -62,9 +62,8 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     /// True while the assistant is listening: then the microphone must not be disturbed.
     var hearing: () -> Bool = { false }
 
-    @discardableResult
-    private func open() -> Bool { hearing() ? false : Sound.shared.open(.speak) }
-    var active: Bool { s.isSpeaking || !queue.isEmpty || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty }
+    private func open(_ go: @escaping () -> Void) { if hearing() { go() } else { Sound.shared.speak(go) } }
+    var active: Bool { opening || s.isSpeaking || !queue.isEmpty || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty }
     private func close() { if !active && !hearing() { Sound.shared.release() } }
     /// The best installed voice: premium, then enhanced, then the built-in one.
     static func pick(_ lang: String) -> AVSpeechSynthesisVoice? {
@@ -74,7 +73,6 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     func refresh() { best = [:] }
     /// Pieces of one sentence arrive one after the other, each in its own language, and are queued.
     func say(_ t: String, lang: String) {
-        open()
         let u = AVSpeechUtterance(string: t)
         if best[lang] == nil { best[lang] = Self.pick(lang) }
         u.voice = best[lang] ?? AVSpeechSynthesisVoice(language: "en-GB")
@@ -82,11 +80,12 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         u.postUtteranceDelay = 0
         if lang == "de-DE" { u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95 }
         queue.insert(ObjectIdentifier(u))
-        s.speak(u)
+        let me = turn
+        open { [weak self] in if self?.turn == me { self?.s.speak(u) } }
     }
     func stop() {
         dog?.invalidate(); asked = nil
-        turn += 1; coming = 0; clips = []
+        turn += 1; coming = 0; clips = []; opening = false
         clip?.delegate = nil; clip?.stop(); clip = nil
         queue = []; s.stopSpeaking(at: .immediate)
         DispatchQueue.main.async { self.close() }
@@ -102,50 +101,65 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     private var turn = 0
     private var asked: Date?
     private var dog: Timer?
-    /// Speaks one sentence. Each part has its language; the same voice says all of them.
+    private var opening = false
+    /// Speaks. Each part has its language; the same voice says all of them.
+    /// All parts of one sentence are joined into one piece of sound before it starts, so nothing can tear it apart.
     func talk(_ parts: [Part], voice: Int) {
         guard voice >= 0, natural.usable else { parts.forEach { say($0.text, lang: $0.lang) }; return }
-        let me = turn, t0 = Date()
-        if !active { asked = t0 }
+        let me = turn
+        if !active { asked = Date() }
+        var sentences: [[Part]] = [[]]
         for p in parts {
+            sentences[sentences.count - 1].append(p)
+            if let e = p.words.trimmingCharacters(in: .whitespaces).last, ".?!".contains(e) { sentences.append([]) }
+        }
+        for g in sentences where !g.isEmpty {
             coming += 1
-            natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me }) { [weak self] d in
-                guard let self, self.turn == me else { return }
-                self.coming -= 1
-                if let d { self.clips.append(d) } else { self.say(p.text, lang: p.lang) }
-                self.next()
+            var got: [Data?] = []
+            for p in g {
+                natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me }) { [weak self] d in
+                    guard let self, self.turn == me else { return }
+                    got.append(d)
+                    guard got.count == g.count else { return }
+                    self.coming -= 1
+                    let all = got.compactMap { $0 }
+                    if all.count == g.count { self.clips.append(Natural.join(all)) } else { g.forEach { self.say($0.text, lang: $0.lang) } }
+                    self.next()
+                }
             }
         }
     }
     private func next() {
-        guard clip == nil else { return }
+        guard clip == nil, !opening else { return }
         guard !clips.isEmpty else {
             if coming == 0, queue.isEmpty { close(); onQuiet?() }
             return
         }
-        let fresh = open()
-        guard let c = try? AVAudioPlayer(data: clips.removeFirst()) else { next(); return }
-        clip = c
-        c.delegate = self
-        c.prepareToPlay()
-        if let a = asked { asked = nil; Log.add("voice starts \(Int(Date().timeIntervalSince(a) * 1000)) ms after it was asked") }
-        // a car or headset needs a moment to wake up, otherwise the first word is lost
-        let out = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType
-        let pause = fresh ? (out == .builtInSpeaker || out == .builtInReceiver ? 0.05 : 0.35) : 0
-        if !(pause > 0 ? c.play(atTime: c.deviceCurrentTime + pause) : c.play()) { Log.add("voice could not play"); clip = nil; next(); return }
-        dog?.invalidate()
-        dog = Timer.scheduledTimer(withTimeInterval: c.duration + pause + 0.8, repeats: false) { [weak self] _ in
-            guard let self, self.clip === c else { return }
-            Log.add("voice did not finish, going on"); self.clip = nil; self.next()
+        opening = true
+        let me = turn
+        open { [weak self] in
+            guard let self, self.turn == me else { return }
+            self.opening = false
+            guard self.clip == nil, !self.clips.isEmpty else { return }
+            guard let c = try? AVAudioPlayer(data: self.clips.removeFirst()) else { self.next(); return }
+            self.clip = c
+            c.delegate = self
+            c.prepareToPlay()
+            if let a = self.asked { self.asked = nil; Log.add("voice starts \(Int(Date().timeIntervalSince(a) * 1000)) ms after it was asked, \(String(format: "%.1f", c.duration)) s") }
+            if !c.play() { Log.add("voice could not play"); self.clip = nil; self.next(); return }
+            self.dog?.invalidate()
+            self.dog = Timer.scheduledTimer(withTimeInterval: c.duration + 0.8, repeats: false) { [weak self] _ in
+                guard let self, self.clip === c else { return }
+                Log.add("voice did not finish, going on"); self.clip = nil; self.next()
+            }
         }
     }
     func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully ok: Bool) {
         DispatchQueue.main.async { if p === self.clip { self.clip = nil; self.next() } }
     }
     func beep(_ f: Double, _ n: Int) {
-        open()
         player = try? AVAudioPlayer(data: Self.tone(f, max(1, min(8, n))))
-        player?.play()
+        open { [weak self] in self?.player?.play() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Double(n) + 0.3) { [weak self] in self?.close() }
     }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
@@ -221,7 +235,7 @@ final class Ears {
         if task != nil { return }
         stopGuard()
         guard let r = Self.hearing(["en-IN", "en-GB", "en-US"]) else { Log.add("speech recognition is not available"); fail(); return }
-        Sound.shared.open(.listen)
+        Sound.shared.listen()
         text = ""; words = []; tape = []; ending = false; turn += 1
         let me = turn
         let q = SFSpeechAudioBufferRecognitionRequest()
@@ -325,7 +339,7 @@ final class Ears {
         guard wake, task == nil, guardTask == nil else { return }
         guard let r = ["en-IN", "en-US"].compactMap({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }).first(where: { $0.supportsOnDeviceRecognition && $0.isAvailable }) else { later(10); return }
         if Sound.shared.busy() { later(1.5); return }
-        Sound.shared.open(.wait)
+        Sound.shared.wait()
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.requiresOnDeviceRecognition = true
         q.shouldReportPartialResults = true

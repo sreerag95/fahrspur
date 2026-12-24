@@ -1,17 +1,19 @@
 import AVFoundation
 
-/// One place that switches the phone's sound between speaking and listening.
-/// Every switch takes time and can cut the first word, so it switches as rarely as possible.
+/// One place for the phone's sound. Changing the sound mode takes half a second and cuts words,
+/// so while driving it is set once and then left alone. Only if music plays, it changes to turn the music down.
 final class Sound {
     static let shared = Sound()
-    enum Use { case off, speak, listen, wait }
-    private(set) var use = Use.off
+    private struct Mode: Equatable { var record = false, duck = false }
+    private var now: Mode?
     private var closing: DispatchWorkItem?
-    private var since = Date.distantPast
+    private var changes = 0
     /// Something is using the sound now.
     var busy: () -> Bool = { false }
     /// The wake word keeps the microphone open.
-    var wake = false
+    var wake = false { didSet { if oldValue != wake { settle() } } }
+    /// A drive is on: keep the sound ready the whole time.
+    var hold = false { didSet { if oldValue != hold { settle() } } }
     var onLost: (() -> Void)?
 
     private init() {
@@ -19,50 +21,74 @@ final class Sound {
         n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] m in
             let began = (m.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             Log.add("sound \(began ? "interrupted" : "given back")")
-            if began { self?.use = .off; self?.onLost?() }
+            self?.now = nil
+            if began { self?.onLost?() } else { self?.settle() }
         }
         n.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { m in
-            Log.add("sound route \(m.userInfo?[AVAudioSessionRouteChangeReasonKey] ?? "?"): \(Self.route)")
+            let why = m.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
+            if why != 3 { Log.add("sound route \(why): \(Self.route)") }
         }
         n.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
-            Log.add("sound system restarted"); self?.use = .off; self?.onLost?()
+            Log.add("sound system restarted"); self?.now = nil; self?.onLost?()
         }
     }
     static var route: String {
         let r = AVAudioSession.sharedInstance().currentRoute
         return "in " + r.inputs.map(\.portType.rawValue).joined(separator: "+") + ", out " + r.outputs.map(\.portType.rawValue).joined(separator: "+") + ", \(Int(AVAudioSession.sharedInstance().sampleRate)) Hz"
     }
-    /// Returns true if the sound was just switched on, so that a car or headset needs a moment to wake up.
-    @discardableResult
-    func open(_ u: Use) -> Bool {
-        closing?.cancel(); closing = nil
-        if use == u || (u == .speak && use == .listen) { return false }
-        let a = AVAudioSession.sharedInstance(), t = Date(), was = use
+    static var speaker: Bool { let o = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType; return o == .builtInSpeaker || o == .builtInReceiver }
+
+    private func set(_ m: Mode) {
+        if now == m { return }
+        let a = AVAudioSession.sharedInstance(), t = Date(), was = now
         do {
-            switch u {
-            case .speak where !wake: try a.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            case .speak, .listen: try a.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-            default: try a.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            if m.record {
+                try a.setCategory(.playAndRecord, mode: .default, options: [m.duck ? .duckOthers : .mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            } else {
+                try a.setCategory(.playback, mode: .voicePrompt, options: m.duck ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers] : [.mixWithOthers])
             }
             try a.setActive(true)
-            use = u
-        } catch { Log.add("sound could not switch to \(u): \(error)"); use = .off }
-        let ms = Int(Date().timeIntervalSince(t) * 1000)
-        if ms > 150 { Log.add("switching sound took \(ms) ms") }
-        return was == .off || was == .wait
+            now = m; changes += 1
+        } catch { Log.add("sound could not switch: \(error)"); now = nil }
+        Log.add("sound mode \(changes): \(m.record ? "with" : "without") microphone\(m.duck ? ", music down" : ""), \(Int(Date().timeIntervalSince(t) * 1000)) ms\(was == nil ? ", new" : ""), \(Self.route)")
     }
-    /// Lets music come back after a short pause, unless something else wants to speak.
+    /// The quiet state between two announcements.
+    private func settle() {
+        guard !busy() else { return }
+        if hold || wake { set(Mode(record: wake, duck: false)) } else if now != nil { release() }
+    }
+    /// Calls back when sound can play without losing the first word. At once, if nothing has to change.
+    func speak(_ go: @escaping () -> Void) {
+        closing?.cancel(); closing = nil
+        let music = AVAudioSession.sharedInstance().isOtherAudioPlaying
+        // while listening, or while music is already down, nothing has to change
+        var m = now ?? Mode(record: wake, duck: false)
+        if !m.record { m.record = wake }
+        if music { m.duck = true }
+        if m == now { go(); return }
+        set(m)
+        // the new route needs a moment; a car or headset needs a longer one
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Self.speaker ? 0.25 : 0.45), execute: go)
+    }
+    func listen() {
+        closing?.cancel(); closing = nil
+        set(Mode(record: true, duck: AVAudioSession.sharedInstance().isOtherAudioPlaying))
+    }
+    func wait() { if now?.record != true { set(Mode(record: true, duck: false)) } }
+    /// Lets music come back after a pause, unless something else wants to speak.
     func release() {
         closing?.cancel()
         let w = DispatchWorkItem { [weak self] in
-            guard let self, !self.busy(), self.use != .off else { return }
-            if self.wake { self.open(.wait) } else {
-                self.use = .off
+            guard let self, !self.busy(), self.now != nil else { return }
+            if self.wake || self.hold {
+                if self.now?.duck == true || self.now?.record != self.wake { self.set(Mode(record: self.wake, duck: false)) }
+            } else {
+                self.now = nil
                 do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } catch { Log.add("sound close: \(error.localizedDescription)") }
             }
         }
         closing = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: w)
     }
 }
 

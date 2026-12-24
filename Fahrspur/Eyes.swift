@@ -8,6 +8,8 @@ import simd
 /// Camera, lane lines and road users. Everything runs on the phone; no picture is stored or sent.
 final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let preview = AVCaptureVideoPreviewLayer()
+    /// The camera picture with haze taken away and darkness lifted. Lies over the plain picture when it helps.
+    let clear = AVSampleBufferDisplayLayer()
     var onSee: ((String) -> Void)?
     var onProblem: (() -> Void)?
     // Written on the main thread, read on the camera queue: single numbers only.
@@ -20,6 +22,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let q = DispatchQueue(label: "eyes", qos: .userInitiated)
     private let out = AVCaptureVideoDataOutput()
     private let motion = CMMotionManager()
+    // the camera's own queue: clears the picture and shows it, while the networks work on another one
+    private let cq = DispatchQueue(label: "camera", qos: .userInteractive)
+    private var busy = false, clr = fs_clear_new(), seen = FSView(), tClear = 0.0, tExp = 0.0, pool: CVPixelBufferPool?, poolSize = (0, 0), night: Float = 0, nightOn = false, dimmed = false, horizonAt: Float = 0, shown = false
+    private weak var device: AVCaptureDevice?
+    /// Written on the main thread: the camera picture is on the screen, and the driver wants it cleared.
+    var showing = false, wantsClear = true
+    private var env = ""
     private var ready = false, wanted = false
     private var side: UIInterfaceOrientation = .portrait
     private var ctx = fs_new()
@@ -40,6 +49,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         super.init()
         preview.session = session
         preview.videoGravity = .resizeAspectFill
+        clear.videoGravity = .resizeAspectFill
+        clear.isHidden = true
         NotificationCenter.default.addObserver(self, selector: #selector(resume), name: .AVCaptureSessionInterruptionEnded, object: session)
     }
 
@@ -66,13 +77,14 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func setup() {
         guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let i = try? AVCaptureDeviceInput(device: d) else { DispatchQueue.main.async { self.onProblem?() }; return }
+        device = d
         session.beginConfiguration()
         session.sessionPreset = .hd1280x720
         guard session.canAddInput(i), session.canAddOutput(out) else { session.commitConfiguration(); return }
         session.addInput(i)
         out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
         out.alwaysDiscardsLateVideoFrames = true
-        out.setSampleBufferDelegate(self, queue: q)
+        out.setSampleBufferDelegate(self, queue: cq)
         session.addOutput(out)
         if let c = out.connection(with: .video) {
             if c.isCameraIntrinsicMatrixDeliverySupported { c.isCameraIntrinsicMatrixDeliveryEnabled = true }
@@ -205,8 +217,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     func captureOutput(_ o: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
-        guard wanted, gSet || !motion.isDeviceMotionAvailable, let px = CMSampleBufferGetImageBuffer(b) else { return }
+        guard wanted, let px = CMSampleBufferGetImageBuffer(b) else { return }
         let t = CMSampleBufferGetPresentationTimeStamp(b).seconds
+        let better = lighten(px, t)
+        guard !busy else { return }
         let heat = ProcessInfo.processInfo.thermalState
         let hot = calm || heat == .serious || heat == .critical
         guard t - tLane > (hot ? 0.14 : 0.06) else { return }
@@ -217,10 +231,79 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let m = d.withUnsafeBytes { $0.loadUnaligned(as: matrix_float3x3.self) }
             if m.columns.0.x > 100 { f = m.columns.0.x }
         }
-        look(px, f, t, dt, hot)
+        busy = true
+        let v = seen
+        let e = String(format: "fog:%.2f,dark:%.2f,sharp:%.2f,glare:%.3f,clear:%d", v.fog, max(v.dark, night), v.sharp, v.glare, shown ? 1 : 0)
+        q.async {
+            if self.gSet || !self.motion.isDeviceMotionAvailable { self.env = e; self.look(px, f, t, dt, hot, better) }
+            self.cq.async { self.busy = false }
+        }
     }
 
-    private func look(_ px: CVPixelBuffer, _ f: Float, _ t: Double, _ dt: Float, _ hot: Bool) {
+    /// Clears the picture. Gives it back for the networks only in fog: tests showed that they see more with it then, and not more at night.
+    private func lighten(_ px: CVPixelBuffer, _ t: Double) -> CVPixelBuffer? {
+        let w = CVPixelBufferGetWidth(px), h = CVPixelBufferGetHeight(px)
+        CVPixelBufferLockBaseAddress(px, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(px, .readOnly) }
+        guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self), let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
+        if t - tClear > 0.1 || tClear == 0 {
+            fs_clear_look(clr, y, ys, uv, us, Int32(w), Int32(h), horizonAt > 0 ? horizonAt : Float(h) / 2, Float(min(0.5, tClear == 0 ? 0.1 : t - tClear)), &seen)
+            tClear = t
+        }
+        if t - tExp > 0.7 { tExp = t; expose() }
+        let ai = seen.fog > 0.35, show = showing && wantsClear && seen.amount > (shown ? 0.18 : 0.3)
+        if show != shown { shown = show; DispatchQueue.main.async { self.clear.isHidden = !(show && self.showing) } }
+        guard ai || show else { return nil }
+        if pool == nil || poolSize != (w, h) {
+            pool = nil; poolSize = (w, h)
+            CVPixelBufferPoolCreate(nil, [kCVPixelBufferPoolMinimumBufferCountKey: 4] as CFDictionary, [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &pool)
+        }
+        var made: CVPixelBuffer?
+        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let nx = made else { return nil }
+        CVPixelBufferLockBaseAddress(nx, [])
+        if let a = CVPixelBufferGetBaseAddressOfPlane(nx, 0)?.assumingMemoryBound(to: UInt8.self), let b = CVPixelBufferGetBaseAddressOfPlane(nx, 1)?.assumingMemoryBound(to: UInt8.self) {
+            fs_clear_draw(clr, y, ys, uv, us, Int32(w), Int32(h), a, Int32(CVPixelBufferGetBytesPerRowOfPlane(nx, 0)), b, Int32(CVPixelBufferGetBytesPerRowOfPlane(nx, 1)))
+        }
+        CVPixelBufferUnlockBaseAddress(nx, [])
+        CVBufferPropagateAttachments(px, nx)
+        if show { put(nx) }
+        return ai ? nx : nil
+    }
+    private func put(_ px: CVPixelBuffer) {
+        var fd: CMVideoFormatDescription?, sb: CMSampleBuffer?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &fd)
+        guard let fd else { return }
+        var ti = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: px, formatDescription: fd, sampleTiming: &ti, sampleBufferOut: &sb)
+        guard let sb else { return }
+        if let a = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true), CFArrayGetCount(a) > 0 {
+            let d = unsafeBitCast(CFArrayGetValueAtIndex(a, 0), to: CFMutableDictionary.self)
+            CFDictionarySetValue(d, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(), Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        }
+        if clear.status == .failed { clear.flush() }
+        clear.enqueue(sb)
+    }
+    /// How dark it really is, from what the camera needs to see. At night: shorter exposure, so that signs and lights do not smear or burn out.
+    private func expose() {
+        guard let d = device, session.isRunning else { return }
+        let s = d.exposureDuration.seconds, iso = d.iso
+        guard s > 0, iso > 0 else { return }
+        let ev = log2(Float(2.56 / s)) - log2(iso / 100)
+        night += (max(0, min(1, (8 - ev) / 3)) - night) * 0.4
+        let on = night > (nightOn ? 0.3 : 0.6), dim = on && seen.glare > (dimmed ? 0.004 : 0.012)
+        guard on != nightOn || dim != dimmed, (try? d.lockForConfiguration()) != nil else { return }
+        if on != nightOn {
+            let want = CMTime(value: 1, timescale: 60), f = d.activeFormat
+            d.activeMaxExposureDuration = on && CMTimeCompare(want, f.minExposureDuration) > 0 && CMTimeCompare(want, f.maxExposureDuration) < 0 ? want : .invalid
+            Log.add("camera: \(on ? "night" : "day") mode, brightness \(String(format: "%.1f", ev))")
+        }
+        d.setExposureTargetBias(max(d.minExposureTargetBias, dim ? -1 : on ? -0.4 : 0), completionHandler: nil)
+        nightOn = on; dimmed = dim
+        d.unlockForConfiguration()
+    }
+
+    private func look(_ px: CVPixelBuffer, _ f: Float, _ t: Double, _ dt: Float, _ hot: Bool, _ better: CVPixelBuffer? = nil) {
         let w = Int32(CVPixelBufferGetWidth(px)), h = Int32(CVPixelBufferGetHeight(px))
         CVPixelBufferLockBaseAddress(px, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(px, .readOnly) }
@@ -228,6 +311,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
               let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return }
         let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
         let horizon = Float(h) / 2 + f * tan(lane.pitch)
+        cq.async { self.horizonAt = horizon }
+        let ax = better ?? px
         if laneModel != nil {
             if t - tSeg > (hot ? 0.28 : 0.09) {
                 let d = Float(min(0.5, tSeg == 0 ? 0.1 : t - tSeg)); tSeg = t
@@ -237,7 +322,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             }
         } else { fs_lane(ctx, y, w, h, ys, f, height, gRoll, Float(speed), dt, &lane) }
 
-        if t - tSign > (hot ? 0.45 : 0.18) { tSign = t; readSigns(px, w, h, f, horizon, t) }
+        if t - tSign > (hot ? 0.45 : 0.18) { tSign = t; readSigns(ax, w, h, f, horizon, t) }
         if t - tNet > (hot ? 0.28 : 0.09), let model {
             tNet = t
             // full width, as high as the network's shape, centred on the horizon
@@ -247,7 +332,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let r = VNCoreMLRequest(model: model)
             r.imageCropAndScaleOption = .scaleFill
             r.regionOfInterest = Self.inside(CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h)))))
-            try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
+            try? VNImageRequestHandler(cvPixelBuffer: ax, options: [:]).perform([r])
             if let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.shape.count == 3 {
                 let n = a.shape[2].int32Value
                 let v = MLShapedArray<Float>(converting: a).scalars
@@ -269,7 +354,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh))}" }.joined(separator: ",")
-        onSee?("{w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]}")
+        onSee?("{env:{\(env)},w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]}")
     }
 
     #if targetEnvironment(simulator)
@@ -298,7 +383,16 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             for i in 20...24 { tNet = 0; tSeg = 0; tSign = 0; look(px, 1100, Double(i) * 0.1, 0.1, false) }
         }
         onSee = nil; onSigns = nil
-        return last + "\n=== SIGNS " + signs
+        var fog = ""
+        if let i3 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "fog.png"))?.cgImage, let out = ProcessInfo.processInfo.environment["FS_OUT"] {
+            CIContext().render(CIImage(cgImage: i3), to: px)
+            showing = true; let t = Date(); var c: CVPixelBuffer?
+            for i in 1...10 { c = lighten(px, 100 + Double(i) * 0.2) }
+            fog = String(format: "%.2f fog, %.2f dark, %.1f ms each, cleared %d", seen.fog, seen.dark, Date().timeIntervalSince(t) * 100, c == nil ? 0 : 1)
+            if let c, let g = CIContext().createCGImage(CIImage(cvPixelBuffer: c), from: CGRect(x: 0, y: 0, width: cg.width, height: cg.height)) { try? UIImage(cgImage: g).pngData()?.write(to: URL(fileURLWithPath: out + "/clear.png")) }
+            showing = false
+        }
+        return "CLEAR " + fog + "\n" + last + "\n=== SIGNS " + signs
     }
     #endif
 }

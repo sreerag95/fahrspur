@@ -13,6 +13,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let brain = Brain()
     private let card = Card()
     private let traffic = TrafficMap()
+    private let street = Street()
     private var back = false
     private var loaded = false
 
@@ -25,6 +26,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         eyes.preview.frame = view.bounds
         eyes.preview.isHidden = true
         view.layer.addSublayer(eyes.preview)
+        eyes.clear.frame = view.bounds
+        view.layer.addSublayer(eyes.clear)
 
         let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(Files(), forURLScheme: "fahrspur")
@@ -74,6 +77,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         super.viewDidLayoutSubviews()
         CATransaction.begin(); CATransaction.setDisableActions(true)
         eyes.preview.frame = view.bounds
+        eyes.clear.frame = view.bounds
         CATransaction.commit()
         if let o = view.window?.windowScene?.interfaceOrientation { eyes.turn(o) }
     }
@@ -144,7 +148,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             place.driving(on)
             if on {
                 eyes.start { [weak self] ok in self?.eyes.preview.isHidden = !ok }
-            } else { eyes.stop(); eyes.preview.isHidden = true }
+            } else { eyes.stop(); eyes.preview.isHidden = true; eyes.clear.isHidden = true }
         case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }
         case "locate": place.start()
         case "unlocate": place.stop()
@@ -156,7 +160,12 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
             voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 1)
         case "log": Log.add("page: " + (b["t"] as? String ?? ""))
-        case "live": card.show(b)
+        case "live": Sound.shared.hold = b["on"] as? Bool ?? false; card.show(b)
+        case "cam": eyes.showing = b["on"] as? Bool ?? false; eyes.wantsClear = b["clear"] as? Bool ?? true; if !eyes.showing { eyes.clear.isHidden = true }
+        case "street":
+            let k = b["k"] as? String ?? ""
+            street.picture(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, b["w"] as? Double ?? 360, b["h"] as? Double ?? 240) { [weak self] t in self?.js("window.fsStreet&&fsStreet(\(quote(k)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
+        case "streetOpen": street.open(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, self) { [weak self] in self?.js("window.fsNoStreet&&fsNoStreet()") }
         case "apple": traffic.show(b)
         case "appleAt": traffic.follow(b)
         case "share": share()
