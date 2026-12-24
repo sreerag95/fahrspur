@@ -93,7 +93,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let v = AVSpeechSynthesisVoice.speechVoices().filter { ["en-IN", "de-DE"].contains($0.language) }.map { "\($0.language) \($0.name) \($0.quality.rawValue) \($0.identifier)" }
             let speech = ["voices: " + v.joined(separator: ", "), "chosen: \(Voice.pick("en-IN")?.name ?? "-") \(Voice.pick("de-DE")?.name ?? "-")",
                           "ears: " + ["en-IN", "de-DE"].map { i in let r = SFSpeechRecognizer(locale: Locale(identifier: i)); return "\(i) \(r != nil) on phone \(r?.supportsOnDeviceRecognition ?? false)" }.joined(separator: ", "),
-                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)"].joined(separator: "\n")
+                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)", self.voice.natural.check(out)].joined(separator: "\n")
             try? speech.write(toFile: out + "/speech.txt", atomically: true, encoding: .utf8)
             try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
             DispatchQueue.main.async {
@@ -137,6 +137,12 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "locate": place.start()
         case "unlocate": place.stop()
         case "say": voice.say(b["text"] as? String ?? "", lang: b["lang"] as? String ?? "en-GB")
+        case "talk":
+            let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
+            voice.talk(p.map { Voice.Part(lang: $0[0], text: $0[1], words: $0[2], accent: $0[3]) }, voice: b["sid"] as? Int ?? 1)
+        case "prep":
+            let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
+            voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 1)
         case "hush": voice.stop()
         case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
         case "listen":

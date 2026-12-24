@@ -1,0 +1,3 @@
+sherpa-onnx (Apache License 2.0), https://github.com/k2-fsa/sherpa-onnx
+ONNX Runtime (MIT License), https://github.com/microsoft/onnxruntime
+Both are downloaded unchanged while building, see ci/voice.sh.

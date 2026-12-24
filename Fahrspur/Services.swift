@@ -50,7 +50,7 @@ final class Place: NSObject, CLLocationManagerDelegate {
 }
 
 /// Spoken directions. Music gets quieter while the voice speaks.
-final class Voice: NSObject, AVSpeechSynthesizerDelegate {
+final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     private let s = AVSpeechSynthesizer()
     private var player: AVAudioPlayer?
     override init() { super.init(); s.delegate = self }
@@ -75,7 +75,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
         try? a.setActive(true)
     }
     private func close() {
-        if s.isSpeaking || !queue.isEmpty || hearing() || player?.isPlaying == true { return }
+        if s.isSpeaking || !queue.isEmpty || hearing() || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty { return }
         if micOpen {
             try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
         } else {
@@ -100,7 +100,50 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
         queue.insert(ObjectIdentifier(u))
         s.speak(u)
     }
-    func stop() { queue = []; s.stopSpeaking(at: .immediate) }
+    func stop() {
+        turn += 1; coming = 0; clips = []
+        clip?.delegate = nil; clip?.stop(); clip = nil
+        queue = []; s.stopSpeaking(at: .immediate)
+        DispatchQueue.main.async { self.close() }
+    }
+
+    // MARK: the natural voice, made on the phone by a neural network
+
+    struct Part { let lang, text, words, accent: String }
+    let natural = Natural()
+    private var clip: AVAudioPlayer?
+    private var clips: [Data] = []
+    private var coming = 0
+    private var turn = 0
+    /// Speaks one sentence. Each part has its language; the same voice says all of them.
+    func talk(_ parts: [Part], voice: Int) {
+        guard voice >= 0, natural.usable else { parts.forEach { say($0.text, lang: $0.lang) }; return }
+        let me = turn
+        for p in parts {
+            coming += 1
+            natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me }) { [weak self] d in
+                guard let self, self.turn == me else { return }
+                self.coming -= 1
+                if let d { self.clips.append(d) } else { self.say(p.text, lang: p.lang) }
+                self.next()
+            }
+        }
+    }
+    private func next() {
+        guard clip == nil else { return }
+        guard !clips.isEmpty else {
+            if coming == 0, queue.isEmpty { close(); onQuiet?() }
+            return
+        }
+        open()
+        guard let c = try? AVAudioPlayer(data: clips.removeFirst()) else { next(); return }
+        clip = c
+        c.delegate = self
+        if !c.play() { clip = nil; next() }
+    }
+    func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully ok: Bool) {
+        DispatchQueue.main.async { if p === self.clip { self.clip = nil; self.next() } }
+    }
     func beep(_ f: Double, _ n: Int) {
         open()
         player = try? AVAudioPlayer(data: Self.tone(f, max(1, min(8, n))))

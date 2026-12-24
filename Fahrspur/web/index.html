@@ -103,7 +103,7 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 <label>Path width on screen<input type="range" id="fov" min="50" max="85" step="1"></label>
 <label>Phone height above road<input type="range" id="hgt" min="0.9" max="1.9" step="0.05"></label></div>
 <label id="wakel" hidden>Hands-free<select id="wake"><option value="">Off, tap the microphone</option><option value="1">On, say "Hey Navi"</option></select></label><label id="warnl" hidden>Camera warnings<select id="warn"><option value="1">On</option><option value="">Off</option></select></label><label id="hgtl" hidden>Phone height above road<input type="range" id="hgt2" min="0.9" max="2.2" step="0.05"></label>
-<label>Language<select id="lang"><option value="en">English (India)</option><option value="de">Deutsch</option></select></label>
+<label id="voil" hidden>Voice<select id="voi"><option value="0">Woman 1</option><option value="1">Woman 2</option><option value="2">Woman 3</option><option value="3">Woman 4</option><option value="4">Woman 5</option><option value="5">Man 1</option><option value="6">Man 2</option><option value="7">Man 3</option><option value="8">Man 4</option><option value="9">Man 5</option><option value="-1">Apple voice</option></select></label><label id="accl" hidden>English accent<select id="acc"><option value="1">Indian</option><option value="">Neutral</option></select></label><label>Language<select id="lang"><option value="en">English (India)</option><option value="de">Deutsch</option></select></label>
 <label>TomTom key<input type="text" id="tkey" placeholder="Optional" autocomplete="off" autocapitalize="off" spellcheck="false" style="height:44px;font-size:16px"></label><p>Motorway traffic works without a key. A free TomTom key adds jams on other roads. It stays on this phone.</p>
 <div class="row"><button class="go" id="done">Done</button><button class="alt" id="reset">Reset</button></div>
 </section>
@@ -115,7 +115,7 @@ const DEMO={"routes":[{"duration":894.5,"legs":[{"steps":[{"nl":null,"maneuver":
 "use strict";{
 const $=i=>document.getElementById(i),RAD=Math.PI/180,TAU=Math.PI*2,KY=111195;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('fs_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('fs_'+k,JSON.stringify(v))}catch{}}};
-const cfg=Object.assign({fov:66,hgt:1.25,tx:0,ty:0,lang:'en',mute:false,view:'road',tkey:'',wake:'',home:null,work:null,warn:'1',seen:0},store.get('cfg',{}));
+const cfg=Object.assign({fov:66,hgt:1.25,tx:0,ty:0,lang:'en',mute:false,view:'road',voice:'1',acc:'1',tkey:'',wake:'',home:null,work:null,warn:'1',seen:0},store.get('cfg',{}));
 const norm=a=>{a=(a+Math.PI)%TAU;return (a<0?a+TAU:a)-Math.PI};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
@@ -155,9 +155,18 @@ const spoken=d=>{d=nice(d);return d<1000?d+' '+t().m:String(Math.round(d/100)/10
 let voices=[];const synth=window.speechSynthesis;if(synth){const f=()=>voices=synth.getVoices();f();synth.addEventListener?.('voiceschanged',f)}
 const AI={on:false,hold:null,heard:'',reply:'',last:'',ask:null,busy:0,prev:null,wake:false};
 /* one sentence -> pieces, each with its own voice */
-function pieces(s){const main=cfg.lang==='de'?'de-DE':'en-IN',fix=(x,l)=>l==='de-DE'?x.replace(/Str\./g,'Straße').replace(/str\./g,'straße').replace(/\bHbf\b/g,'Hauptbahnhof'):x.replace(/\b(A|B|L|K|St|AB) ?(\d+)\b/g,(_,a,n)=>/^[AB]$/.test(a)&&n.length<4?a+n:a+' '+(n.length>3?n.split('').join(' '):n)).replace(/\bkm\/h\b/g,'kilometres per hour');const o=[];for(const p of s.split(/(\u0002[^\u0003]*\u0003)/)){const g=p[0]===G1,x=p.replace(/[\u0002\u0003]/g,'').trim();if(!x||!/[\p{L}\p{N}]/u.test(x)){if(/[,.]/.test(x)&&o.length&&!/[,.]$/.test(o.at(-1)[1]))o.at(-1)[1]+=x[0];continue}const l=g?'de-DE':main,q=o.at(-1);if(q&&q[0]===l)q[1]+=' '+fix(x,l);else o.push([l,fix(x.replace(/^[,.]\s*/,''),l)])}return o}
+function pieces(s,en){const main=cfg.lang==='de'&&!en?'de-DE':'en-IN',fix=(x,l)=>l==='de-DE'?x.replace(/Str\./g,'Straße').replace(/str\./g,'straße').replace(/\bHbf\b/g,'Hauptbahnhof'):x.replace(/\b(A|B|L|K|St|AB) ?(\d+)\b/g,(_,a,n)=>/^[AB]$/.test(a)&&n.length<4?a+n:a+' '+(n.length>3?n.split('').join(' '):n)).replace(/\bkm\/h\b/g,'kilometres per hour');const o=[];for(const p of s.split(/(\u0002[^\u0003]*\u0003)/)){const g=p[0]===G1,x=p.replace(/[\u0002\u0003]/g,'').trim();if(!x||!/[\p{L}\p{N}]/u.test(x)){if(/[,.]/.test(x)&&o.length&&!/[,.]$/.test(o.at(-1)[1]))o.at(-1)[1]+=x[0];continue}const l=g?'de-DE':main,q=o.at(-1);if(q&&q[0]===l)q[1]+=' '+fix(x,l);else o.push([l,fix(x.replace(/^[,.]\s*/,''),l)])}return o}
+/* numbers as English words: the Indian accent would otherwise read digw in Hindi */
+const W1='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),W10=',,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',');
+const numw=n=>n<20?W1[n]:n<100?W10[n/10|0]+(n%10?' '+W1[n%10]:''):n<1000?W1[n/100|0]+' hundred'+(n%100?' and '+numw(n%100):''):n<100000?numw(n/1000|0)+' thousand'+(n%1000?' '+numw(n%1000):''):String(n).split('').map(d=>W1[+d]).join(' ');
+const digw=x=>x.split('').map(d=>W1[+d]).join(' ');
+const words=s=>s.replace(/\b(\d{1,2}):(\d\d)\b(?:\s?([AP])\.?M\b\.?)?/g,(_,h,m,a)=>numw(+h)+(m==='00'?(a?'':" o'clock"):' '+(m[0]==='0'?'oh '+W1[+m]:numw(+m)))+(a?' '+a+' M':''))
+ .replace(/\b(A|B|L|K|St|AB) ?(\d(?: ?\d)*)\b/g,(_,a,n)=>{n=n.replace(/ /g,'');return a+' '+(n.length>2?digw(n):numw(+n))})
+ .replace(/(\d+)\.(\d+)/g,(_,a,b)=>numw(+a)+' point '+digw(b)).replace(/-(?=\d)/g,'minus ').replace(/\d+/g,x=>numw(+x)).replace(/%/g,' percent').replace(/\bkm\b/g,'kilometres').replace(/\bGPS\b/g,'G P S');
+/* language, words for Apple's voice, words for the natural voice, its accent */
+const natural=([l,x])=>[l,x,l==='de-DE'?x:words(x),l==='de-DE'?'de':cfg.acc?'hi':'en'];
 const plain=s=>String(s||'').replace(/[\u0002\u0003]/g,'');
-function say(s,cut,force){if(!synth||!s||cfg.mute&&!force)return;if(s.trim())AI.last=s;if(AI.on&&!force){AI.hold=s;return}try{if(cut)synth.cancel();const P=s.trim()?pieces(s):[['en-IN',' ']];for(const[l,x]of P){const u=new SpeechSynthesisUtterance(x);u.lang=l;const v=voices.find(v=>v.lang.replace('_','-')===l)||voices.find(v=>v.lang.startsWith(l.slice(0,2)));if(v)u.voice=v;synth.speak(u)}}catch{}}
+function say(s,cut,force){if(!synth||!s||cfg.mute&&!force)return;if(s.trim())AI.last=s;if(AI.on&&!force){AI.hold=s;return}try{if(cut)synth.cancel();const P=s.trim()?pieces(s,force):[['en-IN',' ']];if(NAT){if(s.trim())nat('talk',{p:P.map(natural),sid:+cfg.voice});return}for(const[l,x]of P){const u=new SpeechSynthesisUtterance(x);u.lang=l;const v=voices.find(v=>v.lang.replace('_','-')===l)||voices.find(v=>v.lang.startsWith(l.slice(0,2)));if(v)u.voice=v;synth.speak(u)}}catch{}}
 
 /* ---------- route ---------- */
 function poly(s){const o=[];let i=0,a=0,b=0;const n=()=>{let r=0,h=0,c;do{c=s.charCodeAt(i++)-63;r|=(c&31)<<h;h+=5}while(c>=32);return r&1?~(r>>1):r>>1};while(i<s.length){a+=n();b+=n();o.push([b/1e5,a/1e5])}return o}
@@ -683,7 +692,8 @@ let lims='';function extras(R,s){const q=limit(R,s),v=(S.sim?S.v:S.gpsV||0)*3.6,
  const up=(R.ev||[]).filter(e=>e.b>s),e=up.find(e=>e.k!=='works'&&e.a-s<15000)||up.find(e=>e.a-s<3000),J=$('jam');J.hidden=!e;if(e){const d=e.a-s;put('jam',evText(e)+(d>0?' in '+show(d):''));S.told??=new Set();const id=e.k+Math.round(e.a/500);if(e.k!=='works'&&d<6000&&d>0&&!S.told.has(id)){S.told.add(id);say(t().in(spoken(d))+kind(e.k).toLowerCase()+(e.min?(cfg.lang==='de'?`, ${e.min} Minuten Verzögerung`:`, ${e.min} ${e.min===1?'minute':'minutes'} delay`):''))}}}
 function talk(R,s,m,n){const v=Math.max(S.v,3),d=m.d-s,id=Math.round(m.d);const st=S.said[id]||0,near=Math.max(28,v*4.500),mid=Math.max(170,v*15),far=v>22?1600:0;const body=[sentence(m,true),saidTarget(m)].filter(Boolean).join(' ');
  const low=x=>m.type==='arrive'&&x===body?(cfg.lang==='de'?'erreichen Sie Ihr Ziel':'you will reach your destination'):x[0].toLowerCase()+x.slice(1);if(m.type==='lane'){if(d<mid&&st<1){S.said[id]=3;const ok=m.lanes.map((l,i)=>l.valid?i:-1).filter(i=>i>=0),N=m.lanes.length,p=ok.length>1?'':ok[0]===0?['left','linke']:ok[0]===N-1?['right','rechte']:['middle','mittlere'];say(p?(cfg.lang==='de'?`Bitte ${p[1]} Spur`:`Use the ${p[0]} lane`):'')}return}
- if(d<near&&st<3){S.said[id]=3;say(body+(n&&n.d-m.d<180&&n.type!=='arrive'?'. '+t().then+low(sentence(n)):''),true)}
+ const full=body+(n&&n.d-m.d<180&&n.type!=='arrive'?'. '+t().then+low(sentence(n)):'');if(NAT&&!cfg.mute&&S.prep!==full){S.prep=full;nat('prep',{p:pieces(full).map(natural),sid:+cfg.voice})}
+ if(d<near&&st<3){S.said[id]=3;say(full,true)}
  else if(d<mid&&d>near*1.4&&st<2){S.said[id]=2;say(t().in(spoken(d))+low(body))}
  else if(far&&d<far&&d>mid*1.5&&st<1){S.said[id]=1;say(t().in(spoken(d))+low(body))}}
 
@@ -750,12 +760,12 @@ function muteIcon(){$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" st
 $('mute').onclick=()=>{cfg.mute=!cfg.mute;if(cfg.mute)synth?.cancel();save();muteIcon()};
 const save=()=>store.set('cfg',cfg);
 $('set').onclick=()=>{if(!S.sim&&S.v>3){flash('Stop the car before changing settings');return}align=true;fillOpts();$('opts').hidden=false};
-function fillOpts(){$('fov').value=135-cfg.fov;$('hgt').value=cfg.hgt;$('lang').value=cfg.lang;$('view').value=cfg.view;$('tkey').value=cfg.tkey||'';$('warn').value=cfg.warn;$('wake').value=cfg.wake||'';$('hgt2').value=cfg.hgt;$('camo').hidden=!(cfg.view==='camera'&&video)}
+function fillOpts(){$('fov').value=135-cfg.fov;$('hgt').value=cfg.hgt;$('lang').value=cfg.lang;$('view').value=cfg.view;$('tkey').value=cfg.tkey||'';$('warn').value=cfg.warn;$('wake').value=cfg.wake||'';$('voi').value=cfg.voice;$('acc').value=cfg.acc;$('hgt2').value=cfg.hgt;$('camo').hidden=!(cfg.view==='camera'&&video)}
 $('eye').onclick=()=>{cfg.view=cfg.view==='camera'?'road':'camera';save();$('view').value=cfg.view};
 $('warn').onchange=e=>{cfg.warn=e.target.value;save()};$('hgt2').onchange=e=>{cfg.hgt=+e.target.value;save();nat('height',{hgt:cfg.hgt})};
 $('mic').onclick=()=>listen();$('ask').onclick=$('mic2').onclick=()=>listen();$('wake').onchange=e=>{cfg.wake=e.target.value;save();nat('wake',{on:!!cfg.wake})};
 if(NAT&&cfg.wake)nat('wake',{on:true});
-if(NAT){$('wakel').hidden=false;$('ask').hidden=$('mic2').hidden=false;document.documentElement.classList.add('nat');$('mic').hidden=false;$('warnl').hidden=$('hgtl').hidden=false}
+if(NAT){$('wakel').hidden=$('voil').hidden=$('accl').hidden=false;const tryv=()=>{save();say('In 300 metres, turn right onto '+de('Hanauer Straße')+'.',true,true)};$('voi').onchange=e=>{cfg.voice=e.target.value;tryv()};$('acc').onchange=e=>{cfg.acc=e.target.value;tryv()};$('ask').hidden=$('mic2').hidden=false;document.documentElement.classList.add('nat');$('mic').hidden=false;$('warnl').hidden=$('hgtl').hidden=false}
 $('view').onchange=e=>{cfg.view=e.target.value;save();if(S&&!S.sim&&!NAT){if(cfg.view==='camera'){addEventListener('deviceorientation',onOri);try{window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{})}catch{}startCam().then(fillOpts)}else{$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').hidden=true;video=null;fillOpts()}}};
 $('tkey').onchange=e=>{cfg.tkey=e.target.value.trim();Traf.at=0;save()};
 $('fov').oninput=e=>{cfg.fov=135-e.target.value;save()};$('hgt').oninput=e=>{cfg.hgt=+e.target.value;save()};$('lang').onchange=e=>{cfg.lang=e.target.value;save()};
@@ -764,6 +774,6 @@ let dr=null;cv.onpointerdown=e=>{if(align)dr=[e.clientX,e.clientY,cfg.tx,cfg.ty]
 if(!NAT&&(framed||!isSecureContext)){$('note').hidden=false;$('note').textContent='This is the demo copy: watch the simulated drive below. Live GPS, search and offline trips need the page on its own web address.';$('find').hidden=true}
 else{recent();const sh=x=>$('shell').textContent=x,alone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;if(NAT)sh('The camera helps, but it can miss things. Watch the road, not the phone.');else if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>sh(alone?'The app is stored on this phone and opens without internet.':'Tap Share, then Add to Home Screen. Open Fahrspur from there before you save trips.')).catch(()=>sh('Offline start is not set up: sw.js is missing next to this page.'))}
 if(window.V3)V3.init($('w3'));
-window.__fs={AI,getMode:()=>mode,setHere:x=>here=x,intent,pieces,fit,like,listen,saidTarget,sentence,answer,plain,SG,limit,signName,A,cfg,Pack,Trips,tilePack,getS:()=>S,traffic,Traf,open:openTrip,setS:x=>{S.s=x;S.hd=null},pj:(...a)=>pj(...a),view:()=>[W,H,cx,cy,foc],Route,get S(){return S},get route(){return route},ori};
+window.__fs={AI,words,natural,getMode:()=>mode,setHere:x=>here=x,intent,pieces,fit,like,listen,saidTarget,sentence,answer,plain,SG,limit,signName,A,cfg,Pack,Trips,tilePack,getS:()=>S,traffic,Traf,open:openTrip,setS:x=>{S.s=x;S.hd=null},pj:(...a)=>pj(...a),view:()=>[W,H,cx,cy,foc],Route,get S(){return S},get route(){return route},ori};
 }
 </script></body></html>
