@@ -14,7 +14,11 @@ final class Natural {
         let d = Bundle.main.url(forResource: "Speech", withExtension: nil)
         usable = d.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("vocoder.int8.onnx").path) } ?? false
         guard usable, let d else { return }
-        q.async { self.load(d) }
+        // If loading ever stopped the app, this version uses Apple's voice instead of trying again.
+        let k = "voiceLoading" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+        if UserDefaults.standard.integer(forKey: k) >= 2 { usable = false; return }
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: k) + 1, forKey: k)
+        q.async { self.load(d); _ = self.speech("Red light", "hi", 1); UserDefaults.standard.set(0, forKey: k) }
     }
 
     private func load(_ d: URL) {
