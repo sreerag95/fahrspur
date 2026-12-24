@@ -8,7 +8,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - run: for i in 1 2 3; do (brew list xcodegen >/dev/null 2>&1 || brew install xcodegen) && exit 0; sleep 15; done; exit 1
       - run: bash ci/voice.sh
       - run: xcodegen generate
       - name: Build
@@ -47,7 +47,7 @@ jobs:
       - name: Publish the app file
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title Fahrspur --notes "Install with Sideloadly." || true
-          gh release upload latest Fahrspur.ipa --clobber
+          for i in 1 2 3 4 5; do gh release upload latest Fahrspur.ipa --clobber && exit 0; echo "upload broke off, again"; sleep 20; done; exit 1
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Keep the test pictures
         if: always()
