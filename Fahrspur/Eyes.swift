@@ -31,7 +31,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // how the phone turns, and how it sits in the holder
     private let mq = OperationQueue(), lock = NSLock()
     private var turned = 0.0, rate = 0.0, rx = 0.0, ry = 0.0, tMove = 0.0
-    private var ego = fs_ego_new(), aim = FSAim(), aimUsed = false, aimSaved = 0
+    private var ego = fs_ego_new(), aim = FSAim(), aimUsed = false, aimSaved: Int32 = 0
     private var env = "", warm = 1.0, looks = [0, 0, 0]
     private var ready = false, wanted = false
     private var side: UIInterfaceOrientation = .portrait
