@@ -11,6 +11,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let voice = Voice()
     private let ears = Ears()
     private let brain = Brain()
+    private let card = Card()
+    private var back = false
     private var loaded = false
 
     override var prefersStatusBarHidden: Bool { true }
@@ -55,9 +57,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         }
         ears.onAgain = { [weak self] text in self?.js("window.fsAgain&&fsAgain(\(quote(text)))") }
         ears.onWake = { [weak self] in self?.voice.beep(1200, 1); self?.js("window.fsWake&&fsWake()") }
-        ears.onOpen = { [weak self] on in self?.voice.micOpen = on }
         voice.onQuiet = { [weak self] in self?.js("window.fsSpoke&&fsSpoke()") }
         voice.hearing = { [weak self] in self?.ears.active ?? false }
+        Sound.shared.busy = { [weak self] in (self?.voice.active ?? false) || (self?.ears.active ?? false) }
+        Sound.shared.onLost = { [weak self] in self?.voice.stop(); self?.ears.finish() }
+        voice.natural.onWork = { [weak self] on in self?.eyes.calm = on }
         Net.start()
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.voice.refresh() }
     }
@@ -79,6 +83,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         loaded = true
+        if back { back = false; js("window.fsResume&&fsResume()") } else if Log.shared.stopped { js("window.fsLast&&fsLast('')") }
         #if targetEnvironment(simulator)
         selfTest()
         #endif
@@ -93,7 +98,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let v = AVSpeechSynthesisVoice.speechVoices().filter { ["en-IN", "de-DE"].contains($0.language) }.map { "\($0.language) \($0.name) \($0.quality.rawValue) \($0.identifier)" }
             let speech = ["voices: " + v.joined(separator: ", "), "chosen: \(Voice.pick("en-IN")?.name ?? "-") \(Voice.pick("de-DE")?.name ?? "-")",
                           "ears: " + ["en-IN", "de-DE"].map { i in let r = SFSpeechRecognizer(locale: Locale(identifier: i)); return "\(i) \(r != nil) on phone \(r?.supportsOnDeviceRecognition ?? false)" }.joined(separator: ", "),
-                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)", self.voice.natural.check(out)].joined(separator: "\n")
+                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)", self.voice.natural.check(out), "catch: \(FSCatch { NSException(name: .rangeException, reason: "test", userInfo: nil).raise() } ?? "missed")", "log: \((try? String(contentsOf: Log.shared.file()!, encoding: .utf8))?.count ?? 0) letters"].joined(separator: "\n")
             try? speech.write(toFile: out + "/speech.txt", atomically: true, encoding: .utf8)
             try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
             DispatchQueue.main.async {
@@ -107,7 +112,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     }
     #endif
 
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { loaded = false; w.reload() }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+        Log.add("PAGE STOPPED by iOS, app uses \(Log.memory) MB; loading it again")
+        loaded = false; back = true; w.reload()
+    }
 
     // Links such as Street View open in the browser.
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -143,6 +151,9 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "prep":
             let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
             voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 1)
+        case "log": Log.add("page: " + (b["t"] as? String ?? ""))
+        case "live": card.show(b)
+        case "share": share()
         case "hush": voice.stop()
         case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
         case "listen":
@@ -152,11 +163,20 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
         case "wake": ears.handsFree(b["on"] as? Bool ?? false)
         case "think":
+            Log.add("asking the phone's language model")
             brain.ask(b["q"] as? String ?? "", b["facts"] as? String ?? "") { [weak self] t in
                 self?.js("window.fsThink&&fsThink(\(t.map(quote) ?? "null"))")
             }
         default: break
         }
+    }
+
+    private func share() {
+        guard let u = Log.shared.file() else { return }
+        let a = UIActivityViewController(activityItems: [u], applicationActivities: nil)
+        a.popoverPresentationController?.sourceView = view
+        a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+        present(a, animated: true)
     }
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.

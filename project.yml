@@ -5,7 +5,7 @@ options:
   createIntermediateGroups: true
 settings:
   SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "1.1"
+  MARKETING_VERSION: "1.2"
   CURRENT_PROJECT_VERSION: "1"
 targets:
   Fahrspur:
@@ -14,6 +14,7 @@ targets:
     sources:
       - path: Fahrspur
         excludes: [web, Speech, Info.plist]
+      - path: Shared
       - path: Fahrspur/web
         type: folder
         buildPhase: resources
@@ -21,6 +22,7 @@ targets:
         type: folder
         buildPhase: resources
     dependencies:
+      - target: FahrspurLive
       - { framework: Vendor/build-ios/sherpa-onnx.xcframework, embed: false }
       - { framework: Vendor/build-ios/ios-onnxruntime/1.27.0/onnxruntime.xcframework, embed: false }
     settings:
@@ -32,3 +34,17 @@ targets:
       GCC_OPTIMIZATION_LEVEL: "3"
       OTHER_LDFLAGS: "$(inherited) -lc++ -framework CoreML"
       CODE_SIGNING_ALLOWED: "NO"
+  FahrspurLive:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: FahrspurLive
+        excludes: [Info.plist]
+      - path: Shared
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.fahrspur.nav.live
+      INFOPLIST_FILE: FahrspurLive/Info.plist
+      TARGETED_DEVICE_FAMILY: "1"
+      CODE_SIGNING_ALLOWED: "NO"
+      SKIP_INSTALL: "YES"

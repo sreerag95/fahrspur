@@ -1,2 +1,3 @@
 #import "percep.h"
+#import "Catch.h"
 #import "sherpa-onnx/c-api/c-api.h"

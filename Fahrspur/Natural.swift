@@ -43,32 +43,77 @@ final class Natural {
         if tts == nil { DispatchQueue.main.async { self.usable = false } }
     }
 
-    /// `wanted` and `done` run on the main thread.
+    private struct Job { let text, accent: String; let voice: Int; let urgent: Bool; let wanted: () -> Bool; let done: (Data?) -> Void }
+    private var jobs: [Job] = []
+    private var working = false
+    /// Tells others to use less power while a sentence is needed at once.
+    var onWork: ((Bool) -> Void)?
+    /// Seconds of work for one second of speech.
+    private var pace = 0.3
+
+    /// Called on the main thread; `wanted` and `done` run there too. Sentences needed now go first.
     func make(_ text: String, _ accent: String, _ voice: Int, wanted: @escaping () -> Bool = { true }, done: @escaping (Data?) -> Void) {
-        q.async {
-            var go = true
-            DispatchQueue.main.sync { go = wanted() }
-            guard go else { return }
-            let d = self.speech(text, accent, voice)
-            DispatchQueue.main.async { done(d) }
-        }
+        let i = jobs.firstIndex { !$0.urgent } ?? jobs.count
+        jobs.insert(Job(text: text, accent: accent, voice: voice, urgent: true, wanted: wanted, done: done), at: i)
+        work()
     }
 
     /// Prepares sentences that will be needed soon, so that they start at once.
     func prepare(_ parts: [(String, String)], _ voice: Int) {
         guard usable, voice >= 0 else { return }
-        for p in parts { q.async { _ = self.speech(p.0, p.1, voice) } }
+        for p in parts where !jobs.contains(where: { $0.text == p.0 && $0.voice == voice }) {
+            jobs.append(Job(text: p.0, accent: p.1, voice: voice, urgent: false, wanted: { true }, done: { _ in }))
+        }
+        while jobs.count > 40 { jobs.remove(at: jobs.firstIndex { !$0.urgent } ?? 0) }
+        work()
     }
 
-    private func speech(_ text: String, _ accent: String, _ voice: Int) -> Data? {
+    private func work() {
+        guard !working, !jobs.isEmpty else { return }
+        let j = jobs.removeFirst()
+        guard j.wanted() else { work(); return }
+        working = true
+        if j.urgent { onWork?(true) }
+        q.async {
+            let d = self.speech(j.text, j.accent, j.voice, j.urgent)
+            DispatchQueue.main.async {
+                self.working = false
+                if !self.jobs.contains(where: \.urgent) { self.onWork?(false) }
+                j.done(d)
+                self.work()
+            }
+        }
+    }
+
+    private static let shelf: URL = {
+        let u = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("voice2")
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        // keep the newest 250 sentences
+        let k: Set<URLResourceKey> = [.contentModificationDateKey]
+        let a = ((try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: Array(k))) ?? [])
+            .sorted { ((try? $0.resourceValues(forKeys: k))?.contentModificationDate ?? .distantPast) > ((try? $1.resourceValues(forKeys: k))?.contentModificationDate ?? .distantPast) }
+        a.dropFirst(250).forEach { try? FileManager.default.removeItem(at: $0) }
+        return u
+    }()
+    private static func name(_ k: String) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in k.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        return String(h, radix: 16) + ".wav"
+    }
+
+    private func speech(_ text: String, _ accent: String, _ voice: Int, _ urgent: Bool = true) -> Data? {
         let key = "\(voice) \(accent) \(text)"
         if let d = kept[key] { return d }
+        let file = Self.shelf.appendingPathComponent(Self.name(key))
+        if let d = try? Data(contentsOf: file), d.count > 1000 { keep(key, d); return d }
         guard let tts else { return nil }
+        let t = Date()
         var g = SherpaOnnxGenerationConfig()
         g.silence_scale = 0.2
         g.speed = accent == "de" ? 1.05 : 1.1
         g.sid = Int32(voice)
-        g.num_steps = 8
+        // fewer steps if the phone is slow just now and the sentence is needed at once
+        g.num_steps = urgent && pace > 0.4 ? 5 : 8
         let extra = strdup("{\"lang\": \"\(accent)\"}")
         defer { free(extra) }
         g.extra = UnsafePointer(extra)
@@ -76,10 +121,17 @@ final class Natural {
         defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(a) }
         guard a.pointee.n > 0, let s = a.pointee.samples else { return nil }
         let d = Self.wav(UnsafeBufferPointer(start: s, count: Int(a.pointee.n)), Int(a.pointee.sample_rate))
-        kept[key] = d
-        order.append(key)
-        if order.count > 80 { kept[order.removeFirst()] = nil }
+        let took = Date().timeIntervalSince(t), long = Double(d.count) / 2 / Double(a.pointee.sample_rate)
+        pace += (took / max(0.3, long) / (g.num_steps == 5 ? 0.7 : 1) - pace) * 0.3
+        Log.add(String(format: "made %.1f s of speech in %.2f s, %d steps%@", long, took, Int(g.num_steps), urgent ? "" : ", ahead"))
+        keep(key, d)
+        if g.num_steps == 8 { try? d.write(to: file) }
         return d
+    }
+    private func keep(_ k: String, _ d: Data) {
+        if kept[k] == nil { order.append(k) }
+        kept[k] = d
+        if order.count > 60 { kept[order.removeFirst()] = nil }
     }
 
     /// Cuts the silence at both ends, evens the loudness, and packs the sound as a WAV file.

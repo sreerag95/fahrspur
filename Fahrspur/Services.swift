@@ -57,31 +57,15 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 
     /// Called when everything queued has been spoken.
     var onQuiet: (() -> Void)?
-    /// While the wake word is on, the microphone stays open and the speaker shares its audio session.
-    var micOpen = false
     private var best: [String: AVSpeechSynthesisVoice] = [:]
     private var queue = Set<ObjectIdentifier>()
     /// True while the assistant is listening: then the microphone must not be disturbed.
     var hearing: () -> Bool = { false }
 
-    private func open() {
-        if hearing() { return }
-        let a = AVAudioSession.sharedInstance()
-        if micOpen {
-            try? a.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-        } else {
-            try? a.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-        }
-        try? a.setActive(true)
-    }
-    private func close() {
-        if s.isSpeaking || !queue.isEmpty || hearing() || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty { return }
-        if micOpen {
-            try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-        } else {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
-    }
+    @discardableResult
+    private func open() -> Bool { hearing() ? false : Sound.shared.open(.speak) }
+    var active: Bool { s.isSpeaking || !queue.isEmpty || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty }
+    private func close() { if !active && !hearing() { Sound.shared.release() } }
     /// The best installed voice: premium, then enhanced, then the built-in one.
     static func pick(_ lang: String) -> AVSpeechSynthesisVoice? {
         let all = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == lang && !$0.identifier.contains("eloquence") && !$0.identifier.contains("speech.synthesis.voice") }
@@ -101,6 +85,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         s.speak(u)
     }
     func stop() {
+        dog?.invalidate(); asked = nil
         turn += 1; coming = 0; clips = []
         clip?.delegate = nil; clip?.stop(); clip = nil
         queue = []; s.stopSpeaking(at: .immediate)
@@ -115,10 +100,13 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     private var clips: [Data] = []
     private var coming = 0
     private var turn = 0
+    private var asked: Date?
+    private var dog: Timer?
     /// Speaks one sentence. Each part has its language; the same voice says all of them.
     func talk(_ parts: [Part], voice: Int) {
         guard voice >= 0, natural.usable else { parts.forEach { say($0.text, lang: $0.lang) }; return }
-        let me = turn
+        let me = turn, t0 = Date()
+        if !active { asked = t0 }
         for p in parts {
             coming += 1
             natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me }) { [weak self] d in
@@ -135,11 +123,21 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
             if coming == 0, queue.isEmpty { close(); onQuiet?() }
             return
         }
-        open()
+        let fresh = open()
         guard let c = try? AVAudioPlayer(data: clips.removeFirst()) else { next(); return }
         clip = c
         c.delegate = self
-        if !c.play() { clip = nil; next() }
+        c.prepareToPlay()
+        if let a = asked { asked = nil; Log.add("voice starts \(Int(Date().timeIntervalSince(a) * 1000)) ms after it was asked") }
+        // a car or headset needs a moment to wake up, otherwise the first word is lost
+        let out = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType
+        let pause = fresh ? (out == .builtInSpeaker || out == .builtInReceiver ? 0.05 : 0.35) : 0
+        if !(pause > 0 ? c.play(atTime: c.deviceCurrentTime + pause) : c.play()) { Log.add("voice could not play"); clip = nil; next(); return }
+        dog?.invalidate()
+        dog = Timer.scheduledTimer(withTimeInterval: c.duration + pause + 0.8, repeats: false) { [weak self] _ in
+            guard let self, self.clip === c else { return }
+            Log.add("voice did not finish, going on"); self.clip = nil; self.next()
+        }
     }
     func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully ok: Bool) {
         DispatchQueue.main.async { if p === self.clip { self.clip = nil; self.next() } }
@@ -181,8 +179,7 @@ final class Ears {
     var onText: ((String, Bool, [(String, Double)]) -> Void)?
     var onAgain: ((String) -> Void)?
     var onWake: (() -> Void)?
-    var onOpen: ((Bool) -> Void)?
-    private let engine = AVAudioEngine()
+    private let mic = Mic()
     private var task: SFSpeechRecognitionTask?
     private var req: SFSpeechAudioBufferRecognitionRequest?
     private var second: SFSpeechRecognitionTask?
@@ -212,14 +209,6 @@ final class Ears {
             }
         }
     }
-    /// The phone's own microphone; Bluetooth stays on the good music channel.
-    private func openMic(duck: Bool) -> Bool {
-        let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.playAndRecord, mode: .default, options: [duck ? .duckOthers : .mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-        do { try s.setActive(true) } catch { return false }
-        return true
-    }
-
     func listen(_ names: [String]) {
         if task != nil { finish(); return }
         asked = true
@@ -231,7 +220,8 @@ final class Ears {
     private func begin(_ names: [String]) {
         if task != nil { return }
         stopGuard()
-        guard let r = Self.hearing(["en-IN", "en-GB", "en-US"]), openMic(duck: true) else { fail(); return }
+        guard let r = Self.hearing(["en-IN", "en-GB", "en-US"]) else { Log.add("speech recognition is not available"); fail(); return }
+        Sound.shared.open(.listen)
         text = ""; words = []; tape = []; ending = false; turn += 1
         let me = turn
         let q = SFSpeechAudioBufferRecognitionRequest()
@@ -240,15 +230,11 @@ final class Ears {
         q.contextualStrings = ["navigate to", "petrol pump", "charging station", "take me home", "continue my trip", "Navi"] + names
         if r.supportsOnDeviceRecognition && !Net.up { q.requiresOnDeviceRecognition = true }
         req = q
-        let n = engine.inputNode, f = n.outputFormat(forBus: 0)
-        guard f.sampleRate > 0, f.channelCount > 0 else { fail(); return }
-        n.removeTap(onBus: 0)
-        n.installTap(onBus: 0, bufferSize: 1024, format: f) { [weak self] b, _ in
+        guard mic.start({ [weak self] b in
             q.append(b)
             if let c = b.copy2() { DispatchQueue.main.async { if let self, self.turn == me, self.tape.count < 1500 { self.tape.append(c) } } }
-        }
-        engine.prepare()
-        do { try engine.start() } catch { fail(); return }
+        }) else { fail(); return }
+        Log.add("listening, \(r.locale.identifier), \(Sound.route)")
         task = r.recognitionTask(with: q) { [weak self] res, err in
             DispatchQueue.main.async {
                 guard let self, self.turn == me, self.task != nil else { return }
@@ -258,8 +244,9 @@ final class Ears {
                         self.text = t
                         self.words = res.bestTranscription.segments.map { ($0.substring, $0.timestamp) }
                     }
-                    if !self.ending { self.onText?(self.text, false, []); self.wait(1.3) }
+                    if !self.ending { self.onText?(self.text, false, []); self.wait(1.1) }
                 }
+                if let err, self.text.isEmpty { Log.add("hearing: \(err.localizedDescription)") }
                 if err != nil || res?.isFinal == true { self.done() }
             }
         }
@@ -275,15 +262,14 @@ final class Ears {
         guard task != nil, !ending else { return }
         ending = true
         quiet?.invalidate()
-        engine.stop(); engine.inputNode.removeTap(onBus: 0)
+        mic.stop()
         req?.endAudio()
-        quiet = Timer.scheduledTimer(withTimeInterval: text.isEmpty ? 0.3 : 1.2, repeats: false) { [weak self] _ in self?.done() }
+        quiet = Timer.scheduledTimer(withTimeInterval: text.isEmpty ? 0.3 : 0.8, repeats: false) { [weak self] _ in self?.done() }
     }
     private func done() {
         guard task != nil else { return }
         quiet?.invalidate(); quiet = nil
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        mic.stop()
         let t = task; task = nil; req = nil
         t?.cancel()
         closeMic()
@@ -291,8 +277,7 @@ final class Ears {
         startGuard()
     }
     private func closeMic() {
-        if wake { return }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Sound.shared.release()
     }
 
     /// Plays the last recording, from a given second, to the German recogniser.
@@ -327,28 +312,25 @@ final class Ears {
     func handsFree(_ on: Bool) {
         if !on {
             let was = wake
-            wake = false; stopGuard(); onOpen?(false)
+            wake = false; stopGuard(); Sound.shared.wake = false
             if was, task == nil { closeMic() }
             return
         }
         allowed { ok in
             guard ok, Self.canWake else { return }
-            self.wake = true; self.onOpen?(true); self.startGuard()
+            self.wake = true; Sound.shared.wake = true; self.startGuard()
         }
     }
     private func startGuard() {
         guard wake, task == nil, guardTask == nil else { return }
-        guard let r = ["en-IN", "en-US"].compactMap({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }).first(where: { $0.supportsOnDeviceRecognition && $0.isAvailable }), openMic(duck: false) else { later(10); return }
+        guard let r = ["en-IN", "en-US"].compactMap({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }).first(where: { $0.supportsOnDeviceRecognition && $0.isAvailable }) else { later(10); return }
+        if Sound.shared.busy() { later(1.5); return }
+        Sound.shared.open(.wait)
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.requiresOnDeviceRecognition = true
         q.shouldReportPartialResults = true
         q.contextualStrings = ["Hey Navi", "Navi"]
-        let n = engine.inputNode, f = n.outputFormat(forBus: 0)
-        guard f.sampleRate > 0, f.channelCount > 0 else { later(10); return }
-        n.removeTap(onBus: 0)
-        n.installTap(onBus: 0, bufferSize: 2048, format: f) { b, _ in q.append(b) }
-        engine.prepare()
-        do { try engine.start() } catch { later(10); return }
+        guard mic.start({ b in q.append(b) }) else { later(10); return }
         guardReq = q
         watch += 1
         let me = watch
@@ -377,8 +359,7 @@ final class Ears {
         let t = guardTask; guardTask = nil; watch += 1
         guardReq?.endAudio(); guardReq = nil
         t?.cancel()
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        mic.stop()
     }
 }
 

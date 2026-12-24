@@ -13,6 +13,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // Written on the main thread, read on the camera queue: single numbers only.
     var speed: Double = 0
     var height: Float = 1.25
+    /// While the voice is being made, look less often.
+    var calm = false
 
     private let session = AVCaptureSession()
     private let q = DispatchQueue(label: "eyes", qos: .userInitiated)
@@ -95,6 +97,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         ready = true
     }
 
+    /// Vision refuses areas that reach outside the picture, even by a rounding error.
+    private static func inside(_ r: CGRect) -> CGRect {
+        let x = r.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return x.isNull || x.width <= 0 || x.height <= 0 ? CGRect(x: 0, y: 0, width: 1, height: 1) : x
+    }
+
     private static func net(_ name: String, _ c: MLModelConfiguration) -> VNCoreMLModel? {
         guard let u = Bundle.main.url(forResource: name, withExtension: "mlmodelc"), let m = try? MLModel(contentsOf: u, configuration: c) else { return nil }
         return try? VNCoreMLModel(for: m)
@@ -104,7 +112,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func readSigns(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ horizon: Float, _ t: Double) {
         guard let signModel, let readModel else { return }
         let fw = Float(w), fh = Float(h), oh = min(fh, fw * 0.55), oy = max(0, min(fh - oh, horizon - oh * 0.62))
-        let box = CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / fh)), width: 1, height: CGFloat(min(1, oh / fh)))
+        let box = Self.inside(CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / fh)), width: 1, height: CGFloat(min(1, oh / fh))))
         let r = VNCoreMLRequest(model: signModel); r.imageCropAndScaleOption = .scaleFill; r.regionOfInterest = box
         let hd = VNImageRequestHandler(cvPixelBuffer: px, options: [:])
         try? hd.perform([r])
@@ -117,7 +125,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let rs: [VNCoreMLRequest] = signs.map { s in
             let q = VNCoreMLRequest(model: readModel); q.imageCropAndScaleOption = .scaleFill
             let m: Float = 0.14, x0 = max(0, (s.x - s.w * (0.5 + m)) / fw), x1 = min(1, (s.x + s.w * (0.5 + m)) / fw), y0 = max(0, (s.y - s.h * (0.5 + m)) / fh), y1 = min(1, (s.y + s.h * (0.5 + m)) / fh)
-            q.regionOfInterest = CGRect(x: CGFloat(x0), y: CGFloat(1 - y1), width: CGFloat(max(0.002, x1 - x0)), height: CGFloat(max(0.002, y1 - y0)))
+            q.regionOfInterest = Self.inside(CGRect(x: CGFloat(x0), y: CGFloat(1 - y1), width: CGFloat(max(0.002, x1 - x0)), height: CGFloat(max(0.002, y1 - y0))))
             return q
         }
         if !rs.isEmpty { try? hd.perform(rs) }
@@ -139,7 +147,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let oh = min(Float(h), Float(w) * 0.6), oy = max(0, min(Float(h) - oh, mid - oh / 2))
         let r = VNCoreMLRequest(model: laneModel)
         r.imageCropAndScaleOption = .scaleFill
-        r.regionOfInterest = CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h))))
+        r.regionOfInterest = Self.inside(CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h)))))
         try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
         guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 2 * nw * nh else { return nil }
         let v = MLShapedArray<Float>(converting: a).scalars
@@ -200,7 +208,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard wanted, gSet || !motion.isDeviceMotionAvailable, let px = CMSampleBufferGetImageBuffer(b) else { return }
         let t = CMSampleBufferGetPresentationTimeStamp(b).seconds
         let heat = ProcessInfo.processInfo.thermalState
-        let hot = heat == .serious || heat == .critical
+        let hot = calm || heat == .serious || heat == .critical
         guard t - tLane > (hot ? 0.14 : 0.06) else { return }
         let dt = Float(min(0.5, tLane == 0 ? 0.1 : t - tLane)); tLane = t
 
@@ -238,7 +246,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let oy = max(0, min(Float(h) - oh, mid - oh / 2))
             let r = VNCoreMLRequest(model: model)
             r.imageCropAndScaleOption = .scaleFill
-            r.regionOfInterest = CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h))))
+            r.regionOfInterest = Self.inside(CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h)))))
             try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
             if let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.shape.count == 3 {
                 let n = a.shape[2].int32Value
