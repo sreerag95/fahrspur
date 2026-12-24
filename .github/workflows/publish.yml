@@ -1,0 +1,16 @@
+name: Publish a tested build
+# For when a build passed its test but the upload broke off: publishes the file of that run, without building again.
+on: { workflow_dispatch: { inputs: { run: { required: true, description: "Run whose test passed" }, job: { required: true, default: "macos-26" } } } }
+permissions: { contents: write, actions: read }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "${{ inputs.run }}", JOB: "${{ inputs.job }}" }
+    steps:
+      - name: The test must have passed
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq ".jobs[]|select(.name|contains(\"($JOB)\"))|.steps[]|select(.name==\"Try it in the simulator\")|.conclusion" | grep -qx success
+      - run: gh run download "$RUN" -n "Fahrspur-$JOB"
+      - run: |
+          unzip -p Fahrspur.ipa Payload/Fahrspur.app/Info.plist | python3 -c "import plistlib,sys;print('version',plistlib.loads(sys.stdin.buffer.read())['CFBundleShortVersionString'])"
+          for i in 1 2 3 4 5; do gh release upload latest Fahrspur.ipa --clobber && exit 0; sleep 15; done; exit 1
