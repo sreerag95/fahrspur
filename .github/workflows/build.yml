@@ -35,7 +35,7 @@ jobs:
           mkdir -p shots; xcrun simctl privacy "$ID" grant location app.fahrspur.nav || true
           SIMCTL_CHILD_FS_OUT="$PWD/shots" SIMCTL_CHILD_FS_PIC="$PWD/ci/road.png" SIMCTL_CHILD_FS_JS="$PWD/ci/test.js" xcrun simctl launch --stderr="$PWD/shots/err.txt" "$ID" app.fahrspur.nav
           sleep 25; xcrun simctl io "$ID" screenshot shots/home.png
-          for i in $(seq 1 70); do test -f shots/page.txt && break; xcrun simctl spawn "$ID" launchctl list | grep -q fahrspur || break; sleep 5; done; sleep 2
+          for i in $(seq 1 70); do test -f shots/page.txt && break; xcrun simctl spawn "$ID" launchctl list | grep -q fahrspur || break; sleep 5; done; sleep 14
           xcrun simctl io "$ID" screenshot shots/drive.png
           find ~/Library/Logs/DiagnosticReports -name "Fahrspur*" -print | head -1 | while read f; do echo "=== CRASH"; python3 ci/crash.py "$f"; done
           echo "=== ERR"; head -c 3000 shots/err.txt; echo
