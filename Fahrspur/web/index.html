@@ -30,7 +30,7 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 <section class="sheet" id="home">
 <h1>Where to?</h1><div id="note" hidden></div>
 <form id="find"><input type="text" id="q" placeholder="Street and town" autocomplete="off" enterkeyhint="search" aria-label="Destination"><button class="go">Search</button><button type="button" class="alt" id="mic" hidden aria-label="Say the destination"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input type="text" id="from" placeholder="From: my position" autocomplete="off" aria-label="Start, empty means my position"></form>
-<div class="list" id="res" aria-live="polite"></div>
+<p class="aih" role="status"></p><div class="list" id="res" aria-live="polite"></div>
 <div class="list" id="trips"></div>
 <div class="row"><button class="alt" id="demo" style="flex:1">Watch a simulated drive</button><button class="alt" id="cog">Settings</button></div><p id="shell"></p>
 </section>
@@ -43,7 +43,7 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 </style>
 <section class="sheet" id="plan" hidden>
 <h1 id="ptitle"></h1><p id="sum"></p><p id="net" role="status"></p><p id="trf"></p>
-<div class="row"><button class="go" id="start">Drive</button><button class="alt" id="sim">Simulate</button><button class="alt" id="retn">Return trip</button><button class="alt" id="back1">Back</button></div>
+<p class="aih" role="status"></p><div class="row"><button class="go" id="start">Drive</button><button class="alt" id="mic2" hidden aria-label="Ask the assistant"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="alt" id="sim">Simulate</button><button class="alt" id="retn">Return trip</button><button class="alt" id="back1">Back</button></div>
 <ol id="steps"></ol>
 </section>
 
@@ -68,9 +68,9 @@ form{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 60%}#from{flex:1 1 100%!imp
 #w3{position:fixed;inset:0;width:100%;height:100%;display:block}#w3[hidden]{display:none}#ar{position:fixed;inset:0;background:transparent}
 .night #map{filter:invert(.9) hue-rotate(180deg) brightness(.95) contrast(.92)}.night #mapw{border-color:#39424d;background:#1b2027}.night #mapw i{color:#c9d2db;background:#0009}
 #signs{position:absolute;right:calc(12px + var(--r));top:calc(78px + var(--t));display:flex;gap:6px}#signs span{width:64px;height:64px;background:url(signs.png);background-size:768px auto;filter:drop-shadow(0 2px 5px #0008);animation:pop .3s}@keyframes pop{from{transform:scale(.4);opacity:0}}@media(orientation:portrait){#signs{right:auto;left:calc(12px + var(--l));top:auto;bottom:calc(168px + var(--b))}.sim #signs{bottom:calc(224px + var(--b))}}#lim.cam{box-shadow:0 0 0 3px #3b8bff}#lim.cond::after{content:"";position:absolute;width:26px;height:8px;margin-top:62px;background:#fff;border:2px solid #111;border-radius:2px}
-#ask,#micx{border-radius:50%}#ask{position:absolute;z-index:5;width:64px;height:64px;padding:0;display:grid;place-items:center;background:#0b4da2;color:#fff;border:3px solid #fff;left:calc(50% + 12px);bottom:calc(14px + var(--b));box-shadow:0 3px 12px #0007}#ask[hidden]{display:none}.hear #ask,.hear #mic{background:#c4161c;color:#fff;animation:hr 1s infinite}@keyframes hr{50%{box-shadow:0 0 0 14px #c4161c44}}
+#ask{border-radius:50%;position:absolute;z-index:5;width:64px;height:64px;padding:0;display:grid;place-items:center;background:#0b4da2;color:#fff;border:3px solid #fff;left:calc(50% + 12px);bottom:calc(14px + var(--b));box-shadow:0 3px 12px #0007}#ask[hidden]{display:none}.hear #ask,.hear #mic,.hear #mic2{background:#c4161c;color:#fff;animation:hr 1s infinite}@keyframes hr{50%{box-shadow:0 0 0 14px #c4161c44}}
 #aib{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(90px + var(--b));width:max-content;max-width:min(430px,86%);background:#10151cf2;color:#fff;border-radius:16px;padding:9px 16px;text-align:center;font-size:19px;line-height:1.25}#aib[hidden]{display:none}#aib small{display:block;color:#a9b8c8;font-size:15px}#aib small:empty,#aib b:empty{display:none}
-#aih{font-size:16px;color:var(--mut);margin:8px 0 0;min-height:1.2em}
+#plan .row .go{min-width:9em}#plan .aih{color:inherit;font-weight:600}.aih{font-size:18px;margin:8px 0 0}.aih:empty{display:none}
 @media(orientation:portrait){#ask{left:auto;right:calc(14px + var(--r));bottom:calc(190px + var(--b))}#aib{bottom:calc(270px + var(--b))}}.sim #ask{bottom:calc(84px + var(--b))}.sim #aib{bottom:calc(160px + var(--b))}
 #see{position:absolute;left:calc(12px + var(--l));bottom:calc(112px + var(--b));display:flex;gap:10px;align-items:center;background:#15181ce6;color:#fff;border-radius:14px;padding:7px 13px;font-size:19px}#see[hidden]{display:none}#see i{width:16px;height:16px;border-radius:50%;background:#7b8590;flex:none}#see.r i{background:#ff4438}#see.y i{background:#ffc400}#see.g i{background:#25d366}
 .sim #see{bottom:calc(168px + var(--b))}#hud.warn::after{content:"";position:absolute;inset:0;border:14px solid #ff2d20;pointer-events:none;animation:wn .3s infinite alternate}@keyframes wn{to{opacity:.25}}
@@ -155,7 +155,7 @@ const spoken=d=>{d=nice(d);return d<1000?d+' '+t().m:String(Math.round(d/100)/10
 let voices=[];const synth=window.speechSynthesis;if(synth){const f=()=>voices=synth.getVoices();f();synth.addEventListener?.('voiceschanged',f)}
 const AI={on:false,hold:null,heard:'',reply:'',last:'',ask:null,busy:0,prev:null,wake:false};
 /* one sentence -> pieces, each with its own voice */
-function pieces(s){const main=cfg.lang==='de'?'de-DE':'en-IN',fix=(x,l)=>l==='de-DE'?x.replace(/Str\./g,'Straße').replace(/str\./g,'straße').replace(/\bHbf\b/g,'Hauptbahnhof'):x.replace(/\b(A|B|L|K|St|AB) ?(\d+)\b/g,(_,a,n)=>/^[AB]$/.test(a)&&n.length<4?a+n:a+' '+(n.length>3?n.split('').join(' '):n)).replace(/\bkm\/h\b/g,'kilometres per hour');const o=[];for(const p of s.split(/(\u0002[^\u0003]*\u0003)/)){const g=p[0]===G1,x=p.replace(/[\u0002\u0003]/g,'').trim();if(!x||!/[\p{L}\p{N}]/u.test(x))continue;const l=g?'de-DE':main,q=o.at(-1);if(q&&q[0]===l)q[1]+=' '+fix(x,l);else o.push([l,fix(x.replace(/^[,.]\s*/,''),l)])}return o}
+function pieces(s){const main=cfg.lang==='de'?'de-DE':'en-IN',fix=(x,l)=>l==='de-DE'?x.replace(/Str\./g,'Straße').replace(/str\./g,'straße').replace(/\bHbf\b/g,'Hauptbahnhof'):x.replace(/\b(A|B|L|K|St|AB) ?(\d+)\b/g,(_,a,n)=>/^[AB]$/.test(a)&&n.length<4?a+n:a+' '+(n.length>3?n.split('').join(' '):n)).replace(/\bkm\/h\b/g,'kilometres per hour');const o=[];for(const p of s.split(/(\u0002[^\u0003]*\u0003)/)){const g=p[0]===G1,x=p.replace(/[\u0002\u0003]/g,'').trim();if(!x||!/[\p{L}\p{N}]/u.test(x)){if(/[,.]/.test(x)&&o.length&&!/[,.]$/.test(o.at(-1)[1]))o.at(-1)[1]+=x[0];continue}const l=g?'de-DE':main,q=o.at(-1);if(q&&q[0]===l)q[1]+=' '+fix(x,l);else o.push([l,fix(x.replace(/^[,.]\s*/,''),l)])}return o}
 const plain=s=>String(s||'').replace(/[\u0002\u0003]/g,'');
 function say(s,cut,force){if(!synth||!s||cfg.mute&&!force)return;if(s.trim())AI.last=s;if(AI.on&&!force){AI.hold=s;return}try{if(cut)synth.cancel();const P=s.trim()?pieces(s):[['en-IN',' ']];for(const[l,x]of P){const u=new SpeechSynthesisUtterance(x);u.lang=l;const v=voices.find(v=>v.lang.replace('_','-')===l)||voices.find(v=>v.lang.startsWith(l.slice(0,2)));if(v)u.voice=v;synth.speak(u)}}catch{}}
 
@@ -330,12 +330,12 @@ function onOri(e){if(e.alpha==null||e.beta==null)return;const A=e.alpha*RAD,B=e.
  const k=ori.f?.4:1;for(const q of'ruf')ori[q]=n[q].map((v,i)=>k*v+(1-k)*(ori[q]?.[i]??v));ori.ok=performance.now()}
 const phoneYaw=()=>Math.atan2(ori.f[0],ori.f[1]);
 
-function begin(r,sim){route=r;S={sim,s:sim?0:null,v:0,fast:1,said:{},off:0,lastFix:0,acc:0,re:0,hd:null,fixes:0};mode='drive';ori.off=null;
+function begin(r,sim){AI.ask=null;AI.listenNext=false;if(AI.on&&NAT)nat('listenEnd');route=r;S={sim,s:sim?0:null,v:0,fast:1,said:{},off:0,lastFix:0,acc:0,re:0,hd:null,fixes:0};mode='drive';ori.off=null;
  for(const i of['home','plan','opts'])$(i).hidden=true;$('hud').hidden=false;$('simbar').hidden=!sim;$('fast').textContent='Speed 1x';muteIcon();keepOn();say(' ');
  S.traf=0;if(NAT)nat('drive',{on:!sim,hgt:cfg.hgt,lang:cfg.lang});$('eye').hidden=!NAT||sim;A.obj.clear();A.shift=0;Object.assign(SG,{t:[],seen:[],lim:null,said:{},k:'',red:null,stop:false});if(!sim){if(!NAT&&cfg.view==='camera'){addEventListener('deviceorientation',onOri);try{window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{})}catch{}
   startCam()}S.watch=navigator.geolocation.watchPosition(onFix,e=>note(e.code===1?'Location is blocked. Allow it in the browser settings.':t().wait),{enableHighAccuracy:true,maximumAge:0,timeout:15000});note(t().wait)}}
 async function startCam(){try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});if(mode!=='drive'){s.getTracks().forEach(x=>x.stop());return}video=$('cam');video.srcObject=s;video.hidden=false;await video.play()}catch(e){video=null;$('cam').hidden=true;flash('No camera. Showing a drawn road instead.')}}
-function end(){AI.prev=null;AI.ask=null;mode='home';if(NAT)nat('drive',{on:false});A.obj.clear();$('see').hidden=true;$('hud').classList.remove('warn');if(S?.watch!=null)navigator.geolocation.clearWatch(S.watch);removeEventListener('deviceorientation',onOri);$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').srcObject=null;$('cam').hidden=true;video=null;lock?.release?.().catch(()=>{});lock=null;synth?.cancel();S=null;align=false;document.body.classList.remove('big');note('');$('hud').hidden=true;$('opts').hidden=true;$('offer').hidden=true;$('home').hidden=false;recent()}
+function end(){AI.prev=null;AI.ask=null;AI.listenNext=false;if(AI.on&&NAT)nat('listenEnd');mode='home';if(NAT)nat('drive',{on:false});A.obj.clear();$('see').hidden=true;$('hud').classList.remove('warn');if(S?.watch!=null)navigator.geolocation.clearWatch(S.watch);removeEventListener('deviceorientation',onOri);$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').srcObject=null;$('cam').hidden=true;video=null;lock?.release?.().catch(()=>{});lock=null;synth?.cancel();S=null;align=false;document.body.classList.remove('big');note('');$('hud').hidden=true;$('opts').hidden=true;$('offer').hidden=true;$('home').hidden=false;recent()}
 async function keepOn(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='drive'){keepOn();if(video)video.play().catch(()=>{})}});
 let nt;function note(s){$('msg').hidden=!s;$('msg').textContent=s||'';clearTimeout(nt)}function flash(s){note(s);nt=setTimeout(()=>note(''),4000)}
@@ -451,13 +451,13 @@ function intent(raw){
  if(has(/ (my|current|what) speed | how fast am i /))return {k:'speed'};
  if(has(/ (avoid|other|another|alternate|alternative|different|faster|quicker|shorter|better) (the |a )?(traffic|jam|route|way|road) | reroute | re route /))return {k:'alt'};
  if(has(/ (traffic|jam|congestion|accident|road ?works?|stau) /)&&!has(/ (navigate|take me) /))return {k:'traffic'};
+ if(has(/ (where (are we|am i) going|what('s| is) (my|the|our) destination) /))return {k:'goal'};
  if(has(/ (which|what|name of the|name of this) (road|street|town|city|village|place|motorway|highway|area) (am|are|is|we|i|this) | where (am i|are we|i am|we are) | my (location|position) /))return {k:'where'};
  if(has(/ (weather|rain|raining|temperature|snow|snowing|how (cold|hot)|umbrella) /))return {k:'weather',there:/ (there|destination|when i (reach|arrive)) /.test(s)};
  if(has(/ what('s| is) the time | what time is it | time now | current time /)&&!has(/ (reach|arriv|get there) /))return {k:'clock'};
  if(has(/ (when|what time|by when) (will|do|can|would|are|am|shall) .*(reach|arriv|get|there|be) | (eta|arrival( time)?) | how (much (more )?time|long|many (more )?(minutes|hours)|much longer) | (time|minutes) (is )?(left|remaining) /))return {k:'eta'};
  if(has(/ how (far|much distance|many (more )?(kilomet(er|re)s?|kms?)) | (distance|kilomet(er|re)s?|km) (is )?(left|remaining|more) | how much (more )?(left|remaining|far) | remaining distance /))return {k:'far'};
  if(has(/ (which|what) lane | lane (should|do|to) /))return {k:'lane'};
- if(has(/ (where (are we|am i) going|what('s| is) (my|the|our) destination) /))return {k:'goal'};
  if(has(/ (next|coming|upcoming) (turn|turning|step|instruction|direction|exit|move|one) | (where|when|which side|which way|what) (do|should|shall|to|must|have) .*(turn|go|do|take)( now| next)? | left or right | what('s| is)? next | what now /)&&!has(/ (navigate|take me) /))return {k:'next'};
  if(has(/ (saved|my) (trips|places|routes) /))return {k:'trips'};
  const near=has(/ (near|nearest|nearby|closest|near by|next|any|some|find|search|look for|where is|where can|i need|i want|i am|i'm|we need|is there|are there|show|on the way|along|around|low on|running) /);
@@ -482,15 +482,15 @@ const like=(a,b)=>{a=snd(a).replace(/ /g,'');b=snd(b).replace(/ /g,'');const n=M
 function fit(heard,r){const H=snd(heard).split(' ').filter(w=>w&&!/^(in|an|im|am|ter|to|the|str)$/.test(w)),P=snd(r.name+' '+(r.sub||'')).split(' ').filter(Boolean),J=P.concat(P.slice(1).map((w,i)=>P[i]+w));if(!H.length)return 0;let t=0,n=0;for(const h of H){const w=/^\d+$/.test(h)?2:h.length;n+=w;let b=0;for(const p of J)b=Math.max(b,/^\d/.test(h)||/^\d/.test(p)?(h===p?1:0):1-lev(h,p)/Math.max(h.length,p.length));t+=b*w}return t/n}
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let aiT=0;
-function abox(you,me,ms){$('aib').hidden=!(you||me);$('aib').querySelector('small').textContent=you||'';$('aib').querySelector('b').textContent=me||'';if(mode!=='drive'){$('aib').hidden=true;$('aih').textContent=me||you||''}else $('aih').textContent='';clearTimeout(aiT);if(ms)aiT=setTimeout(()=>{$('aib').hidden=true;$('aih').textContent=''},ms)}
+let aiT=0;const aih=x=>document.querySelectorAll('.aih').forEach(e=>e.textContent=x);
+function abox(you,me,ms){$('aib').hidden=!(you||me);$('aib').querySelector('small').textContent=you||'';$('aib').querySelector('b').textContent=me||'';if(mode!=='drive'){$('aib').hidden=true;aih(me||you||'')}else aih('');clearTimeout(aiT);if(ms)aiT=setTimeout(()=>{$('aib').hidden=true;aih('')},ms)}
 /* the assistant itself always speaks English, only names are German */
-function reply(s,ask){AI.reply=plain(s);AI.ask=ask||null;AI.listenNext=!!ask;abox(AI.heard,AI.reply,ask?15000:Math.max(5000,AI.reply.length*90));say(s,true,true);clearTimeout(AI.lt);if(ask)AI.lt=setTimeout(()=>{if(AI.listenNext)fsSpoke()},Math.max(4000,AI.reply.length*110))}
+function reply(s,ask){AI.reply=plain(s);AI.ask=ask||null;AI.listenNext=!!ask;abox(AI.heard,AI.reply,ask?15000:Math.max(5000,AI.reply.length*90));say(s,!AI.keep,true);AI.keep=false;clearTimeout(AI.lt);if(ask)AI.lt=setTimeout(()=>{if(AI.listenNext)fsSpoke()},Math.max(4000,AI.reply.length*110))}
 window.fsSpoke=()=>{if(AI.listenNext&&AI.ask&&!AI.on){AI.listenNext=false;clearTimeout(AI.lt);setTimeout(()=>{if(AI.ask&&!AI.on)listen()},250)}};
 function hints(){const o=new Set(),R=route;for(const p of[cfg.home,cfg.work])if(p)o.add(p.name);for(const r of AI.trips||[]){o.add(r.title);const c=(r.sub||'').replace(/^.*\d{5}\s*/,'');if(c)o.add(c)}if(R)for(const g of R.seg)if(g.name)o.add(g.name);return [...o].filter(Boolean).slice(0,90)}
 function listen(){if(!NAT)return;if(AI.on){nat('listenEnd');return}AI.on=true;AI.hold=null;AI.listenNext=false;AI.id=(AI.id||0)+1;$('offer').hidden||(AI.offer=true);document.body.classList.add('hear');abox('','Listening');nat('listen',{names:hints()});clearTimeout(AI.to);AI.to=setTimeout(()=>AI.on&&fsHeard('',true),20000)}
 window.fsHeard=(x,done,seg)=>{if(!done){if(AI.on&&x)abox(x,'');return}if(!AI.on)return;AI.on=false;clearTimeout(AI.to);document.body.classList.remove('hear');AI.heard=x||'';AI.seg=seg||null;const h=AI.hold;AI.hold=null;
- if(h)say(h,true);
+ AI.keep=!!h;if(h)say(h,true);
  if(!x){AI.ask=null;abox('','I did not hear anything',3000);return}
  const id=AI.id;answer(x).catch(e=>{console.warn(e);if(id===AI.id)reply('Sorry, that did not work. Please try again.')})};
 window.fsWake=()=>{if(!AI.on&&!AI.busy)listen()};
@@ -527,7 +527,7 @@ async function travel(r,stop){ /* start or change the drive */
 async function quick(r){let j=null;try{if(navigator.onLine)j=await getRoute(spot(),r.ll,S.sim?null:S.course,8000)}catch{}const P=r.pack||route.pack;if(!j&&P)try{j=P.route(spot(),r.ll,null)}catch{}if(!j)return null;const C=j.routes.map((_,i)=>new Route(one(j,i),r.name,r.ll));C.forEach(c=>c.match(Traf.ev));const q=C.sort((a,b)=>a.dur+a.delay()-b.dur-b.delay())[0];if(P)q.attach(P);return q}
 function offerPlace(L,i,stop){const r=L[i],inf=spot()&&!r.trip?', '+dist(r.ahead??km(spot(),r.ll))+(r.ahead!=null?' ahead':' away'):'';
  const go=()=>travel(r,stop),more=L.length>i+1;
- reply((i?'What about ':stop?'I found ':'Do you mean ')+(stop&&!i&&!r.own?de(r.name):full(r))+inf+(stop?'. Shall we go there?':'?'),{yes:go,no:()=>more?offerPlace(L,i+1,stop):reply(stop?'Okay, I have no other one.':'Okay. Please say the place again, with the town.'),pick:n=>L[n]?travel(L[n],stop):go()})}
+ reply((i?'What about ':stop?'I found ':'Do you mean ')+(stop&&!i&&!r.own?de(r.name):full(r))+inf+(stop?'. Shall we go there?':'?'),{yes:go,no:()=>more?offerPlace(L,i+1,stop):stop?reply('Okay, I have no other one.'):reply('Okay. Please say the place again, with the town.',{free:1,yes:()=>reply('Okay.'),no:()=>reply('Okay.')}),pick:n=>L[n]?travel(L[n],stop):go()})}
 
 async function nearby(n,f){if(!navigator.onLine)return reply(`I need internet to look for a ${n}.`);const drive=mode==='drive'&&S&&route;const at=spot()||(here=await pos(6000).catch(()=>null));if(!at)return reply('There is no GPS position yet.');
  const R=route,s=S?.s||0;abox(AI.heard,`Looking for a ${n}`);
@@ -546,7 +546,8 @@ const think=q=>new Promise(ok=>{const k=setTimeout(()=>{tk=null;ok(null)},15000)
 
 async function answer(x){AI.busy=1;try{const A0=AI.ask;AI.ask=null;AI.listenNext=false;const I=intent(x);AI.k=I.k;await act2(I,x,A0,0)}finally{AI.busy=0}}
 async function act2(I,x,A0,deep){const drive=mode==='drive'&&S&&route,R=route,s=S?.s||0,need='Tell me a destination first. For example, navigate to '+de('Hanau')+'.';
- if(A0){if(I.k==='yes')return A0.yes();if(I.k==='no'||I.k==='other')return A0.no();if(I.k==='cancel')return reply('Okay.');if(I.k==='pick')return A0.pick?A0.pick(I.n):A0.yes()}
+ if(A0){if(I.k==='yes')return A0.yes();if(I.k==='no'||I.k==='other')return A0.no();if(I.k==='cancel')return reply('Okay.');if(I.k==='pick')return A0.pick?A0.pick(I.n):A0.yes()
+  if(!A0.free&&/^(maybe|chat|none)$/.test(I.k)){if(A0.told)return reply('Okay, never mind.');A0.told=1;return reply('Please say yes or no.',A0)}}
  switch(I.k){
  case 'yes':if(!$('offer').hidden){$('offy').click();return reply('Okay, taking the new route.')}if(mode==='plan'){begin(route,false);return say('Okay. Drive safely.',true,true)}return reply(drive?'Okay.':need);
  case 'no':case 'cancel':case 'other':$('offer').hidden=true;return reply('Okay.');
@@ -731,7 +732,7 @@ async function keep(R){const id=R.id||(R.from+'>'+R.title+' '+(R.sub||'')).trim(
 function plan(R,saved){route=R;mode='plan';$('home').hidden=true;$('plan').hidden=false;$('plan').scrollTop=0;$('ptitle').textContent=R.title;$('sum').textContent=`${show(R.len)}, about ${Math.round((R.dur+Math.min(R.delay(),7200))/60)} min`;$('net').textContent=saved?(R.pack?'Saved. This trip works without internet.':'Route saved. The map is not saved yet.'):'';
  const ev=(R.ev||[]).filter(e=>e.k!=='works'),wk=(R.ev||[]).length-ev.length;$('trf').textContent=[R.around?'This route avoids traffic.':'',...ev.slice(0,5).map(e=>evText(e)+' after '+show(e.a)),wk?`Roadworks on the way: ${wk}`:'',!ev.length&&!wk&&Traf.at&&!saved&&!R.nt?'No motorway delays reported.':'',R.nt||saved&&!navigator.onLine?'No live traffic right now.':''].filter(Boolean).join('. ').replace(/\.\./g,'.');if(saved&&navigator.onLine){loadTraffic([R]).then(()=>{if(route===R&&mode==='plan'){R.match(Traf.ev);plan(R,false);$('net').textContent=R.pack?'Saved. This trip works without internet.':'';}}).catch(()=>{});if((!R.pack||!R.rich&&R.len<250000)&&R.id)keep(R)}$('retn').hidden=!R.dest;
  $('steps').innerHTML=R.man.filter(m=>m.type!=='lane').map(m=>{const l=m.loc||R.toLL(R.raw(m.d)),q=R.toLL(R.at(Math.max(0,m.d-35))),h=Math.round((R.head(Math.max(0,m.d-20))/RAD+360)%360);return `<li>${svg(m.mod)}<div>${esc([sentence(m),target(m)].filter(Boolean).join(' '))}<small>after ${show(m.d)}</small></div><a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${q[1].toFixed(6)},${q[0].toFixed(6)}&heading=${h}&fov=80">Street View</a></li>`}).join('')}
-$('back1').onclick=()=>{mode='home';$('plan').hidden=true;$('home').hidden=false;recent()};
+$('back1').addEventListener('click',()=>{AI.ask=null;AI.listenNext=false});$('back1').onclick=()=>{mode='home';$('plan').hidden=true;$('home').hidden=false;recent()};
 $('retn').onclick=async()=>{const R=route,a=R.start||R.pts[0];mode='home';$('plan').hidden=true;$('home').hidden=false;start0={name:R.title,ll:R.dest};const n=R.from||'Start point';await choose({name:'Back to '+n,sub:'',ll:a});start0=null};
 $('cog').onclick=()=>{fillOpts();$('home').hidden=true;$('opts').hidden=false};
 $('start').onclick=()=>begin(route,false);$('sim').onclick=()=>begin(route,true);$('demo').onclick=()=>begin(demoRoute,true);$('stop').onclick=end;
@@ -745,9 +746,9 @@ $('set').onclick=()=>{if(!S.sim&&S.v>3){flash('Stop the car before changing sett
 function fillOpts(){$('fov').value=135-cfg.fov;$('hgt').value=cfg.hgt;$('lang').value=cfg.lang;$('view').value=cfg.view;$('tkey').value=cfg.tkey||'';$('warn').value=cfg.warn;$('wake').value=cfg.wake||'';$('hgt2').value=cfg.hgt;$('camo').hidden=!(cfg.view==='camera'&&video)}
 $('eye').onclick=()=>{cfg.view=cfg.view==='camera'?'road':'camera';save();$('view').value=cfg.view};
 $('warn').onchange=e=>{cfg.warn=e.target.value;save()};$('hgt2').onchange=e=>{cfg.hgt=+e.target.value;save();nat('height',{hgt:cfg.hgt})};
-$('mic').onclick=()=>listen();$('ask').onclick=()=>listen();$('wake').onchange=e=>{cfg.wake=e.target.value;save();nat('wake',{on:!!cfg.wake})};
+$('mic').onclick=()=>listen();$('ask').onclick=$('mic2').onclick=()=>listen();$('wake').onchange=e=>{cfg.wake=e.target.value;save();nat('wake',{on:!!cfg.wake})};
 if(NAT&&cfg.wake)nat('wake',{on:true});
-if(NAT){$('wakel').hidden=false;$('ask').hidden=false;document.documentElement.classList.add('nat');$('mic').hidden=false;$('warnl').hidden=$('hgtl').hidden=false}
+if(NAT){$('wakel').hidden=false;$('ask').hidden=$('mic2').hidden=false;document.documentElement.classList.add('nat');$('mic').hidden=false;$('warnl').hidden=$('hgtl').hidden=false}
 $('view').onchange=e=>{cfg.view=e.target.value;save();if(S&&!S.sim&&!NAT){if(cfg.view==='camera'){addEventListener('deviceorientation',onOri);try{window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{})}catch{}startCam().then(fillOpts)}else{$('cam').srcObject?.getTracks().forEach(x=>x.stop());$('cam').hidden=true;video=null;fillOpts()}}};
 $('tkey').onchange=e=>{cfg.tkey=e.target.value.trim();Traf.at=0;save()};
 $('fov').oninput=e=>{cfg.fov=135-e.target.value;save()};$('hgt').oninput=e=>{cfg.hgt=+e.target.value;save()};$('lang').onchange=e=>{cfg.lang=e.target.value;save()};
