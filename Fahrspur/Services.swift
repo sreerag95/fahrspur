@@ -193,7 +193,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 final class Ears {
     /// text, finished, words with their start time in seconds
     var onText: ((String, Bool, [(String, Double)]) -> Void)?
-    var onAgain: ((String) -> Void)?
+    var onAgain: ((String, [String]) -> Void)?
     var onWake: (() -> Void)?
     private let mic = Mic()
     private var task: SFSpeechRecognitionTask?
@@ -299,7 +299,7 @@ final class Ears {
     /// Plays the last recording, from a given second, to the German recogniser.
     func hearAgain(from: Double, names: [String]) {
         second?.cancel(); second = nil
-        guard !tape.isEmpty, let r = Self.hearing(["de-DE", "de-AT", "de-CH"]) else { onAgain?(""); return }
+        guard !tape.isEmpty, let r = Self.hearing(["de-DE", "de-AT", "de-CH"]) else { onAgain?("", []); return }
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.shouldReportPartialResults = false
         q.taskHint = .search
@@ -317,7 +317,7 @@ final class Ears {
             DispatchQueue.main.async {
                 guard open, res?.isFinal == true || err != nil else { return }
                 open = false
-                self?.onAgain?(res?.bestTranscription.formattedString ?? "")
+                self?.onAgain?(res?.bestTranscription.formattedString ?? "", res?.transcriptions.prefix(6).map(\.formattedString) ?? [])
             }
         }
     }

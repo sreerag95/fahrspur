@@ -16,6 +16,8 @@ FSCtx *fs_new(void) { FSCtx *c = calloc(1, sizeof *c); c->next = 1; return c; }
 void fs_free(FSCtx *c) { free(c); }
 void fs_calib(FSCtx *c, float p, float y, int known) { c->pitch = c->prior = p; c->yaw = y; c->known = known; c->streak = 0; c->weak = 0; }
 
+/* the angles found from the moving picture: trusted more than the lines */
+void fs_aim(FSCtx *c, float p, float y) { float d = y - c->yaw; c->yaw = y; c->th += d; c->prior = p; if (!c->known || fabsf(c->pitch - p) > .02f) { c->pitch = p; c->cand = p; c->known = 1; c->weak = 0; } }
 void fs_prior(FSCtx *c, float p) { c->prior = p; if (!c->known) c->pitch = p; }
 
 static float iou(const FSDet *a, const FSDet *b) {
@@ -106,7 +108,7 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
   if (!c->known) { // believe a new camera angle only after it was seen many times
     if (best > .42f && c->streak && fabsf(bp - c->cand) < .010f) { c->streak++; c->cand += (bp - c->cand) * .2f; } else { c->streak = best > .42f; c->cand = bp; }
     if (c->streak >= 10) { c->known = 1; c->pitch = c->cand; c->weak = 0; } else ok = 0;
-  } else { c->weak += best > .45f ? -2 * dt : dt; if (c->weak < 0) c->weak = 0; if (c->weak > 8) { c->known = 0; c->streak = 0; c->pitch = c->prior; c->yaw = 0; c->on = 0; c->conf = 0; ok = 0; } }
+  } else { c->weak += best > .45f ? -2 * dt : dt; if (c->weak < 0) c->weak = 0; if (c->weak > 8) { c->known = 0; c->streak = 0; c->pitch = c->prior; c->on = 0; c->conf = 0; ok = 0; } }
   if (ok) { // finer position
     top(Y, w, h, st, f, cam, bp, c->yaw, roll, R); float q = 0, L = bl, Q = br;
     for (float d = -.08f; d <= .081f; d += .02f) { float s = hit(R, bl + d, bt, bk); if (s > q) { q = s; L = bl + d; } }
@@ -119,7 +121,7 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
     c->l += (bl - c->l) * a; c->r += (br - c->r) * a; c->th += (bt - c->th) * a; c->k += (bk - c->k) * fminf(1, a * .6f);
     c->conf += (fminf(1, (best - .25f) / .5f) - c->conf) * (c->on ? fminf(1, dt * 4) : 1); c->on = 1; c->lost = 0;
     if (v > 8) { c->pitch += (bp - c->pitch) * fminf(.05f, dt * .25f);
-      if (best > .45f && fabsf(c->k) < .001f) { float y = c->th * fminf(.02f, dt * .06f); c->yaw += y; c->th -= y; } } // straight on average: the rest is how the phone sits
+      if (0) {} } // straight on average: the rest is how the phone sits
   } else { c->conf *= fmaxf(0, 1 - dt * 2); if (++c->lost > (int)(1.2f / fmaxf(dt, .02f))) { c->on = 0; c->conf = 0; } }
   if (c->pitch > .5f) c->pitch = .5f; if (c->pitch < -.5f) c->pitch = -.5f;
   if (c->yaw > .3f) c->yaw = .3f; if (c->yaw < -.3f) c->yaw = -.3f;

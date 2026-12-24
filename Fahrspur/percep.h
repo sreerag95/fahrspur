@@ -17,6 +17,7 @@ typedef struct FSCtx FSCtx;
 FSCtx *fs_new(void);
 void fs_free(FSCtx *);
 void fs_calib(FSCtx *, float pitch, float yaw, int known);
+void fs_aim(FSCtx *, float pitch, float yaw);
 void fs_prior(FSCtx *, float pitch);   // angle from gravity, used until the lane lines confirm it
 // model output [12][n]: dx dy dw dh and 8 scores, for a netw x neth input that shows the image area ox,oy,ow,oh
 int fs_decode(const float *o, int n, int netw, int neth, float ox, float oy, float ow, float oh, FSDet *d, int max);

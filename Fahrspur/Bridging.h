@@ -3,3 +3,4 @@
 #import "sherpa-onnx/c-api/c-api.h"
 
 #include "clear.h"
+#include "ego.h"

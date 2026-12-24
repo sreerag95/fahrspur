@@ -28,6 +28,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private weak var device: AVCaptureDevice?
     /// Written on the main thread: the camera picture is on the screen, and the driver wants it cleared.
     var showing = false, wantsClear = true
+    // how the phone turns, and how it sits in the holder
+    private let mq = OperationQueue(), lock = NSLock()
+    private var turned = 0.0, rate = 0.0, rx = 0.0, ry = 0.0, tMove = 0.0
+    private var ego = fs_ego_new(), aim = FSAim(), aimUsed = false, aimSaved = 0
     private var env = "", warm = 1.0, looks = [0, 0, 0]
     private var ready = false, wanted = false
     private var side: UIInterfaceOrientation = .portrait
@@ -61,7 +65,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             self.q.async {
                 if !self.ready { self.setup() }
                 guard self.ready, self.wanted else { DispatchQueue.main.async { done(false) }; return }
-                fs_free(self.ctx); self.ctx = fs_new(); self.gSet = false; self.objs = []; self.lane = FSLane()
+                fs_free(self.ctx); self.ctx = fs_new(); self.gSet = false; self.objs = []; self.lane = FSLane(); self.newAim()
                 self.session.startRunning()
                 DispatchQueue.main.async { self.gravity(); self.applyTurn(); done(true) }
             }
@@ -205,7 +209,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let s = side
         q.async {
             if let c = self.out.connection(with: .video), c.isVideoOrientationSupported { c.videoOrientation = v }
-            fs_free(self.ctx); self.ctx = fs_new(); self.gSet = false; self.now = s
+            fs_free(self.ctx); self.ctx = fs_new(); self.gSet = false; self.now = s; self.newAim()
         }
     }
     private var now: UIInterfaceOrientation = .portrait
@@ -213,10 +217,29 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     /// Gravity tells how the phone is tilted in its holder. The lane lines then refine it.
     private func gravity() {
         guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
-        motion.deviceMotionUpdateInterval = 0.05
-        let oq = OperationQueue(); oq.underlyingQueue = q
-        motion.startDeviceMotionUpdates(to: oq) { [weak self] m, _ in
-            guard let self, let g = m?.gravity else { return }
+        motion.deviceMotionUpdateInterval = 0.02
+        mq.maxConcurrentOperationCount = 1
+        var n = 0
+        motion.startDeviceMotionUpdates(to: mq) { [weak self] m, _ in
+            guard let self, let m else { return }
+            let w = m.rotationRate, d = m.gravity, len = max(0.1, (d.x * d.x + d.y * d.y + d.z * d.z).squareRoot())
+            // turning around the plumb line, clockwise seen from above: that is the turning of the car
+            let r = (w.x * d.x + w.y * d.y + w.z * d.z) / len
+            self.lock.lock()
+            if self.tMove > 0, m.timestamp - self.tMove < 0.5 { self.turned += r * (m.timestamp - self.tMove) }
+            self.tMove = m.timestamp; self.rate += (r - self.rate) * 0.4
+            switch self.now { // turning in the axes of the picture: to the right, and upwards
+            case .landscapeRight: self.rx = -w.x; self.ry = -w.y
+            case .landscapeLeft: self.rx = w.x; self.ry = w.y
+            default: self.rx = -w.y; self.ry = w.x
+            }
+            self.lock.unlock()
+            n += 1
+            if n % 3 == 0 { self.q.async { self.tilt(d) } }
+        }
+    }
+    private func tilt(_ g: CMAcceleration) {
+        do {
             let gx: Double, gy: Double
             switch self.now {
             case .landscapeRight: gx = -g.y; gy = -g.x
@@ -227,11 +250,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             if !self.gSet {
                 self.gSet = true; self.gPitch = p; self.gRoll = r; self.basePitch = p; self.baseRoll = r
                 fs_calib(self.ctx, p, 0, 0)
+                self.oldAim()
             } else {
                 self.gPitch += (p - self.gPitch) * 0.01; self.gRoll += (r - self.gRoll) * 0.01
                 if abs(self.gPitch - self.basePitch) > 0.09 || abs(self.gRoll - self.baseRoll) > 0.09 { // the holder was moved
-                    self.basePitch = self.gPitch; self.baseRoll = self.gRoll; fs_calib(self.ctx, self.gPitch, 0, 0)
-                } else { fs_prior(self.ctx, self.gPitch) }
+                    self.basePitch = self.gPitch; self.baseRoll = self.gRoll; fs_calib(self.ctx, self.gPitch, 0, 0); self.newAim(); Log.add("the phone was moved in its holder")
+                } else if !self.aimUsed { fs_prior(self.ctx, self.gPitch) }
             }
         }
     }
@@ -256,7 +280,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let v = seen
         let e = String(format: "fog:%.2f,dark:%.2f,sharp:%.2f,glare:%.3f,clear:%d", v.fog, max(v.dark, night), v.sharp, v.glare, shown ? 1 : 0)
         q.async {
-            if self.gSet || !self.motion.isDeviceMotionAvailable { self.env = e; self.look(px, f, t, dt, hot, better) }
+            self.lock.lock(); let turn = String(format: ",hd:%.4f,hr:%.4f,aim:%d", self.turned, self.rate, self.aim.n); let fresh = self.tMove > 0; self.lock.unlock()
+            if self.gSet || !self.motion.isDeviceMotionAvailable { self.env = fresh ? e + turn : e; self.look(px, f, t, dt, hot, better) }
             self.cq.async { self.busy = false }
         }
     }
@@ -324,6 +349,26 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         d.unlockForConfiguration()
     }
 
+    // MARK: the angle of the phone in its holder
+
+    private var place: String { "aim\(now.rawValue)" }
+    private func newAim() { fs_ego_free(ego); ego = fs_ego_new(); aim = FSAim(); aimUsed = false; aimSaved = 0 }
+    /// The holder is where it was last time: start with the angle that was found then.
+    private func oldAim() {
+        guard let a = UserDefaults.standard.array(forKey: place) as? [Double], a.count == 4, abs(Double(gPitch) - a[2]) < 0.05, abs(Double(gRoll) - a[3]) < 0.05 else { return }
+        fs_aim(ctx, Float(a[0] + Double(gPitch) - a[2]), Float(a[1]))
+        Log.add(String(format: "holder as last time: %.1f up, %.1f sideways", a[0] * 57.3, a[1] * 57.3))
+    }
+    private func measure(_ y: UnsafePointer<UInt8>, _ w: Int32, _ h: Int32, _ s: Int32, _ f: Float, _ t: Double) {
+        lock.lock(); let a = Float(rx), b = Float(ry); lock.unlock()
+        guard fs_ego(ego, y, w, h, s, f, gRoll, Float(speed), a, b, t, &aim) == 1, aim.n >= 12, aim.n % 4 == 0, aim.spread < 0.035 else { return }
+        // believed only if gravity agrees roughly; hills and springs stay below this
+        guard abs(aim.pitch - gPitch) < 0.12 else { return }
+        if !aimUsed { aimUsed = true; Log.add(String(format: "angle found: %.1f up, %.1f sideways, gravity says %.1f up", aim.pitch * 57.3, aim.yaw * 57.3, gPitch * 57.3)) }
+        fs_aim(ctx, aim.pitch, aim.yaw)
+        if aim.n > 60, aim.n - aimSaved > 150 { aimSaved = aim.n; UserDefaults.standard.set([Double(aim.pitch), Double(aim.yaw), Double(gPitch), Double(gRoll)], forKey: place) }
+    }
+
     private func look(_ px: CVPixelBuffer, _ f: Float, _ t: Double, _ dt: Float, _ hot: Bool, _ better: CVPixelBuffer? = nil) {
         let w = Int32(CVPixelBufferGetWidth(px)), h = Int32(CVPixelBufferGetHeight(px))
         CVPixelBufferLockBaseAddress(px, .readOnly)
@@ -331,6 +376,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self),
               let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return }
         let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
+        measure(y, w, h, ys, f, t)
         let horizon = Float(h) / 2 + f * tan(lane.pitch)
         cq.async { self.horizonAt = horizon }
         let ax = better ?? px

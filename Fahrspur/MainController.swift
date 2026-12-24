@@ -62,7 +62,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let w = "[" + words.map { "[\(quote($0.0)),\($0.1)]" }.joined(separator: ",") + "]"
             self?.js("window.fsHeard&&fsHeard(\(quote(text)),\(done),\(w))")
         }
-        ears.onAgain = { [weak self] text in self?.js("window.fsAgain&&fsAgain(\(quote(text)))") }
+        ears.onAgain = { [weak self] text, more in self?.js("window.fsAgain&&fsAgain(\(quote(text)),[\(more.map(quote).joined(separator: ","))])") }
         street.judge = { [weak self] g, f in if let e = self?.eyes { e.along(g, f) } else { f(0) } }
         ears.onWake = { [weak self] in self?.voice.beep(1200, 1); self?.js("window.fsWake&&fsWake()") }
         voice.onQuiet = { [weak self] in self?.js("window.fsSpoke&&fsSpoke()") }
