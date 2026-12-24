@@ -422,6 +422,7 @@ const POI=[
  [/mechanic|garage|car (repair|workshop)|puncture|werkstatt/,'car workshop','"shop"~"^(car_repair|tyres)$"'],
  [/hotel|lodge|place to stay/,'hotel','"tourism"="hotel"'],
 ];
+const PTAG={'petrol station':['amenity:fuel'],'charging station':['amenity:charging_station'],'car park':['amenity:parking'],'café':['amenity:cafe'],'place to eat':['amenity:restaurant','amenity:fast_food'],toilet:['amenity:toilets'],'rest area':['highway:rest_area','highway:services'],hospital:['amenity:hospital'],pharmacy:['amenity:pharmacy'],'cash machine':['amenity:atm','amenity:bank'],supermarket:['shop:supermarket'],'car workshop':['shop:car_repair','shop:tyres'],hotel:['tourism:hotel']};
 /* what was asked, from English as spoken in India; works without internet */
 function intent(raw){
  let s=' '+String(raw||'').toLowerCase().replace(/[’']/g,"'").replace(/[?!,;]|\.(?!\d)/g,' ').replace(/\s+/g,' ').trim()+' ';
@@ -491,7 +492,7 @@ function hints(){const o=new Set(),R=route;for(const p of[cfg.home,cfg.work])if(
 function listen(){if(!NAT)return;if(AI.on){nat('listenEnd');return}AI.on=true;AI.hold=null;AI.listenNext=false;AI.id=(AI.id||0)+1;$('offer').hidden||(AI.offer=true);document.body.classList.add('hear');abox('','Listening');nat('listen',{names:hints()});clearTimeout(AI.to);AI.to=setTimeout(()=>AI.on&&fsHeard('',true),20000)}
 window.fsHeard=(x,done,seg)=>{if(!done){if(AI.on&&x)abox(x,'');return}if(!AI.on)return;AI.on=false;clearTimeout(AI.to);document.body.classList.remove('hear');AI.heard=x||'';AI.seg=seg||null;const h=AI.hold;AI.hold=null;
  AI.keep=!!h;if(h)say(h,true);
- if(!x){AI.ask=null;abox('','I did not hear anything',3000);return}
+ if(!x){AI.ask=null;navigator.onLine?abox('','I did not hear anything',3000):reply('I heard nothing. Without internet, this iPhone needs the dictation languages stored on it.');return}
  const id=AI.id;answer(x).catch(e=>{console.warn(e);if(id===AI.id)reply('Sorry, that did not work. Please try again.')})};
 window.fsWake=()=>{if(!AI.on&&!AI.busy)listen()};
 /* the German ear hears the same recording again, only the part with the place */
@@ -526,16 +527,22 @@ async function travel(r,stop){ /* start or change the drive */
  const R=route;reply(`${de(r.name)}, ${dist(R.len)}, ${mins(R.dur+Math.min(R.delay(),7200))}. Shall I start?`,{yes:()=>{begin(R,false);say('Okay. Drive safely.',true,true)},no:()=>reply('Okay.')})}
 async function quick(r){let j=null;try{if(navigator.onLine)j=await getRoute(spot(),r.ll,S.sim?null:S.course,8000)}catch{}const P=r.pack||route.pack;if(!j&&P)try{j=P.route(spot(),r.ll,null)}catch{}if(!j)return null;const C=j.routes.map((_,i)=>new Route(one(j,i),r.name,r.ll));C.forEach(c=>c.match(Traf.ev));const q=C.sort((a,b)=>a.dur+a.delay()-b.dur-b.delay())[0];if(P)q.attach(P);return q}
 function offerPlace(L,i,stop){const r=L[i],inf=spot()&&!r.trip?', '+dist(r.ahead??km(spot(),r.ll))+(r.ahead!=null?' ahead':' away'):'';
- const go=()=>travel(r,stop),more=L.length>i+1;
- reply((i?'What about ':stop?'I found ':'Do you mean ')+(stop&&!i&&!r.own?de(r.name):full(r))+inf+(stop?'. Shall we go there?':'?'),{yes:go,no:()=>more?offerPlace(L,i+1,stop):stop?reply('Okay, I have no other one.'):reply('Okay. Please say the place again, with the town.',{free:1,yes:()=>reply('Okay.'),no:()=>reply('Okay.')}),pick:n=>L[n]?travel(L[n],stop):go()})}
+ if(!r.name){r.name=AI.pn||'Stop'}const go=()=>travel(r,stop),more=L.length>i+1;
+ reply((i?'What about ':stop?'I found ':'Do you mean ')+(r.own?'a '+r.name.toLowerCase():stop?de(r.name):full(r))+inf+(stop?'. Shall we go there?':'?'),{yes:go,no:()=>more?offerPlace(L,i+1,stop):stop?reply('Okay, I have no other one.'):reply('Okay. Please say the place again, with the town.',{free:1,yes:()=>reply('Okay.'),no:()=>reply('Okay.')}),pick:n=>L[n]?travel(L[n],stop):go()})}
 
 async function nearby(n,f){if(!navigator.onLine)return reply(`I need internet to look for a ${n}.`);const drive=mode==='drive'&&S&&route;const at=spot()||(here=await pos(6000).catch(()=>null));if(!at)return reply('There is no GPS position yet.');
  const R=route,s=S?.s||0;abox(AI.heard,`Looking for a ${n}`);
- const ask=async ar=>{const j=await(await timed('https://overpass-api.de/api/interpreter',12000,{method:'POST',body:new URLSearchParams({data:`[out:json][timeout:10];nwr[${f}](around:${ar});out center tags 60;`})})).json();return j.elements.map(e=>{const t=e.tags||{},ll=[e.lon??e.center?.lon,e.lat??e.center?.lat];return {name:t.name||t.brand||t.operator||'',own:!(t.name||t.brand||t.operator),sub:[t['addr:postcode'],t['addr:city']].filter(Boolean).join(' '),ll}}).filter(e=>e.ll[0]!=null)};
- let L=[];if(drive){const p=[];for(let d=s+300;d<Math.min(R.len,s+25000);d+=700)p.push(R.toLL(R.raw(d)));if(p.length)L=(await ask('900,'+p.map(q=>q[1].toFixed(5)+','+q[0].toFixed(5)).join(','))).map(e=>{const m=R.near(e.ll,s,R.len);return {...e,ahead:Math.max(0,m.s-s)+m.d,c:m.s-s+m.d*4}}).filter(e=>e.ahead>200).sort((a,b)=>a.c-b.c)}
- if(!L.length)L=(await ask(`6000,${at[1].toFixed(5)},${at[0].toFixed(5)}`)).map(e=>({...e,c:km(at,e.ll)})).sort((a,b)=>a.c-b.c);
+ const tags=PTAG[n],over=async ar=>{for(const h of['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'])try{const x=await timed(h,9000,{method:'POST',body:new URLSearchParams({data:`[out:json][timeout:8];nwr[${f}](around:${ar});out center tags 60;`})});if(!x.ok)continue;const j=await x.json();return j.elements.map(e=>{const t=e.tags||{},ll=[e.lon??e.center?.lon,e.lat??e.center?.lat];return {name:t.name||t.brand||t.operator||'',sub:[t['addr:postcode'],t['addr:city']].filter(Boolean).join(' '),ll}}).filter(e=>e.ll[0]!=null)}catch{}return null};
+ /* quick: ask around a few points on the way; slower but complete: Overpass */
+ const quickAt=async(p,rad)=>{if(!tags)return null;try{const x=await timed(`https://photon.komoot.io/reverse?lon=${p[0].toFixed(5)}&lat=${p[1].toFixed(5)}&radius=${rad}&limit=12&lang=de`+tags.map(t=>'&osm_tag='+t).join(''),6000);if(!x.ok)return null;const j=await x.json();return j.features.map(e=>{const q=e.properties;return {name:q.name||'',sub:[q.postcode,q.city||q.district].filter(Boolean).join(' '),ll:e.geometry.coordinates}})}catch{return null}};
+ const uniq=l=>l.filter((e,i)=>l.findIndex(x=>km(x.ll,e.ll)<60)===i);let L=[],any=false;
+ if(drive){const P=[],line=[];for(let d=s+1500;d<Math.min(R.len,s+25000);d+=5000)P.push(R.toLL(R.raw(d)));for(let d=s+300;d<Math.min(R.len,s+25000);d+=700)line.push(R.toLL(R.raw(d)));
+  const rank=l=>uniq(l).map(e=>{const m=R.near(e.ll,s,R.len);return {...e,ahead:Math.max(0,m.s-s)+m.d,off:m.d,c:m.s-s+m.d*4}}).filter(e=>e.ahead>200&&e.off<2500).sort((a,b)=>a.c-b.c);
+  const q=(await Promise.all(P.map(p=>quickAt(p,3)))).filter(Boolean);any=q.length>0;L=rank(q.flat());if(!L.length&&line.length){const o=await over('900,'+line.map(q=>q[1].toFixed(5)+','+q[0].toFixed(5)).join(','));if(o){any=true;L=rank(o)}}}
+ if(!L.length){let o=await quickAt(at,8);if(!o?.length)o=await over(`6000,${at[1].toFixed(5)},${at[0].toFixed(5)}`)||o;if(o){any=true;L=uniq(o).map(e=>({...e,c:km(at,e.ll)})).sort((a,b)=>a.c-b.c)}}
+ if(!any)return reply('The place search does not answer now. Please try again in a minute.');
  if(!L.length)return reply(`I found no ${n} near here.`);
- L=L.slice(0,3).map(e=>({...e,name:e.name||n[0].toUpperCase()+n.slice(1)}));offerPlace(L,0,drive?true:false)}
+ AI.pn=n[0].toUpperCase()+n.slice(1);L=[...L.filter(e=>e.name),...L.filter(e=>!e.name)].slice(0,3).map(e=>({...e,name:e.name||'',own:!e.name}));offerPlace(L,0,drive?true:false)}
 
 /* the next thing to do, in words */
 function nextSay(){const R=route,[m,n]=next(R,S.s||0);if(!m)return 'Just follow the road.';const d=m.d-(S.s||0),x=m.type==='lane'?sentence(m,true):[sentence(m,true),saidTarget(m)].filter(Boolean).join(' ');if(m.type==='arrive')return `Your destination is in ${dist(d)}.`;return `In ${dist(d)}, ${x[0].toLowerCase()+x.slice(1)}.`}
