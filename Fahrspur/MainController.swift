@@ -68,6 +68,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         voice.onQuiet = { [weak self] in self?.js("window.fsSpoke&&fsSpoke()") }
         voice.hearing = { [weak self] in self?.ears.active ?? false }
         Sound.shared.busy = { [weak self] in (self?.voice.active ?? false) || (self?.ears.active ?? false) }
+        Sound.shared.busyListening = { [weak self] in self?.ears.active ?? false }
+        Sound.shared.onBack = { [weak self] m in self?.js("window.fsBack&&fsBack(\(m))") }
+        Sound.shared.onCar = { [weak self] in self?.ears.carChanged() }
+        NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.js("window.fsHeat&&fsHeat(\(ProcessInfo.processInfo.thermalState.rawValue))") }
         Sound.shared.onLost = { [weak self] in self?.voice.stop(); self?.ears.finish() }
         voice.natural.onWork = { [weak self] on in self?.eyes.calm = on }
         Net.start()
@@ -177,7 +181,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             ears.listen(b["names"] as? [String] ?? [])
         case "listenEnd": ears.finish()
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
-        case "wake": ears.handsFree(b["on"] as? Bool ?? false)
+        case "wake": Sound.shared.wakeInCar = b["car"] as? Bool ?? false; ears.handsFree(b["on"] as? Bool ?? false)
         case "think":
             Log.add("asking the phone's language model")
             brain.ask(b["q"] as? String ?? "", b["facts"] as? String ?? "") { [weak self] t in

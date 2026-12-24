@@ -28,7 +28,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private weak var device: AVCaptureDevice?
     /// Written on the main thread: the camera picture is on the screen, and the driver wants it cleared.
     var showing = false, wantsClear = true
-    private var env = ""
+    private var env = "", warm = 1.0, looks = [0, 0, 0]
     private var ready = false, wanted = false
     private var side: UIInterfaceOrientation = .portrait
     private var ctx = fs_new()
@@ -243,7 +243,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard !busy else { return }
         let heat = ProcessInfo.processInfo.thermalState
         let hot = calm || heat == .serious || heat == .critical
-        guard t - tLane > (hot ? 0.14 : 0.06) else { return }
+        warm = heat == .fair ? 1.5 : 1
+        guard t - tLane > (hot ? 0.14 : 0.06 * warm) else { return }
         let dt = Float(min(0.5, tLane == 0 ? 0.1 : t - tLane)); tLane = t
 
         var f = Float(max(CVPixelBufferGetWidth(px), CVPixelBufferGetHeight(px))) * 0.75
@@ -334,7 +335,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         cq.async { self.horizonAt = horizon }
         let ax = better ?? px
         if laneModel != nil {
-            if t - tSeg > (hot ? 0.28 : 0.09) {
+            if t - tSeg > (hot ? 0.28 : 0.1 * warm) {
                 let d = Float(min(0.5, tSeg == 0 ? 0.1 : t - tSeg)); tSeg = t
                 if let bh = laneMask(px, Int(w), Int(h), horizon + Float(w) * 0.12) {
                     fs_lane(ctx, mask, 640, Int32(bh), 640, f * 640 / Float(w), height, gRoll, Float(speed), d, &lane)
@@ -342,8 +343,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             }
         } else { fs_lane(ctx, y, w, h, ys, f, height, gRoll, Float(speed), dt, &lane) }
 
-        if t - tSign > (hot ? 0.45 : 0.18) { tSign = t; readSigns(ax, w, h, f, horizon, t) }
-        if t - tNet > (hot ? 0.28 : 0.09), let model {
+        if t - tSign > (hot ? 0.45 : 0.2 * warm) { tSign = t; readSigns(ax, w, h, f, horizon, t) }
+        if t - tNet > (hot ? 0.28 : 0.1 * warm), let model {
             tNet = t
             // full width, as high as the network's shape, centred on the horizon
             let ow = Float(w), oh = min(Float(h), ow / 1.75)

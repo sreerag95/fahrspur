@@ -1,3 +1,4 @@
+import UIKit
 import Network
 #if canImport(FoundationModels)
 import FoundationModels
@@ -105,6 +106,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     /// Speaks. Each part has its language; the same voice says all of them.
     /// All parts of one sentence are joined into one piece of sound before it starts, so nothing can tear it apart.
     func talk(_ parts: [Part], voice: Int) {
+        if Sound.shared.blocked { Sound.shared.missed = true; Log.add("not said, a call has the sound"); return }
         guard voice >= 0, natural.usable else { parts.forEach { say($0.text, lang: $0.lang) }; return }
         let me = turn
         if !active { asked = Date() }
@@ -339,6 +341,8 @@ final class Ears {
         guard wake, task == nil, guardTask == nil else { return }
         guard let r = ["en-IN", "en-US"].compactMap({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }).first(where: { $0.supportsOnDeviceRecognition && $0.isAvailable }) else { later(10); return }
         if Sound.shared.busy() { later(1.5); return }
+        guard Sound.shared.listening else { return }
+        if UIApplication.shared.applicationState == .background || Sound.shared.blocked { later(20); return }
         Sound.shared.wait()
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.requiresOnDeviceRecognition = true
@@ -362,6 +366,10 @@ final class Ears {
     }
     static func called(_ t: String) -> Bool {
         t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby)\\b", options: .regularExpression) != nil
+    }
+    /// The car was connected or left.
+    func carChanged() {
+        if Sound.shared.listening { startGuard() } else { stopGuard() }
     }
     private func later(_ s: Double) {
         again?.invalidate()

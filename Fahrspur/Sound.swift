@@ -10,23 +10,39 @@ final class Sound {
     private var changes = 0
     /// Something is using the sound now.
     var busy: () -> Bool = { false }
+    var busyListening: () -> Bool = { false }
     /// The wake word keeps the microphone open.
     var wake = false { didSet { if oldValue != wake { settle() } } }
     /// A drive is on: keep the sound ready the whole time.
     var hold = false { didSet { if oldValue != hold { settle() } } }
     var onLost: (() -> Void)?
+    /// A call or Siri has the sound. What should have been said then is asked for again afterwards.
+    private(set) var blocked = false
+    var missed = false
+    var onBack: ((Bool) -> Void)?
+    /// In a car, an open microphone turns the whole sound into telephone quality. So "Hey Navi" rests there unless wanted.
+    var wakeInCar = false { didSet { if oldValue != wakeInCar { settle(); onCar?() } } }
+    var onCar: (() -> Void)?
+    private var wasCar = false
+    static var car: Bool { AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio || $0.portType == .bluetoothHFP } }
+    var listening: Bool { wake && (wakeInCar || !Self.car) }
 
     private init() {
         let n = NotificationCenter.default
         n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] m in
             let began = (m.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             Log.add("sound \(began ? "interrupted" : "given back")")
-            self?.now = nil
-            if began { self?.onLost?() } else { self?.settle() }
+            guard let self else { return }
+            self.now = nil; self.blocked = began
+            if began { self.onLost?() } else { self.settle(); let m = self.missed; self.missed = false; self.onBack?(m) }
         }
-        n.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { m in
+        n.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] m in
             let why = m.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
             if why != 3 { Log.add("sound route \(why): \(Self.route)") }
+            guard let self, Self.car != self.wasCar else { return }
+            self.wasCar = Self.car
+            Log.add("sound in the car: \(self.wasCar)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.onCar?(); self.settle() }
         }
         n.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             Log.add("sound system restarted"); self?.now = nil; self?.onLost?()
@@ -48,22 +64,22 @@ final class Sound {
                 try a.setCategory(.playback, mode: .voicePrompt, options: m.duck ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers] : [.mixWithOthers])
             }
             try a.setActive(true)
-            now = m; changes += 1
+            now = m; changes += 1; blocked = false
         } catch { Log.add("sound could not switch: \(error)"); now = nil }
         Log.add("sound mode \(changes): \(m.record ? "with" : "without") microphone\(m.duck ? ", music down" : ""), \(Int(Date().timeIntervalSince(t) * 1000)) ms\(was == nil ? ", new" : ""), \(Self.route)")
     }
     /// The quiet state between two announcements.
     private func settle() {
         guard !busy() else { return }
-        if hold || wake { set(Mode(record: wake, duck: false)) } else if now != nil { release() }
+        if hold || listening { set(Mode(record: listening, duck: false)) } else if now != nil { release() }
     }
     /// Calls back when sound can play without losing the first word. At once, if nothing has to change.
     func speak(_ go: @escaping () -> Void) {
         closing?.cancel(); closing = nil
         let music = AVAudioSession.sharedInstance().isOtherAudioPlaying
         // while listening, or while music is already down, nothing has to change
-        var m = now ?? Mode(record: wake, duck: false)
-        if !m.record { m.record = wake }
+        var m = now ?? Mode(record: listening, duck: false)
+        if !busyListening() { m.record = listening }
         if music { m.duck = true }
         if m == now { go(); return }
         set(m)
@@ -80,8 +96,8 @@ final class Sound {
         closing?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self, !self.busy(), self.now != nil else { return }
-            if self.wake || self.hold {
-                if self.now?.duck == true || self.now?.record != self.wake { self.set(Mode(record: self.wake, duck: false)) }
+            if self.listening || self.hold {
+                if self.now?.duck == true || self.now?.record != self.listening { self.set(Mode(record: self.listening, duck: false)) }
             } else {
                 self.now = nil
                 do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } catch { Log.add("sound close: \(error.localizedDescription)") }

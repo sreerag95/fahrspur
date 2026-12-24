@@ -96,7 +96,7 @@ function images(map) {
 }
 
 /* ---- the part drawn by three.js ---- */
-const G = { on: false, ok: false, cars: new Map(), posts: new Map(), lamps: new Map(), gone() { this.ok = false; this.r = null; this.lines = null; this.cars.clear(); this.posts.clear(); this.lamps.clear(); } };
+const G = { on: false, ok: false, cars: new Map(), posts: new Map(), lamps: new Map(), gone() { this.ok = false; this.vw = 0; this.r = null; this.lines = null; this.cars.clear(); this.posts.clear(); this.lamps.clear(); } };
 // iOS can take the graphics memory away at any time (start, app in the background). Then everything 3D is made again.
 function ensure(o) { try { if (!map?.style?._loaded || map.painter.context.gl.isContextLost() || G.ok && map.getLayer('fs3d')) return; if (map.getLayer('fs3d')) map.removeLayer('fs3d'); map.addLayer(layer3, 'ref-a'); } catch (e) { if (!G.said) { G.said = 1; o?.log?.('3D layer', String(e?.stack || e).slice(0, 300)); } } }
 const layer3 = { id: 'fs3d', type: 'custom', renderingMode: '3d',
@@ -110,7 +110,7 @@ const layer3 = { id: 'fs3d', type: 'custom', renderingMode: '3d',
   render(gl, a) {
     if (!G.ok || !G.on || !G.o) return; const k = maplibregl.MercatorCoordinate.fromLngLat(G.o, 0), s = k.meterInMercatorCoordinateUnits();
     const m = new T.Matrix4().fromArray(a.defaultProjectionData?.mainMatrix || a.modelViewProjectionMatrix || a), l = new T.Matrix4().makeTranslation(k.x, k.y, k.z).scale(new T.Vector3(s, -s, s)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2));
-    m.multiply(l); const e = new T.Vector4(0, 0, 1, 0).applyMatrix4(m.clone().invert()), V = new T.Matrix4().makeTranslation(-e.x / e.w, -e.y / e.w, -e.z / e.w); G.c.matrixWorldInverse.copy(V); G.c.matrixWorld.copy(V).invert(); G.c.matrixAutoUpdate = G.c.matrixWorldAutoUpdate = false; G.c.projectionMatrix.copy(m).multiply(G.c.matrixWorld); G.c.projectionMatrixInverse.copy(G.c.projectionMatrix).invert(); G.r.resetState(); G.r.render(G.s, G.c); G.r.resetState();
+    m.multiply(l); const e = new T.Vector4(0, 0, 1, 0).applyMatrix4(m.clone().invert()), V = new T.Matrix4().makeTranslation(-e.x / e.w, -e.y / e.w, -e.z / e.w); G.c.matrixWorldInverse.copy(V); G.c.matrixWorld.copy(V).invert(); G.c.matrixAutoUpdate = G.c.matrixWorldAutoUpdate = false; G.c.projectionMatrix.copy(m).multiply(G.c.matrixWorld); G.c.projectionMatrixInverse.copy(G.c.projectionMatrix).invert(); G.r.resetState(); { const c = gl.canvas; if (G.vw !== c.width || G.vh !== c.height) { G.vw = c.width; G.vh = c.height; G.r.setViewport(0, 0, c.width, c.height); } } G.r.render(G.s, G.c); G.r.resetState();
   } };
 
 let map, P = DAY, night = false, cur = null, idle = 0, lastF = null, ok = false, tap = null, tom = '', zNow = 18, okAt = 0;
@@ -173,6 +173,7 @@ window.M3 = {
   look(ll, z, o = {}) { map?.easeTo({ center: ll, zoom: z, pitch: o.pitch || 0, bearing: o.bearing || 0, padding: o.pad || { top: 0, bottom: 0, left: 0, right: 0 }, duration: o.ms ?? 700 }); },
   free: () => performance.now() - idle < 9000 && idle > 0, follow() { idle = 0; },
   dirty() { cur = null; },
+  quality(q) { const r = Math.min(q, devicePixelRatio || 1); if (map && Math.abs(map.getPixelRatio() - r) > .05) map.setPixelRatio(r); },
   renew() { const [box, o] = this.args, c = map.getCenter(), z = map.getZoom(); o.log?.('map starts again'); ok = this.ready = false; G.gone(); try { map.remove(); } catch { } box.replaceChildren(); cur = null; this.init(box, { ...o, night, center: [c.lng, c.lat], zoom: z }); },
   /* one picture of the drive. f: R s v hd ego base now pad next(man) objs signs all */
   drive(f) {
