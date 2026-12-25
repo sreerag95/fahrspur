@@ -369,6 +369,60 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if aim.n > 60, aim.n - aimSaved > 150 { aimSaved = aim.n; UserDefaults.standard.set([Double(aim.pitch), Double(aim.yaw), Double(gPitch), Double(gRoll)], forKey: place) }
     }
 
+    private var flip = false
+    /// One look at a part of the picture, `cw` wide from `x0` on, around the height `mid`.
+    private func roadUsers(_ model: VNCoreMLModel, _ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ x0: Float, _ cw: Float, _ mid: Float) -> (d: [FSDet], n: Int32)? {
+        let fw = Float(w), fh = Float(h), ch = min(fh, cw / 1.75), oy = max(0, min(fh - ch, mid - ch / 2))
+        let r = VNCoreMLRequest(model: model)
+        r.imageCropAndScaleOption = .scaleFill
+        r.regionOfInterest = Self.inside(CGRect(x: CGFloat(x0 / fw), y: CGFloat(max(0, 1 - (oy + ch) / fh)), width: CGFloat(min(1, cw / fw)), height: CGFloat(min(1, ch / fh))))
+        try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
+        guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.shape.count == 3 else { return nil }
+        let v = MLShapedArray<Float>(converting: a).scalars
+        var d = [FSDet](repeating: FSDet(), count: 140)
+        let n = v.withUnsafeBufferPointer { fs_decode($0.baseAddress, a.shape[2].int32Value, a.shape[1].int32Value - 4, Self.nw, Self.nh, x0, oy, cw, ch, &d, 100) }
+        return (d, n)
+    }
+
+    // MARK: photos for the practice drive
+
+    private var still = false, seq = "", tPhoto = 10.0
+    private func load() {
+        let c = MLModelConfiguration()
+        #if targetEnvironment(simulator)
+        c.computeUnits = .cpuOnly
+        #else
+        c.computeUnits = .all
+        #endif
+        model = Self.net("RoadNet", c); laneModel = Self.net("LaneNet", c); signModel = Self.net("SignFind", c); readModel = Self.net("SignRead", c)
+    }
+    /// Looks at one photo as if it came from the camera. Photos of the same car share the angle of its camera.
+    func photo(_ g: CGImage, seq name: String, pano: Bool, turn: Double, _ done: @escaping (String?, String?, String?) -> Void) {
+        q.async {
+            if self.model == nil { self.load(); self.still = true; self.height = 1.3; self.speed = 10 }
+            var c = g
+            if pano { // the part of the round picture that looks along the road, 80 degrees wide
+                let w = CGFloat(g.width), cw = w * 80 / 360, ch = min(CGFloat(g.height), cw * 0.5), x = (w / 2 + CGFloat(turn) / 360 * w - cw / 2).truncatingRemainder(dividingBy: w)
+                if let k = g.cropping(to: CGRect(x: max(0, min(w - cw, x < 0 ? x + w : x)), y: CGFloat(g.height) / 2 - ch * 0.55, width: cw, height: ch)) { c = k }
+            }
+            let w = 1280, h = max(480, min(960, Int(1280.0 * Double(c.height) / Double(c.width)) / 2 * 2))
+            var pb: CVPixelBuffer?
+            CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pb)
+            guard let px = pb else { done(nil, nil, nil); return }
+            let i = CIImage(cgImage: c), z = i.transformed(by: CGAffineTransform(scaleX: CGFloat(w) / CGFloat(c.width), y: CGFloat(h) / CGFloat(c.height)))
+            Self.ci.render(z, to: px)
+            let f = Float(w) * (pano ? 0.596 : 0.7)
+            if name != self.seq { self.seq = name; fs_free(self.ctx); self.ctx = fs_new(); fs_calib(self.ctx, 0, 0, 0); self.lane = FSLane(); self.objs = [] }
+            fs_forget(self.ctx)
+            var see: String?, signs: String?
+            self.onSee = { see = $0 }; self.onSigns = { signs = $0 }
+            for _ in 0..<2 { self.tPhoto += 0.2; self.tNet = 0; self.tSeg = 0; self.tSign = 0; self.tSend = 0; self.look(px, f, self.tPhoto, 0.2, false) }
+            let jpg = Self.ci.createCGImage(CIImage(cvPixelBuffer: px), from: CGRect(x: 0, y: 0, width: w, height: h)).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.82) }
+            done(jpg?.base64EncodedString(), see, signs)
+        }
+    }
+    private static let ci = CIContext()
+
     private func look(_ px: CVPixelBuffer, _ f: Float, _ t: Double, _ dt: Float, _ hot: Bool, _ better: CVPixelBuffer? = nil) {
         let w = Int32(CVPixelBufferGetWidth(px)), h = Int32(CVPixelBufferGetHeight(px))
         CVPixelBufferLockBaseAddress(px, .readOnly)
@@ -376,7 +430,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self),
               let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return }
         let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
-        measure(y, w, h, ys, f, t)
+        if !still { measure(y, w, h, ys, f, t) }
         let horizon = Float(h) / 2 + f * tan(lane.pitch)
         cq.async { self.horizonAt = horizon }
         let ax = better ?? px
@@ -394,20 +448,19 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             tNet = t
             // full width, as high as the network's shape, centred on the horizon
             let ow = Float(w), oh = min(Float(h), ow / 1.75)
-            let mid = Float(h) / 2 + f * tan(lane.pitch) + oh * 0.08
-            let oy = max(0, min(Float(h) - oh, mid - oh / 2))
-            let r = VNCoreMLRequest(model: model)
-            r.imageCropAndScaleOption = .scaleFill
-            r.regionOfInterest = Self.inside(CGRect(x: 0, y: CGFloat(max(0, 1 - (oy + oh) / Float(h))), width: 1, height: CGFloat(min(1, oh / Float(h)))))
-            try? VNImageRequestHandler(cvPixelBuffer: ax, options: [:]).perform([r])
-            if let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.shape.count == 3 {
-                let n = a.shape[2].int32Value
-                let v = MLShapedArray<Float>(converting: a).scalars
-                var det = [FSDet](repeating: FSDet(), count: 100)
-                var k = v.withUnsafeBufferPointer { fs_decode($0.baseAddress, n, Self.nw, Self.nh, 0, oy, ow, oh, &det, 100) }
+            if let first = roadUsers(model, ax, w, h, 0, ow, horizon + oh * 0.08) {
+                var det = first.d, k = first.n
+                // in town a closer look at the left and right half as well: small people, bicycles and trams
+                if w > h, still || (speed < 17 && !hot && warm < 1.2) {
+                    let cw = ow * 0.54, parts: [Float] = still ? [0, ow - cw] : [flip ? 0 : ow - cw]
+                    flip.toggle()
+                    for x in parts {
+                        if let c = roadUsers(model, ax, w, h, x, cw, horizon + cw / 1.75 * 0.05) { k = fs_join(&det, k, c.d, c.n, x, x + cw, ow, 140) }
+                    }
+                }
                 if signModel != nil, t - lightsAt < 0.5 { // the sign finder sees small lights better
                     let keep = det.prefix(Int(k)).filter { $0.k != 6 } + lights
-                    k = Int32(min(100, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
+                    k = Int32(min(140, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
                 }
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, gRoll, t, &o, 48)

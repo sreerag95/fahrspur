@@ -14,6 +14,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let card = Card()
     private let traffic = TrafficMap()
     private let street = Street()
+    private let photos = Photos()
     private var back = false
     private var loaded = false
 
@@ -171,6 +172,19 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let k = b["k"] as? String ?? ""
             street.picture(b["at"] as? [[Double]] ?? [], b["w"] as? Double ?? 360, b["h"] as? Double ?? 240) { [weak self] t in self?.js("window.fsStreet&&fsStreet(\(quote(k)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
         case "streetOpen": street.open(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, self) { [weak self] in self?.js("window.fsNoStreet&&fsNoStreet()") }
+        case "get":
+            let id = b["id"] as? String ?? ""
+            photos.text(b["url"] as? String ?? "") { [weak self] t in self?.js("window.fsGot&&fsGot(\(quote(id)),\(t.map(quote) ?? "null"))") }
+        case "photo":
+            let id = b["id"] as? String ?? ""
+            photos.look(b["url"] as? String ?? "", b["seq"] as? String ?? "", b["pano"] as? Int == 1, b["turn"] as? Double ?? 0) { [weak self] p, see, signs in
+                self?.js("window.fsPhoto&&fsPhoto(\(quote(id)),\(p.map { "\"data:image/jpeg;base64," + $0 + "\"" } ?? "null"),\(see ?? "null"),\(signs ?? "null"))")
+            }
+        case "photoEnd": photos.end()
+        #if targetEnvironment(simulator)
+        case "simTurn": view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+        case "simReady": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { try? "ready".write(toFile: o + "/ready.txt", atomically: true, encoding: .utf8) }
+        #endif
         case "apple": traffic.show(b)
         case "appleAt": traffic.follow(b)
         case "share": share()
@@ -201,7 +215,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=1;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=2;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

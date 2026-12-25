@@ -26,17 +26,20 @@ static float iou(const FSDet *a, const FSDet *b) {
   if (x <= 0 || y <= 0) return 0;
   return x * y / (a->w * a->h + b->w * b->h - x * y);
 }
+// vehicles in the wide sense: car, motorcycle, bus, truck, tram; lamps and stop signs hang in the air
+static int veh_(int k) { return (k >= 2 && k <= 5) || k == 8; }
+static int air_(int k) { return k == 6 || k == 7; }
 static int bydet(const void *a, const void *b) { float d = ((const FSDet *)b)->p - ((const FSDet *)a)->p; return d > 0 ? 1 : d < 0 ? -1 : 0; }
 
-int fs_decode(const float *o, int n, int nw, int nh, float ox, float oy, float ow, float oh, FSDet *d, int max) {
+int fs_decode(const float *o, int n, int kinds, int nw, int nh, float ox, float oy, float ow, float oh, FSDet *d, int max) {
   FSDet c[400]; int m = 0, i = 0;
   for (int st = 8; st <= 32; st *= 2)
     for (int gy = 0; gy < nh / st; gy++)
       for (int gx = 0; gx < nw / st; gx++, i++) {
         if (i >= n || m >= 400) continue;
         int k = 0; float p = 0;
-        for (int j = 0; j < 8; j++) if (o[(4 + j) * n + i] > p) { p = o[(4 + j) * n + i]; k = j; }
-        if (p < (k == 6 ? .30f : .35f)) continue;
+        for (int j = 0; j < kinds && j < 9; j++) if (o[(4 + j) * n + i] > p) { p = o[(4 + j) * n + i]; k = j; }
+        if (p < (k == 6 ? .30f : k == 8 ? .42f : .35f)) continue;
         FSDet q = { ox + (o[i] + gx) * st / nw * ow, oy + (o[n + i] + gy) * st / nh * oh,
                     expf(fminf(o[2 * n + i], 8)) * st / nw * ow, expf(fminf(o[3 * n + i], 8)) * st / nh * oh, p, k };
         c[m++] = q;
@@ -46,7 +49,7 @@ int fs_decode(const float *o, int n, int nw, int nh, float ox, float oy, float o
   for (int a = 0; a < m && r < max; a++) {
     int ok = 1;
     for (int b = 0; b < r && ok; b++) {
-      int veh = (c[a].k >= 2 && c[a].k <= 5 && d[b].k >= 2 && d[b].k <= 5);
+      int veh = veh_(c[a].k) && veh_(d[b].k);
       if ((c[a].k == d[b].k || veh) && iou(&c[a], &d[b]) > .5f) ok = 0;
     }
     if (ok) d[r++] = c[a];
@@ -146,21 +149,21 @@ static int lamp(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int
 }
 
 int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, double t, FSObj *out, int max) {
-  static const float RW[8] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f }, RH[8] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f };
+  static const float RW[9] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f, 2.6f }, RH[9] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f, 3.5f };
   char used[256] = { 0 }; if (n > 256) n = 256;
   float cr = cosf(roll), sr = sinf(roll);
   for (int i = 0; i < c->nt; i++) c->t[i].miss++;
   for (int pass = 0; pass < n; pass++) { // best overlaps first is close enough: detections come sorted by score
     int i = pass; if (used[i]) continue;
     int bj = -1; float bs = .18f;
-    for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (!q->miss) continue; int veh = d[i].k >= 2 && d[i].k <= 5 && q->o.k >= 2 && q->o.k <= 5; if (!(veh || q->o.k == d[i].k)) continue;
+    for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (!q->miss) continue; int veh = veh_(d[i].k) && veh_(q->o.k); if (!(veh || q->o.k == d[i].k)) continue;
       FSDet b = { q->o.bx, q->o.by, q->o.bw, q->o.bh, 0, 0 }; float s = iou(&d[i], &b);
       if (s < .18f && d[i].w < 60) { float e = hypotf(d[i].x - b.x, d[i].y - b.y) / (d[i].w + d[i].h); if (e < .5f) s = .2f + .1f * (.5f - e); }
       if (s > bs) { bs = s; bj = j; } }
     float u = d[i].x - w / 2.f, vb = d[i].y + d[i].h / 2 - h / 2.f, u2 = u * cr + vb * sr, v2 = -u * sr + vb * cr;
     float below = tanf(atanf(v2 / f) - c->pitch), iz, ih = d[i].h / (f * RH[d[i].k]);
     int cut = d[i].y + d[i].h / 2 > h - 6 || fabsf(u) + d[i].w / 2 > w / 2.f - 6;
-    if (d[i].k >= 6) iz = ih; else { iz = below / cam; if (iz < 1 / 150.f) iz = ih; else if (d[i].k <= 3 && !cut) iz = .6f * iz + .4f * ih; }
+    if (air_(d[i].k)) iz = ih; else { iz = below / cam; if (iz < 1 / 150.f) iz = ih; else if (d[i].k <= 3 && !cut) iz = .6f * iz + .4f * ih; }
     if (iz < 1 / 160.f) iz = 1 / 160.f; if (iz > .5f) iz = .5f;
     Trk *q;
     if (bj < 0) { if (c->nt >= NT) continue; q = &c->t[c->nt++]; memset(q, 0, sizeof *q); q->o.id = c->next++; q->o.k = d[i].k; q->iz = iz; q->t0 = t; q->o.z = 1 / iz; q->o.w = RW[d[i].k]; q->o.x = 1e9f; }
@@ -168,7 +171,7 @@ int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const ui
     float dt = (float)fmin(.5, fmax(.01, q->o.age ? t - q->t : .1)), a = q->o.age ? fminf(1, dt * 5) : 1;
     q->iz += (iz - q->iz) * a; float z = 1 / q->iz, vz = (z - q->o.z) / dt; if (q->o.age > 2) q->o.vz += (fmaxf(-45, fminf(45, vz)) - q->o.vz) * fminf(1, dt * 1.6f);
     q->o.z = z; float x = (u2 / f + c->yaw) * z; q->o.x = q->o.x > 1e8f ? x : q->o.x + (x - q->o.x) * fminf(1, a * 1.3f);
-    q->o.h = q->o.k >= 6 ? RH[q->o.k] : q->o.k == 4 || q->o.k == 5 ? fmaxf(2.2f, fminf(4, d[i].h * z / f)) : RH[q->o.k];
+    q->o.h = air_(q->o.k) || q->o.k == 8 ? RH[q->o.k] : q->o.k == 4 || q->o.k == 5 ? fmaxf(2.2f, fminf(4, d[i].h * z / f)) : RH[q->o.k];
     if (q->o.k != d[i].k && d[i].p > q->o.p) { q->o.k = d[i].k; q->o.w = RW[d[i].k]; }
     q->o.p = d[i].p; q->o.bx = d[i].x; q->o.by = d[i].y; q->o.bw = d[i].w; q->o.bh = d[i].h; q->miss = 0; q->t = t; q->o.age++;
     if (d[i].k == 6) { int l = lamp(&d[i], Y, ys, UV, us, w, h); for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 3 / 4 + (e == l ? 40 : 0); int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 75 && q->lv[e] > q->lv[m]) m = e; q->o.light = m; }
@@ -196,3 +199,21 @@ int fs_decode2(const float *o, int n, int nw, int nh, float ox, float oy, float 
   for (int a = 0; a < m && r < max; a++) { int ok = 1; for (int b = 0; b < r && ok; b++) if (iou(&c[a], &d[b]) > .4f) ok = 0; if (ok) d[r++] = c[a]; }
   return r;
 }
+
+/// Adds what a closer look at the part x0..x1 of the picture found. Things cut by the edge of that part are left out.
+int fs_join(FSDet *d, int n, const FSDet *a, int m, float x0, float x1, float w, int max) {
+  for (int i = 0; i < m; i++) {
+    FSDet q = a[i]; if (q.p < .4f || (x0 > 2 && q.x - q.w / 2 < x0 + 4) || (x1 < w - 2 && q.x + q.w / 2 > x1 - 4)) continue;
+    int at = -1;
+    for (int j = 0; j < n && at < 0; j++) {
+      if (!(d[j].k == q.k || (veh_(d[j].k) && veh_(q.k)))) continue;
+      float x = fminf(q.x + q.w / 2, d[j].x + d[j].w / 2) - fmaxf(q.x - q.w / 2, d[j].x - d[j].w / 2), y = fminf(q.y + q.h / 2, d[j].y + d[j].h / 2) - fmaxf(q.y - q.h / 2, d[j].y - d[j].h / 2);
+      if (x > 0 && y > 0 && x * y > .6f * fminf(q.w * q.h, d[j].w * d[j].h)) at = j;
+    }
+    if (at >= 0) { float r = q.w * q.h / (d[at].w * d[at].h); if (q.p > d[at].p && r > .6f && r < 1.7f) d[at] = q; }
+    else if (n < max) d[n++] = q;
+  }
+  return n;
+}
+/// A new picture that has nothing to do with the last one: forget the things, keep the angle of the phone.
+void fs_forget(FSCtx *c) { c->nt = 0; }
