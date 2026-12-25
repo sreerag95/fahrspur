@@ -43,7 +43,7 @@ final class Siren: NSObject, SNResultsObserving {
         let p = Self.names.compactMap { c.classification(forIdentifier: $0)?.confidence }.max() ?? 0
         DispatchQueue.main.async {
             // two of the last three looks must agree
-            self.hits.append(p > 0.6 && !self.deaf()); self.hits = self.hits.suffix(3)
+            self.hits.append(p > 0.5 && !self.deaf()); self.hits = self.hits.suffix(3)
             if self.hits.filter({ $0 }).count >= 2, Date().timeIntervalSince(self.last) > 5 { self.last = Date(); Log.add("siren heard \(Int(p * 100))"); self.onSiren?(p) }
         }
     }

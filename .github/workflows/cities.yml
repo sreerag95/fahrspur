@@ -1,6 +1,6 @@
 name: Real junctions in many cities
 on: { push: { paths: [ci/cities.mjs, .github/workflows/cities.yml] }, workflow_dispatch: {} }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   cities:
     runs-on: ubuntu-latest
@@ -8,6 +8,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm i --no-save playwright-core@1.56 2>&1 | tail -1 && node ci/cities.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: cities, path: cities }
+      - if: always()
+        run: |
+          cd cities && git init -q . && git checkout -qb city-pictures && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test pictures (aerial photos: state survey offices, named in the pictures; map data: OpenStreetMap)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" city-pictures
