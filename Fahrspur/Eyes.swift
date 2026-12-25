@@ -383,7 +383,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             pool = nil; poolSize = (w, h)
             CVPixelBufferPoolCreate(nil, [kCVPixelBufferPoolMinimumBufferCountKey: 4] as CFDictionary, [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &pool)
         }
-        var made: CVPixelBuffer?
+        Log.add("test: words \(words)"); var made: CVPixelBuffer?
         guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let nx = made else { return nil }
         CVPixelBufferLockBaseAddress(nx, [])
         if let a = CVPixelBufferGetBaseAddressOfPlane(nx, 0)?.assumingMemoryBound(to: UInt8.self), let b = CVPixelBufferGetBaseAddressOfPlane(nx, 1)?.assumingMemoryBound(to: UInt8.self) {
@@ -593,12 +593,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         laneModel = Self.net("LaneNet", c)
         signModel = Self.net("SignFind", c); readModel = Self.net("SignRead", c)
         if laneModel == nil || signModel == nil || readModel == nil { return "a model is missing" }
-        height = 1.35; speed = 25
+        Log.add("test: models ready"); height = 1.35; speed = 25
         fs_calib(ctx, pitch, 0, 0)
         var last = ""
         onSee = { last = $0 }
         for i in 1...16 { tNet = 0; tSeg = 0; look(px, 1150, Double(i) * 0.1, 0.1, false) }
-        var signs = ""
+        Log.add("test: road done"); var signs = ""
         onSigns = { signs = $0 }
         if let i2 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "sign.png"))?.cgImage {
             CIContext().render(CIImage(cgImage: i2), to: px)
@@ -614,7 +614,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             if let c, let g = CIContext().createCGImage(CIImage(cvPixelBuffer: c), from: CGRect(x: 0, y: 0, width: cg.width, height: cg.height)) { try? UIImage(cgImage: g).pngData()?.write(to: URL(fileURLWithPath: out + "/clear.png")) }
             showing = false
         }
-        more(c); names = ["Würzburg", "Hanau"]
+        Log.add("test: fog done"); more(c); Log.add("test: new models ready"); names = ["Würzburg", "Hanau"]
         var words = "", art = ""
         if let i4 = Self.testSign(w: cg.width, h: cg.height) {
             CIContext().render(i4, to: px)
@@ -654,7 +654,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 art += "\nARROWS " + (0..<27).map { i in "\((0..<8).max { v[i * 8 + $0] < v[i * 8 + $1] }!)" }.joined(separator: " ")
             }
         }
-        return "WORDS " + words + "\n" + art + "\nCLEAR " + fog + "\n" + last + "\n=== SIGNS " + signs
+        Log.add("test: \(art)"); return "WORDS " + words + "\n" + art + "\nCLEAR " + fog + "\n" + last + "\n=== SIGNS " + signs
     }
     #endif
 }

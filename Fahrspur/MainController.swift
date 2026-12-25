@@ -113,11 +113,12 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         guard let out = e["FS_OUT"], let pic = e["FS_PIC"], let src = e["FS_JS"], let code = try? String(contentsOfFile: src, encoding: .utf8) else { return }
         DispatchQueue.global().async {
             let seen = Eyes().check(pic, pitch: 0.035)
+            Log.add("test: eyes done"); try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
             let v = AVSpeechSynthesisVoice.speechVoices().filter { ["en-IN", "de-DE"].contains($0.language) }.map { "\($0.language) \($0.name) \($0.quality.rawValue) \($0.identifier)" }
             let speech = ["voices: " + v.joined(separator: ", "), "chosen: \(Voice.pick("en-IN")?.name ?? "-") \(Voice.pick("de-DE")?.name ?? "-")",
                           "ears: " + ["en-IN", "de-DE"].map { i in let r = SFSpeechRecognizer(locale: Locale(identifier: i)); return "\(i) \(r != nil) on phone \(r?.supportsOnDeviceRecognition ?? false)" }.joined(separator: ", "),
                           "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)", self.voice.natural.check(out), "siren test:\n" + Siren.check(), "catch: \(FSCatch { NSException(name: .rangeException, reason: "test", userInfo: nil).raise() } ?? "missed")", "log: \((try? String(contentsOf: Log.shared.file()!, encoding: .utf8))?.count ?? 0) letters"].joined(separator: "\n")
-            try? speech.write(toFile: out + "/speech.txt", atomically: true, encoding: .utf8)
+            Log.add("test: speech done"); try? speech.write(toFile: out + "/speech.txt", atomically: true, encoding: .utf8)
             try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
             DispatchQueue.main.async {
                 self.web.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { r in
