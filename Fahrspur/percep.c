@@ -167,12 +167,12 @@ static int beats(const Trk *q, int k, float min, float lo, float hi, float *phas
   int n = q->na < NB ? q->na : NB; if (n < 9) return 0;
   float v[NB], t[NB], mx = 0, mn = 1e9f; for (int i = 0; i < n; i++) { int j = (q->na - n + i) % NB; v[i] = q->a[k][j]; t[i] = q->at[j]; if (v[i] > mx) mx = v[i]; if (v[i] < mn) mn = v[i]; }
   if (mx - mn < min || mn > mx * .55f) return 0;
-  float up = mn + (mx - mn) * .6f, dn = mn + (mx - mn) * .35f, last = -1, sum = 0; int on = v[0] > up, c = 0, bad = 0; *phase = on ? 1 : 0;
-  for (int i = 1; i < n; i++) { if (!on && v[i] > up) { on = 1; if (last >= 0) { float g = t[i] - last; if (g < lo || g > hi) bad++; else { c++; sum += g; } } last = t[i]; } else if (on && v[i] < dn) on = 0; }
-  *phase = on; return c >= 2 && bad == 0 && t[n - 1] - last < hi * 1.3f;
+  float up = mn + (mx - mn) * .6f, dn = mn + (mx - mn) * .35f, last = -1, g0 = 1e9f, g1 = 0; int on = v[0] > up, c = 0, bad = 0; *phase = on ? 1 : 0;
+  for (int i = 1; i < n; i++) { if (!on && v[i] > up) { on = 1; if (last >= 0) { float g = t[i] - last; if (g < lo || g > hi) bad++; else { c++; if (g < g0) g0 = g; if (g > g1) g1 = g; } } last = t[i]; } else if (on && v[i] < dn) on = 0; }
+  *phase = on; return c >= 2 && bad == 0 && g1 < g0 * 1.55f && t[n - 1] - last < hi * 1.3f;
 }
 static void blinks(Trk *q, const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, double t) {
-  if (d->w < 30 || d->h < 22) { q->na = 0; q->o.blink = 0; return; }
+  if (d->w < 42 || d->h < 26) { q->na = 0; q->o.blink = 0; return; }
   if (t - q->tb < .07) return; if (t - q->tb > .5) q->na = 0; q->tb = t;
   float o[3]; lamps(d, Y, ys, UV, us, w, h, o); int j = q->na % NB; for (int k = 0; k < 3; k++) q->a[k][j] = o[k]; q->at[j] = (float)(t - q->t0); q->na++;
   if (q->na > 4 * NB) q->na -= 2 * NB;
