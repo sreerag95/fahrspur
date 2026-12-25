@@ -43,7 +43,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var lightModel: VNCoreMLModel?, arrowModel: MLModel?
     private var tLight = 0.0, tArrow = 0.0, painted = "", tText = 0.0
     private let tq = DispatchQueue(label: "signs with words", qos: .utility)
-    private var reading = false
+    private var reading = false, readSince = Date(), readStuck = false
     /// The next camera picture, small enough for the language model. Set on the main thread, answered there.
     private var snaps = [(CGImage?) -> Void]()
     func snap(_ f: @escaping (CGImage?) -> Void) { q.async { if self.session.isRunning { self.snaps.append(f) } else { DispatchQueue.main.async { f(nil) } } } }
@@ -172,9 +172,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         painted = "[" + out.joined(separator: ",") + "]"
     }
     /// Reads the words on signs above the horizon, for comparing with the names on the route.
-    private func readText(_ px: CVPixelBuffer, _ horizon: Float, _ still: Bool = false) {
-        guard !reading else { return }
-        reading = true
+    private func readText(_ px: CVPixelBuffer, _ horizon: Float) {
+        if reading { if Date().timeIntervalSince(readSince) > 25, !readStuck { readStuck = true; Log.add("reading signs is stuck, switched off") }; return }
+        reading = true; readSince = Date()
         let w = CGFloat(CVPixelBufferGetWidth(px)), h = CGFloat(CVPixelBufferGetHeight(px)), low = min(h, max(h * 0.2, CGFloat(horizon) + h * 0.05)), nm = names
         let work = {
             let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = ["de-DE"]; r.usesLanguageCorrection = false; r.customWords = nm; r.minimumTextHeight = 0.014
@@ -188,7 +188,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             self.onText?("{w:\(Int(w)),h:\(Int(h)),t:[\(t.joined(separator: ","))]}")
             self.q.async { self.reading = false }
         }
-        if still { work() } else { tq.async(execute: work) }
+        tq.async(execute: work)
     }
 
     /// Vision refuses areas that reach outside the picture, even by a rounding error.
@@ -616,9 +616,15 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         more(c); names = ["Würzburg", "Hanau"]
         var words = "", art = ""
-        onText = { words = $0 }
-        if let i4 = Self.testSign(w: cg.width, h: cg.height) { CIContext().render(i4, to: px); readText(px, Float(cg.height) * 0.6, true) }
-        if let i2 = UIImage(contentsOfFile: path)?.cgImage {
+        if let i4 = Self.testSign(w: cg.width, h: cg.height) {
+            CIContext().render(i4, to: px)
+            let g = DispatchSemaphore(value: 0); onText = { words = $0; g.signal() }
+            readText(px, Float(cg.height) * 0.6)
+            if g.wait(timeout: .now() + 45) == .timedOut { words = "no answer in 45 s"; onText = nil }
+        }
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, cg.width, cg.height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
+        if let i2 = UIImage(contentsOfFile: path)?.cgImage, let px = made {
             CIContext().render(CIImage(cgImage: i2), to: px)
             CVPixelBufferLockBaseAddress(px, .readOnly)
             let t0 = Date(); painted = ""; lane.on = 1; lane.l = -1.7; lane.r = 1.7; lane.pitch = pitch
@@ -627,6 +633,27 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             CVPixelBufferUnlockBaseAddress(px, .readOnly)
         }
         onText = nil
+        let dir = (path as NSString).deletingLastPathComponent
+        if let g = UIImage(contentsOfFile: dir + "/lights.png")?.cgImage, let m = lightModel {
+            var r = [String]()
+            for i in 0..<(g.width / 40) {
+                guard let c = g.cropping(to: CGRect(x: i * 40, y: 0, width: 40, height: 80)) else { continue }
+                let q = VNCoreMLRequest(model: m); q.imageCropAndScaleOption = .scaleFill; try? VNImageRequestHandler(cgImage: c, options: [:]).perform([q])
+                guard let a = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue else { r.append("-"); continue }
+                let p = MLShapedArray<Float>(converting: a).scalars; r.append("\((0..<7).max { p[$0] < p[$1] }!)\((7..<11).max { p[$0] < p[$1] }! - 7)")
+            }
+            art += "\nLIGHTS " + r.joined(separator: " ")
+        }
+        if let g = UIImage(contentsOfFile: dir + "/arrows.png")?.cgImage, let m = arrowModel, let x = try? MLMultiArray(shape: [27, 1, 80, 80], dataType: .float32) {
+            var b = [UInt8](repeating: 0, count: g.width * 80), one = [UInt8](repeating: 0, count: 6400); let w = g.width
+            b.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: 80, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?.draw(g, in: CGRect(x: 0, y: 0, width: w, height: 80)) }
+            let p = x.dataPointer.assumingMemoryBound(to: Float.self)
+            for i in 0..<27 { for y in 0..<80 { for k in 0..<80 { one[y * 80 + k] = b[y * w + i * 80 + k] } }; fs_even(one, p + i * 6400) }
+            if let a = try? m.prediction(from: MLDictionaryFeatureProvider(dictionary: ["road": x])).featureValue(for: "arrow")?.multiArrayValue {
+                let v = MLShapedArray<Float>(converting: a).scalars
+                art += "\nARROWS " + (0..<27).map { i in "\((0..<8).max { v[i * 8 + $0] < v[i * 8 + $1] }!)" }.joined(separator: " ")
+            }
+        }
         return "WORDS " + words + "\n" + art + "\nCLEAR " + fog + "\n" + last + "\n=== SIGNS " + signs
     }
     #endif

@@ -1,0 +1,1729 @@
+ä
+
+road*
+
+PP†ÄR
+arrow
+*
+†Ä¢€
+9Fahrspur: arrows painted on German roads, seen from above¢:
+,com.github.apple.coremltools.conversion_date
+2026-12-25¢+
+$com.github.apple.coremltools.version9.0¢2
+#com.github.apple.coremltools.sourcemilinternal≤ówÚu
+mainÈu
+&
+road
+
+
+
+P
+PCoreML6µu
+CoreML6©uarrowr
+const 
+conv_0_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_0_strides_0h
+const
+conv_0_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_0_pad_type_0l
+const
+conv_0_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_0_pad_0_
+const
+conv_0_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_0_groups_0v
+const"
+conv_0_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_0_dilations_0l
+const
+road_to_fp16_dtype_0
+*
+val
+
+
+"
+fp16**
+name"
+
+"
+road_to_fp16_dtype_0æ
+const9
+conv_0_weight_0_to_fp16
+
+
+
+
+
+*K
+valD
+
+
+
+
+
+*"
+@model_path/weights/weight.bin@*-
+name%
+
+"
+conv_0_weight_0_to_fp16ó
+const%
+conv_0_bias_0_to_fp16
+
+
+
+*:
+val3
+
+
+
+*#
+@model_path/weights/weight.binÄ*+
+name#
+
+"
+conv_0_bias_0_to_fp16Ü
+cast
+x
+
+road!
+dtype
+
+road_to_fp16_dtype_0.
+road_to_fp16
+
+
+
+
+P
+P*
+name
+
+
+"
+cast_1‰
+conv
+pad
+
+conv_0_pad_0
+groups
+
+conv_0_groups_0!
+bias
+
+conv_0_bias_0_to_fp16%
+weight
+
+conv_0_weight_0_to_fp16#
+	dilations
+
+conv_0_dilations_0
+strides
+
+conv_0_strides_0
+x
+
+road_to_fp16!
+pad_type
+
+conv_0_pad_type_02
+conv_0_cast_fp16
+
+
+
+
+(
+(*&
+name
+
+"
+conv_0_cast_fp16}
+relu
+x
+
+conv_0_cast_fp162
+relu_0_cast_fp16
+
+
+
+
+(
+(*&
+name
+
+"
+relu_0_cast_fp16r
+const 
+conv_1_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_1_strides_0h
+const
+conv_1_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_1_pad_type_0l
+const
+conv_1_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_1_pad_0_
+const
+conv_1_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_1_groups_0v
+const"
+conv_1_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_1_dilations_0ø
+const9
+conv_1_weight_0_to_fp16
+
+
+ 
+
+
+*L
+valE
+
+
+ 
+
+
+*#
+@model_path/weights/weight.binÄ*-
+name%
+
+"
+conv_1_weight_0_to_fp16ó
+const%
+conv_1_bias_0_to_fp16
+
+
+
+ *:
+val3
+
+
+
+ *#
+@model_path/weights/weight.bin¿_*+
+name#
+
+"
+conv_1_bias_0_to_fp16Ë
+conv
+pad
+
+conv_1_pad_0
+groups
+
+conv_1_groups_0!
+bias
+
+conv_1_bias_0_to_fp16%
+weight
+
+conv_1_weight_0_to_fp16#
+	dilations
+
+conv_1_dilations_0
+strides
+
+conv_1_strides_0
+x
+
+relu_0_cast_fp16!
+pad_type
+
+conv_1_pad_type_02
+conv_1_cast_fp16
+
+
+
+ 
+(
+(*&
+name
+
+"
+conv_1_cast_fp16}
+relu
+x
+
+conv_1_cast_fp162
+relu_1_cast_fp16
+
+
+
+ 
+(
+(*&
+name
+
+"
+relu_1_cast_fp16r
+const 
+conv_2_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_2_strides_0h
+const
+conv_2_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_2_pad_type_0l
+const
+conv_2_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_2_pad_0_
+const
+conv_2_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_2_groups_0v
+const"
+conv_2_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_2_dilations_0ø
+const9
+conv_2_weight_0_to_fp16
+
+
+0
+ 
+
+*L
+valE
+
+
+0
+ 
+
+*#
+@model_path/weights/weight.bin¿`*-
+name%
+
+"
+conv_2_weight_0_to_fp16ò
+const%
+conv_2_bias_0_to_fp16
+
+
+
+0*;
+val4
+
+
+
+0*$
+@model_path/weights/weight.binÄπ*+
+name#
+
+"
+conv_2_bias_0_to_fp16Ë
+conv
+pad
+
+conv_2_pad_0
+groups
+
+conv_2_groups_0!
+bias
+
+conv_2_bias_0_to_fp16%
+weight
+
+conv_2_weight_0_to_fp16#
+	dilations
+
+conv_2_dilations_0
+strides
+
+conv_2_strides_0
+x
+
+relu_1_cast_fp16!
+pad_type
+
+conv_2_pad_type_02
+conv_2_cast_fp16
+
+
+
+0
+
+*&
+name
+
+"
+conv_2_cast_fp16}
+relu
+x
+
+conv_2_cast_fp162
+relu_2_cast_fp16
+
+
+
+0
+
+*&
+name
+
+"
+relu_2_cast_fp16r
+const 
+conv_3_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_3_strides_0h
+const
+conv_3_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_3_pad_type_0l
+const
+conv_3_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_3_pad_0_
+const
+conv_3_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_3_groups_0v
+const"
+conv_3_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_3_dilations_0¿
+const9
+conv_3_weight_0_to_fp16
+
+
+0
+0
+
+*M
+valF
+
+
+0
+0
+
+*$
+@model_path/weights/weight.bin¿∫*-
+name%
+
+"
+conv_3_weight_0_to_fp16ò
+const%
+conv_3_bias_0_to_fp16
+
+
+
+0*;
+val4
+
+
+
+0*$
+@model_path/weights/weight.binÄˇ*+
+name#
+
+"
+conv_3_bias_0_to_fp16Ë
+conv
+pad
+
+conv_3_pad_0
+groups
+
+conv_3_groups_0!
+bias
+
+conv_3_bias_0_to_fp16%
+weight
+
+conv_3_weight_0_to_fp16#
+	dilations
+
+conv_3_dilations_0
+strides
+
+conv_3_strides_0
+x
+
+relu_2_cast_fp16!
+pad_type
+
+conv_3_pad_type_02
+conv_3_cast_fp16
+
+
+
+0
+
+*&
+name
+
+"
+conv_3_cast_fp16}
+relu
+x
+
+conv_3_cast_fp162
+relu_3_cast_fp16
+
+
+
+0
+
+*&
+name
+
+"
+relu_3_cast_fp16r
+const 
+conv_4_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_4_strides_0h
+const
+conv_4_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_4_pad_type_0l
+const
+conv_4_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_4_pad_0_
+const
+conv_4_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_4_groups_0v
+const"
+conv_4_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_4_dilations_0¿
+const9
+conv_4_weight_0_to_fp16
+
+
+0
+0
+
+*M
+valF
+
+
+0
+0
+
+*$
+@model_path/weights/weight.bin¿Ä*-
+name%
+
+"
+conv_4_weight_0_to_fp16ò
+const%
+conv_4_bias_0_to_fp16
+
+
+
+0*;
+val4
+
+
+
+0*$
+@model_path/weights/weight.binÄ≈*+
+name#
+
+"
+conv_4_bias_0_to_fp16Ë
+conv
+pad
+
+conv_4_pad_0
+groups
+
+conv_4_groups_0!
+bias
+
+conv_4_bias_0_to_fp16%
+weight
+
+conv_4_weight_0_to_fp16#
+	dilations
+
+conv_4_dilations_0
+strides
+
+conv_4_strides_0
+x
+
+relu_3_cast_fp16!
+pad_type
+
+conv_4_pad_type_02
+conv_4_cast_fp16
+
+
+
+0
+
+*&
+name
+
+"
+conv_4_cast_fp16ï
+add
+y
+
+conv_4_cast_fp16
+x
+
+relu_2_cast_fp161
+add_0_cast_fp16
+
+
+
+0
+
+*%
+name
+
+"
+add_0_cast_fp16|
+relu
+x
+
+add_0_cast_fp162
+relu_4_cast_fp16
+
+
+
+0
+
+*&
+name
+
+"
+relu_4_cast_fp16r
+const 
+conv_5_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_5_strides_0h
+const
+conv_5_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_5_pad_type_0l
+const
+conv_5_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_5_pad_0_
+const
+conv_5_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_5_groups_0v
+const"
+conv_5_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_5_dilations_0¿
+const9
+conv_5_weight_0_to_fp16
+
+
+P
+0
+
+*M
+valF
+
+
+P
+0
+
+*$
+@model_path/weights/weight.bin¿∆*-
+name%
+
+"
+conv_5_weight_0_to_fp16ò
+const%
+conv_5_bias_0_to_fp16
+
+
+
+P*;
+val4
+
+
+
+P*$
+@model_path/weights/weight.binÄ„*+
+name#
+
+"
+conv_5_bias_0_to_fp16Ë
+conv
+pad
+
+conv_5_pad_0
+groups
+
+conv_5_groups_0!
+bias
+
+conv_5_bias_0_to_fp16%
+weight
+
+conv_5_weight_0_to_fp16#
+	dilations
+
+conv_5_dilations_0
+strides
+
+conv_5_strides_0
+x
+
+relu_4_cast_fp16!
+pad_type
+
+conv_5_pad_type_02
+conv_5_cast_fp16
+
+
+
+P
+
+
+
+*&
+name
+
+"
+conv_5_cast_fp16}
+relu
+x
+
+conv_5_cast_fp162
+relu_5_cast_fp16
+
+
+
+P
+
+
+
+*&
+name
+
+"
+relu_5_cast_fp16r
+const 
+conv_6_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_6_strides_0h
+const
+conv_6_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_6_pad_type_0l
+const
+conv_6_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_6_pad_0_
+const
+conv_6_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_6_groups_0v
+const"
+conv_6_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_6_dilations_0¿
+const9
+conv_6_weight_0_to_fp16
+
+
+P
+P
+
+*M
+valF
+
+
+P
+P
+
+*$
+@model_path/weights/weight.binÄÂ*-
+name%
+
+"
+conv_6_weight_0_to_fp16ò
+const%
+conv_6_bias_0_to_fp16
+
+
+
+P*;
+val4
+
+
+
+P*$
+@model_path/weights/weight.bin¿È*+
+name#
+
+"
+conv_6_bias_0_to_fp16Ë
+conv
+pad
+
+conv_6_pad_0
+groups
+
+conv_6_groups_0!
+bias
+
+conv_6_bias_0_to_fp16%
+weight
+
+conv_6_weight_0_to_fp16#
+	dilations
+
+conv_6_dilations_0
+strides
+
+conv_6_strides_0
+x
+
+relu_5_cast_fp16!
+pad_type
+
+conv_6_pad_type_02
+conv_6_cast_fp16
+
+
+
+P
+
+
+
+*&
+name
+
+"
+conv_6_cast_fp16}
+relu
+x
+
+conv_6_cast_fp162
+relu_6_cast_fp16
+
+
+
+P
+
+
+
+*&
+name
+
+"
+relu_6_cast_fp16r
+const 
+conv_7_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_7_strides_0h
+const
+conv_7_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_7_pad_type_0l
+const
+conv_7_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_7_pad_0_
+const
+conv_7_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_7_groups_0v
+const"
+conv_7_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_7_dilations_0¿
+const9
+conv_7_weight_0_to_fp16
+
+
+P
+P
+
+*M
+valF
+
+
+P
+P
+
+*$
+@model_path/weights/weight.bin¿Î*-
+name%
+
+"
+conv_7_weight_0_to_fp16ò
+const%
+conv_7_bias_0_to_fp16
+
+
+
+P*;
+val4
+
+
+
+P*$
+@model_path/weights/weight.binÄ*+
+name#
+
+"
+conv_7_bias_0_to_fp16Ë
+conv
+pad
+
+conv_7_pad_0
+groups
+
+conv_7_groups_0!
+bias
+
+conv_7_bias_0_to_fp16%
+weight
+
+conv_7_weight_0_to_fp16#
+	dilations
+
+conv_7_dilations_0
+strides
+
+conv_7_strides_0
+x
+
+relu_6_cast_fp16!
+pad_type
+
+conv_7_pad_type_02
+conv_7_cast_fp16
+
+
+
+P
+
+
+
+*&
+name
+
+"
+conv_7_cast_fp16ï
+add
+y
+
+conv_7_cast_fp16
+x
+
+relu_5_cast_fp161
+add_1_cast_fp16
+
+
+
+P
+
+
+
+*%
+name
+
+"
+add_1_cast_fp16|
+relu
+x
+
+add_1_cast_fp162
+relu_7_cast_fp16
+
+
+
+P
+
+
+
+*&
+name
+
+"
+relu_7_cast_fp16r
+const 
+conv_8_strides_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+conv_8_strides_0h
+const
+conv_8_pad_type_0
+*
+val
+
+
+"
+custom*'
+name
+
+"
+conv_8_pad_type_0l
+const
+conv_8_pad_0
+
+
+*!
+val
+
+
+
+
+
+*"
+name
+
+"
+conv_8_pad_0_
+const
+conv_8_groups_0
+*
+val
+
+
+*%
+name
+
+"
+conv_8_groups_0v
+const"
+conv_8_dilations_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+conv_8_dilations_0¿
+const9
+conv_8_weight_0_to_fp16
+
+
+`
+P
+
+*M
+valF
+
+
+`
+P
+
+*$
+@model_path/weights/weight.binÄÚ*-
+name%
+
+"
+conv_8_weight_0_to_fp16ò
+const%
+conv_8_bias_0_to_fp16
+
+
+
+`*;
+val4
+
+
+
+`*$
+@model_path/weights/weight.bin¿™"*+
+name#
+
+"
+conv_8_bias_0_to_fp16Ë
+conv
+pad
+
+conv_8_pad_0
+groups
+
+conv_8_groups_0!
+bias
+
+conv_8_bias_0_to_fp16%
+weight
+
+conv_8_weight_0_to_fp16#
+	dilations
+
+conv_8_dilations_0
+strides
+
+conv_8_strides_0
+x
+
+relu_7_cast_fp16!
+pad_type
+
+conv_8_pad_type_02
+conv_8_cast_fp16
+
+
+
+`
+
+*&
+name
+
+"
+conv_8_cast_fp16}
+relu
+x
+
+conv_8_cast_fp162
+relu_8_cast_fp16
+
+
+
+`
+
+*&
+name
+
+"
+relu_8_cast_fp16}
+const!
+reshape_0_shape_0
+
+
+*(
+val!
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*'
+name
+
+"
+reshape_0_shape_0õ
+reshape
+shape
+
+reshape_0_shape_0
+x
+
+relu_8_cast_fp16*
+reshape_0_cast_fp16
+
+
+
+‡*)
+name!
+
+"
+reshape_0_cast_fp16Æ
+const0
+linear_0_weight_0_to_fp16
+
+
+`
+‡*B
+val;
+
+
+`
+‡*$
+@model_path/weights/weight.bin¿¨"*/
+name'
+
+"
+linear_0_weight_0_to_fp16ú
+const'
+linear_0_bias_0_to_fp16
+
+
+
+`*;
+val4
+
+
+
+`*$
+@model_path/weights/weight.binÄΩ>*-
+name%
+
+"
+linear_0_bias_0_to_fp16»
+linear#
+bias
+
+linear_0_bias_0_to_fp16
+x
+
+reshape_0_cast_fp16'
+weight
+
+linear_0_weight_0_to_fp16(
+linear_0_cast_fp16
+
+
+
+`*(
+name 
+
+"
+linear_0_cast_fp16s
+relu
+x
+
+linear_0_cast_fp16&
+relu_9_cast_fp16
+
+
+
+`*&
+name
+
+"
+relu_9_cast_fp16¨
+const/
+linear_1_weight_0_to_fp16
+
+
+
+`*A
+val:
+
+
+
+`*$
+@model_path/weights/weight.binÄø>*/
+name'
+
+"
+linear_1_weight_0_to_fp16é
+const'
+linear_1_bias_0_to_fp16
+
+
+
+*-
+val&
+
+
+
+
+:
+”¶Å.S≠‚,= p¢∏ØX§*-
+name%
+
+"
+linear_1_bias_0_to_fp16≈
+linear#
+bias
+
+linear_1_bias_0_to_fp16
+x
+
+relu_9_cast_fp16'
+weight
+
+linear_1_weight_0_to_fp16(
+linear_1_cast_fp16
+
+
+
+*(
+name 
+
+"
+linear_1_cast_fp16Y
+const
+arrow_axis_0
+*
+val
+
+
+*"
+name
+
+"
+arrow_axis_0é
+softmax
+axis
+
+arrow_axis_0
+x
+
+linear_1_cast_fp16%
+arrow_cast_fp16
+
+
+
+*%
+name
+
+"
+arrow_cast_fp16Ç
+const'
+arrow_cast_fp16_to_fp32_dtype_0
+*
+val
+
+
+"
+fp32*5
+name-
+%
+#"!
+arrow_cast_fp16_to_fp32_dtype_0â
+cast
+x
+
+arrow_cast_fp16,
+dtype#
+!
+arrow_cast_fp16_to_fp32_dtype_0
+arrow
+
+
+*
+name
+
+
+"
+cast_0"ù
+	buildInfoè"
+
+
+}"{
+6
+!
+
+"
+coremltools-version
+	
+"
+9.0
+A
+/
+'
+%"#
+!coremltools-component-milinternal
+
+"
+ 

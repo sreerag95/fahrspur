@@ -17,7 +17,7 @@ jobs:
           xcodebuild -project Fahrspur.xcodeproj -scheme Fahrspur -configuration Release -sdk iphoneos -derivedDataPath out CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || { tail -60 build.log; exit 1; }
       - name: Pack
         run: |
-          test -d out/Build/Products/Release-iphoneos/Fahrspur.app/PlugIns/FahrspurLive.appex; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/Speech/vocoder.int8.onnx; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/RoadNet.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/LaneNet.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/SignFind.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/SignRead.mlmodelc; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/signs.png; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/view3d.js; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/map4.js; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/index.html
+          test -d out/Build/Products/Release-iphoneos/Fahrspur.app/PlugIns/FahrspurLive.appex; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/Speech/vocoder.int8.onnx; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/RoadNet.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/LightRead.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/ArrowRead.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/LaneNet.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/SignFind.mlmodelc; test -d out/Build/Products/Release-iphoneos/Fahrspur.app/SignRead.mlmodelc; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/signs.png; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/view3d.js; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/map4.js; test -f out/Build/Products/Release-iphoneos/Fahrspur.app/web/index.html
           mkdir Payload && cp -R out/Build/Products/Release-iphoneos/Fahrspur.app Payload/
           zip -qry Fahrspur.ipa Payload && ls -la Fahrspur.ipa Payload/Fahrspur.app
       - uses: actions/upload-artifact@v4
@@ -56,6 +56,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Keep the test pictures
         if: always()
+        timeout-minutes: 8
         run: |
-          cd shots && sips -Z 1000 *.png >/dev/null; [ -f practice.mp4 ] && avconvert -p Preset1280x720 -s practice.mp4 -o small.mp4 --replace >/dev/null 2>&1 && mv small.mp4 practice.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-pictures && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Simulator pictures"
+          cd shots && perl -e 'alarm 90; exec @ARGV' sips -Z 1000 *.png >/dev/null || true; [ -f practice.mp4 ] && perl -e 'alarm 240; exec @ARGV' avconvert -p Preset1280x720 -s practice.mp4 -o small.mp4 --replace >/dev/null 2>&1 && mv small.mp4 practice.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-pictures && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Simulator pictures"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-pictures
