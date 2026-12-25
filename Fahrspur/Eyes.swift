@@ -383,7 +383,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             pool = nil; poolSize = (w, h)
             CVPixelBufferPoolCreate(nil, [kCVPixelBufferPoolMinimumBufferCountKey: 4] as CFDictionary, [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &pool)
         }
-        Log.add("test: words \(words)"); var made: CVPixelBuffer?
+        var made: CVPixelBuffer?
         guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let nx = made else { return nil }
         CVPixelBufferLockBaseAddress(nx, [])
         if let a = CVPixelBufferGetBaseAddressOfPlane(nx, 0)?.assumingMemoryBound(to: UInt8.self), let b = CVPixelBufferGetBaseAddressOfPlane(nx, 1)?.assumingMemoryBound(to: UInt8.self) {
@@ -622,7 +622,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             readText(px, Float(cg.height) * 0.6)
             if g.wait(timeout: .now() + 45) == .timedOut { words = "no answer in 45 s"; onText = nil }
         }
-        var made: CVPixelBuffer?
+        Log.add("test: words \(words)"); var made: CVPixelBuffer?
         CVPixelBufferCreate(nil, cg.width, cg.height, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
         if let i2 = UIImage(contentsOfFile: path)?.cgImage, let px = made {
             CIContext().render(CIImage(cgImage: i2), to: px)
