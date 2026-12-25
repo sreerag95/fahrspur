@@ -46,7 +46,7 @@ jobs:
           mkdir -p shots
           nohup bash ci/sim.sh > shots/run.txt 2>&1 < /dev/null &
           P=$!; for i in $(seq 1 126); do kill -0 $P 2>/dev/null || break; sleep 10; done
-          pkill -9 -f ci/sim.sh; pkill -9 simctl; (nohup xcrun simctl shutdown all > /dev/null 2>&1 < /dev/null &)
+          pkill -9 -f ci/sim.sh || true; pkill -9 simctl || true; (nohup xcrun simctl shutdown all > /dev/null 2>&1 < /dev/null &)
           cat shots/run.txt; L=$(ls -t ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/log/log.txt 2>/dev/null | head -1); [ -n "$L" ] && cp "$L" shots/log.txt && { echo "=== LAST"; tail -c 5000 shots/log.txt; }
           python3 ci/mapok.py shots/page.txt
       - name: Keep the test pictures
