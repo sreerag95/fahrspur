@@ -78,3 +78,40 @@ void fs_clear_draw(const FSClear *c, const uint8_t *Y, int ys, const uint8_t *UV
   }
   free(a);
 }
+
+// ---- night
+static void rowat(const float *p, int nw, int nh, float fy, float *o) {
+  int a = (int)floorf(fy); float t = fy - a; int b = a + 1; a = a < 0 ? 0 : a > nh - 1 ? nh - 1 : a; b = b < 0 ? 0 : b > nh - 1 ? nh - 1 : b;
+  const float *q = p + a * nw, *r = p + b * nw; for (int i = 0; i < nw; i++) o[i] = q[i] + (r[i] - q[i]) * t; o[nw] = o[nw - 1];
+}
+/// How strongly the dark is lifted: the usual road should come out at a third of full brightness.
+float fs_night_lift(const float *net, int nw, int nh, float *black) {
+  int H[256] = {0}, n = 0; for (int j = nh * 3 / 10; j < nh * 9 / 10; j += 2) for (int i = 0; i < nw; i += 2) { int q = j * nw + i; float y = .25f * net[q] + .65f * net[nw * nh + q] + .1f * net[2 * nw * nh + q]; int k = (int)(y * 255); H[k < 0 ? 0 : k > 255 ? 255 : k]++; n++; }
+  int c = 0, m = 0; while (m < 255 && (c += H[m]) < n * 55 / 100) m++;
+  int d = 0; c = 0; while (d < 255 && (c += H[d]) < n * 4 / 100) d++;
+  float bp = fminf(.75f * d / 255, .12f), p = fmaxf(.004f, ((m + 1.5f) / 255 - bp) / (1 - bp)), k = 1; *black = bp; while (k < 45 && logf(1 + k * p) / logf(1 + k) < .34f) k *= 1.12f; return k;
+}
+void fs_night_draw(const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, const float *net, int nw, int nh, float am, float lift, float black, int m709, uint8_t *oY, int oys, uint8_t *oUV, int ouvs) {
+  int n = nw * nh; float kr = m709 ? .2126f : .299f, kb = m709 ? .0722f : .114f, kg = 1 - kr - kb, cu = 255 * .5f / (1 - kb), cv = 255 * .5f / (1 - kr), nk = 1 / logf(1 + lift);
+  float *b = malloc(sizeof(float) * (n * 5 + (nw + 1) * 3 + w)), *ly = b, *lu = b + n, *lv = b + 2 * n, *li = b + 3 * n, *lg = b + 4 * n, *r0 = b + 5 * n, *r1 = r0 + nw + 1, *r2 = r1 + nw + 1, *fx = r2 + nw + 1; int *ix = malloc(sizeof(int) * w);
+  for (int i = 0; i < n; i++) {
+    float R = net[i], G = net[n + i], B = net[2 * n + i], y = kr * R + kg * G + kb * B, q = y > black ? (y - black) / (1 - black) : 0, z = logf(1 + lift * q) * nk, g = (z + .004f) / (y + .004f), c = g > 3.4f ? 3.4f : g; // g: how much brighter this place gets
+    ly[i] = z * 255; lg[i] = g > 4.5f ? 4.5f : g; lu[i] = (B - y) * cu * c; lv[i] = (R - y) * cv * c;
+  }
+  for (int j = 0; j < nh; j++) { int y0 = j * h / nh, y1 = (j + 1) * h / nh; // the camera picture at the size of the network
+    for (int i = 0; i < nw; i++) { int x0 = i * w / nw, x1 = (i + 1) * w / nw, s = 0; for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) s += Y[y * ys + x]; li[j * nw + i] = s / (float)((y1 - y0) * (x1 - x0)); } }
+  for (int x = 0; x < w; x++) { float q = (x + .5f) * nw / w - .5f; q = q < 0 ? 0 : q; ix[x] = (int)q; if (ix[x] > nw - 1) ix[x] = nw - 1; fx[x] = q - ix[x]; }
+  for (int y = 0; y < h; y++) {
+    float fy = (y + .5f) * nh / h - .5f; rowat(ly, nw, nh, fy, r0); rowat(li, nw, nh, fy, r1); rowat(lg, nw, nh, fy, r2); const uint8_t *p = Y + y * ys; uint8_t *o = oY + y * oys;
+    for (int x = 0; x < w; x++) {
+      int i = ix[x]; float t = fx[x], c = r0[i] + (r0[i + 1] - r0[i]) * t, a = r1[i] + (r1[i + 1] - r1[i]) * t, g = r2[i] + (r2[i + 1] - r2[i]) * t, d = p[x] - a, e = 2.f + a * .02f;
+      d = d > e ? d - e : d < -e ? d + e : 0; d *= g; d = d > 70 ? 70 : d < -.45f * c ? -.45f * c : d; // edges back in, noise not, and no dark rings around lamps
+      float v = p[x] + (c + d - p[x]) * am; o[x] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v + .5f);
+    }
+  }
+  for (int y = 0; y < h / 2; y++) {
+    float fy = (y + .5f) * nh / (h / 2) - .5f; rowat(lu, nw, nh, fy, r0); rowat(lv, nw, nh, fy, r1); const uint8_t *p = UV + y * uvs; uint8_t *o = oUV + y * ouvs;
+    for (int x = 0; x < w / 2; x++) { int i = ix[2 * x]; float t = fx[2 * x], u = r0[i] + (r0[i + 1] - r0[i]) * t + 128, v = r1[i] + (r1[i + 1] - r1[i]) * t + 128; u = p[2 * x] + (u - p[2 * x]) * am; v = p[2 * x + 1] + (v - p[2 * x + 1]) * am; o[2 * x] = (uint8_t)(u < 0 ? 0 : u > 255 ? 255 : u + .5f); o[2 * x + 1] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v + .5f); }
+  }
+  free(b); free(ix);
+}

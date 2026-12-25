@@ -364,6 +364,28 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
 
+    // night: a small network makes the picture clear. Only while the camera picture is on the screen
+    private var nightModels = [Bool: VNCoreMLModel](), nightTried = Set<Bool>(), nightFade: Float = 0, nightLift: Float = 8, nightBlack: Float = 0, tNight = 0.0, nightMs = 0.0, nightN = 0
+    private func nightNet(_ px: CVPixelBuffer, _ w: Int, _ h: Int) -> [Float]? {
+        let wide = w > h
+        if !nightTried.contains(wide) {
+            nightTried.insert(wide)
+            let c = MLModelConfiguration()
+            #if targetEnvironment(simulator)
+            c.computeUnits = .cpuOnly
+            #else
+            c.computeUnits = .cpuAndNeuralEngine
+            #endif
+            nightModels[wide] = Self.net(wide ? "NightWide" : "NightTall", c)
+            Log.add("night vision \(nightModels[wide] == nil ? "missing" : "ready")")
+        }
+        guard let m = nightModels[wide] else { return nil }
+        let r = VNCoreMLRequest(model: m); r.imageCropAndScaleOption = .scaleFill
+        try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
+        guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 3 * 512 * 288 else { return nil }
+        return MLShapedArray<Float>(converting: a).scalars
+    }
+
     /// Clears the picture. Gives it back for the networks only in fog: tests showed that they see more with it then, and not more at night.
     private func lighten(_ px: CVPixelBuffer, _ t: Double) -> CVPixelBuffer? {
         let w = CVPixelBufferGetWidth(px), h = CVPixelBufferGetHeight(px)
@@ -376,9 +398,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             tClear = t
         }
         if t - tExp > 0.7 { tExp = t; expose() }
-        let ai = seen.fog > 0.35, show = showing && wantsClear && seen.amount > (shown ? 0.18 : 0.3)
+        let ai = seen.fog > 0.35, show = showing && wantsClear && (seen.amount > (shown ? 0.18 : 0.3) || seen.dark > (shown ? 0.3 : 0.45) || night > (shown ? 0.4 : 0.6))
         if show != shown { shown = show; DispatchQueue.main.async { self.clear.isHidden = !(show && self.showing) } }
         guard ai || show else { return nil }
+        // at night 20 pictures a second are enough, and fewer when the phone is hot
+        let heat = ProcessInfo.processInfo.thermalState, dark = show && !ai && (seen.dark > 0.35 || night > 0.5) && heat != .critical
+        if dark { guard t - tNight > (heat == .serious ? 0.1 : 0.045) else { return nil }; tNight = t }
         if pool == nil || poolSize != (w, h) {
             pool = nil; poolSize = (w, h)
             CVPixelBufferPoolCreate(nil, [kCVPixelBufferPoolMinimumBufferCountKey: 4] as CFDictionary, [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelBufferWidthKey: w, kCVPixelBufferHeightKey: h, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &pool)
@@ -387,13 +412,30 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let nx = made else { return nil }
         CVPixelBufferLockBaseAddress(nx, [])
         if let a = CVPixelBufferGetBaseAddressOfPlane(nx, 0)?.assumingMemoryBound(to: UInt8.self), let b = CVPixelBufferGetBaseAddressOfPlane(nx, 1)?.assumingMemoryBound(to: UInt8.self) {
-            fs_clear_draw(clr, y, ys, uv, us, Int32(w), Int32(h), a, Int32(CVPixelBufferGetBytesPerRowOfPlane(nx, 0)), b, Int32(CVPixelBufferGetBytesPerRowOfPlane(nx, 1)))
+            let ao = Int32(CVPixelBufferGetBytesPerRowOfPlane(nx, 0)), bo = Int32(CVPixelBufferGetBytesPerRowOfPlane(nx, 1)), t0 = CACurrentMediaTime()
+            if dark, let net = nightNet(px, w, h) {
+                let nw: Int32 = w > h ? 512 : 288, nh: Int32 = w > h ? 288 : 512
+                var bp: Float = 0; let k = fs_night_lift(net, nw, nh, &bp)
+                nightLift = nightFade == 0 ? k : nightLift + (k - nightLift) * 0.06 // slowly, so that nothing flickers
+                nightBlack = nightFade == 0 ? bp : nightBlack + (bp - nightBlack) * 0.06
+                nightFade = min(1, nightFade + 0.08)
+                let m709 = (CVBufferCopyAttachment(px, kCVImageBufferYCbCrMatrixKey, nil) as? String) == (kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String)
+                fs_night_draw(y, ys, uv, us, Int32(w), Int32(h), net, nw, nh, nightFade, nightLift, nightBlack, m709 ? 1 : 0, a, ao, b, bo)
+                nightMs += (CACurrentMediaTime() - t0) * 1000; nightN += 1
+                if nightN == 300 { Log.add(String(format: "night vision: %.1f ms for a picture", nightMs / 300)); nightN = 0; nightMs = 0 }
+            } else { nightFade = 0; fs_clear_draw(clr, y, ys, uv, us, Int32(w), Int32(h), a, ao, b, bo) }
         }
         CVPixelBufferUnlockBaseAddress(nx, [])
         CVBufferPropagateAttachments(px, nx)
         if show { put(nx) }
+        #if targetEnvironment(simulator)
+        keep?(nx)
+        #endif
         return ai ? nx : nil
     }
+    #if targetEnvironment(simulator)
+    private var keep: ((CVPixelBuffer) -> Void)?
+    #endif
     private func put(_ px: CVPixelBuffer) {
         var fd: CMVideoFormatDescription?, sb: CMSampleBuffer?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: px, formatDescriptionOut: &fd)
@@ -613,6 +655,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             fog = String(format: "%.2f fog, %.2f dark, %.1f ms each, cleared %d", seen.fog, seen.dark, Date().timeIntervalSince(t) * 100, c == nil ? 0 : 1)
             if let c, let g = CIContext().createCGImage(CIImage(cvPixelBuffer: c), from: CGRect(x: 0, y: 0, width: cg.width, height: cg.height)) { try? UIImage(cgImage: g).pngData()?.write(to: URL(fileURLWithPath: out + "/clear.png")) }
             showing = false
+            if let i5 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "night.png"))?.cgImage {
+                CIContext().render(CIImage(cgImage: i5), to: px); CVPixelBufferLockBaseAddress(px, .readOnly); showing = true; clr = fs_clear_new(); var d: CVPixelBuffer?; seen = FSView(); let t1 = Date()
+                for i in 1...14 { seen.dark = 1; seen.fog = 0; keep = { d = $0 }; _ = lighten(px, 200 + Double(i) * 0.05) }
+                keep = nil; showing = false; CVPixelBufferUnlockBaseAddress(px, .readOnly)
+                fog += String(format: "; night %.0f ms each, made %d", Date().timeIntervalSince(t1) * 1000 / 14, d == nil ? 0 : 1)
+                if let d, let g = CIContext().createCGImage(CIImage(cvPixelBuffer: d), from: CGRect(x: 0, y: 0, width: cg.width, height: cg.height)) { try? UIImage(cgImage: g).pngData()?.write(to: URL(fileURLWithPath: out + "/nightvision.png")) }
+            }
         }
         Log.add("test: fog done"); more(c); Log.add("test: new models ready"); names = ["Würzburg", "Hanau"]
         var words = "", art = ""

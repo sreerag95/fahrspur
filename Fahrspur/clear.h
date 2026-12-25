@@ -20,6 +20,10 @@ void fs_clear_free(FSClear *);
 void fs_clear_look(FSClear *, const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, float horizon, float dt, FSView *v);
 /// Writes the corrected picture, same size and format.
 void fs_clear_draw(const FSClear *, const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, uint8_t *oY, int oys, uint8_t *oUV, int ouvs);
+/// Night picture: the network (`net`: R, G and B planes, nw x nh, 0...1) took noise and glare away, this lifts the dark by `lift` and puts the fine edges of the camera picture back.
+/// `amount` 0...1 fades it in. m709: colour matrix of the camera picture.
+float fs_night_lift(const float *net, int nw, int nh, float *black);
+void fs_night_draw(const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, const float *net, int nw, int nh, float amount, float lift, float black, int m709, uint8_t *oY, int oys, uint8_t *oUV, int ouvs);
 #ifdef __cplusplus
 }
 #endif
