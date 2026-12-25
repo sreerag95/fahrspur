@@ -1,0 +1,14 @@
+name: Probe
+on: { push: { paths: [.github/workflows/probe.yml, ci/probe.swift] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-27, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sw_vers; ls -d /Applications/Xcode*; xcodebuild -version
+          for x in /Applications/Xcode_27*.app /Applications/Xcode*.app; do [ -d "$x" ] || continue; S="$x/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"; echo "== $x $(ls -l "$S" | tail -c 20)"; D="$S/System/Library/Frameworks/FoundationModels.framework/Modules/FoundationModels.swiftmodule/arm64e-apple-ios.swiftinterface"; [ -f "$D" ] && grep -c Attachment "$D"; done
+          D=$(ls /Applications/Xcode_27*.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/FoundationModels.framework/Modules/FoundationModels.swiftmodule/arm64e-apple-ios.swiftinterface 2>/dev/null | tail -1); [ -n "$D" ] && grep -n -B2 -A14 "struct Attachment\|struct ImageAttachment\|extension FoundationModels.Attachment" "$D" | head -150; [ -n "$D" ] && grep -n "enum ContextOptions\|struct ContextOptions\|contextSize\|tokenCount\|rateLimited\|unsupportedCap\|func prewarm\|reasoning" "$D" | head -40; xcrun simctl list runtimes | head -20

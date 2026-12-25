@@ -1,5 +1,5 @@
 name: Build iPhone app
-on: { push: { branches: [main], paths-ignore: [ci/graph.mjs, ci/film.*, ci/see.json, .github/workflows/route.yml, .github/workflows/film.yml, ci/cities.mjs, .github/workflows/cities.yml, README.md] }, workflow_dispatch: {} }
+on: { push: { branches: [main], paths-ignore: [ci/graph.mjs, ci/film.*, ci/see.json, .github/workflows/route.yml, .github/workflows/film.yml, ci/cities.mjs, .github/workflows/cities.yml, .github/workflows/probe.yml, README.md] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   build:
