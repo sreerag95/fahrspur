@@ -66,6 +66,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         ears.onAgain = { [weak self] text, more in self?.js("window.fsAgain&&fsAgain(\(quote(text)),[\(more.map(quote).joined(separator: ","))])") }
         street.judge = { [weak self] g, f in if let e = self?.eyes { e.along(g, f) } else { f(0) } }
         ears.onWake = { [weak self] in self?.voice.beep(1200, 1); self?.js("window.fsWake&&fsWake()") }
+        ears.siren.onSiren = { [weak self] p in self?.js("window.fsSiren&&fsSiren(\(p))") }
+        ears.siren.deaf = { [weak self] in self?.voice.active ?? false }
         voice.onQuiet = { [weak self] in self?.js("window.fsSpoke&&fsSpoke()") }
         voice.hearing = { [weak self] in self?.ears.active ?? false }
         Sound.shared.busy = { [weak self] in (self?.voice.active ?? false) || (self?.ears.active ?? false) }
@@ -112,7 +114,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let v = AVSpeechSynthesisVoice.speechVoices().filter { ["en-IN", "de-DE"].contains($0.language) }.map { "\($0.language) \($0.name) \($0.quality.rawValue) \($0.identifier)" }
             let speech = ["voices: " + v.joined(separator: ", "), "chosen: \(Voice.pick("en-IN")?.name ?? "-") \(Voice.pick("de-DE")?.name ?? "-")",
                           "ears: " + ["en-IN", "de-DE"].map { i in let r = SFSpeechRecognizer(locale: Locale(identifier: i)); return "\(i) \(r != nil) on phone \(r?.supportsOnDeviceRecognition ?? false)" }.joined(separator: ", "),
-                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)", self.voice.natural.check(out), "catch: \(FSCatch { NSException(name: .rangeException, reason: "test", userInfo: nil).raise() } ?? "missed")", "log: \((try? String(contentsOf: Log.shared.file()!, encoding: .utf8))?.count ?? 0) letters"].joined(separator: "\n")
+                          "wake: \(Ears.called("hey navi")) \(Ears.called("hello navy take me")) \(Ears.called("the navigation"))", "model: \(Brain.ready)", self.voice.natural.check(out), "siren test:\n" + Siren.check(), "catch: \(FSCatch { NSException(name: .rangeException, reason: "test", userInfo: nil).raise() } ?? "missed")", "log: \((try? String(contentsOf: Log.shared.file()!, encoding: .utf8))?.count ?? 0) letters"].joined(separator: "\n")
             try? speech.write(toFile: out + "/speech.txt", atomically: true, encoding: .utf8)
             try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)
             DispatchQueue.main.async {
@@ -180,6 +182,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             photos.look(b["url"] as? String ?? "", b["seq"] as? String ?? "", b["pano"] as? Int == 1, b["turn"] as? Double ?? 0) { [weak self] p, see, signs in
                 self?.js("window.fsPhoto&&fsPhoto(\(quote(id)),\(p.map { "\"data:image/jpeg;base64," + $0 + "\"" } ?? "null"),\(see ?? "null"),\(signs ?? "null"))")
             }
+        case "pic":
+            let id = b["id"] as? String ?? "", back: (String?) -> Void = { [weak self] t in self?.js("window.fsPic&&fsPic(\(quote(id)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
+            if let u = b["url"] as? String { photos.aerial(u, back) } else { photos.satellite(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, b["m"] as? Double ?? 200, back) }
+        case "siren": ears.sirens(b["on"] as? Bool == true ? (b["car"] as? Bool == true ? 2 : 1) : 0)
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
         case "simTurn": view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
@@ -217,7 +223,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=2;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=3;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

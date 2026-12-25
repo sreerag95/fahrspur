@@ -6,6 +6,7 @@ final class TrafficMap: NSObject, MKMapViewDelegate {
     let view: UIView = { let v = UIView(); v.isHidden = true; return v }()
     private var map: MKMapView?
     private var all = true
+    private var sat = false
     private var pad = UIEdgeInsets.zero
     private var route: MKPolyline?
 
@@ -14,15 +15,23 @@ final class TrafficMap: NSObject, MKMapViewDelegate {
         let m = MKMapView(frame: view.bounds)
         m.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         m.delegate = self
-        let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default)
-        c.showsTraffic = true
-        c.pointOfInterestFilter = MKPointOfInterestFilter(including: [.gasStation, .evCharger, .parking, .hospital])
-        m.preferredConfiguration = c
         m.showsUserLocation = true
         m.showsCompass = false
         view.addSubview(m)
         map = m
         return m
+    }
+    private func style(_ m: MKMapView, _ s: Bool) {
+        guard s != sat || m.tag == 0 else { return }
+        sat = s; m.tag = 1
+        let p = MKPointOfInterestFilter(including: [.gasStation, .evCharger, .parking, .hospital])
+        if s {
+            let c = MKHybridMapConfiguration(elevationStyle: .realistic)
+            c.showsTraffic = true; c.pointOfInterestFilter = p; m.preferredConfiguration = c
+        } else {
+            let c = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default)
+            c.showsTraffic = true; c.pointOfInterestFilter = p; m.preferredConfiguration = c
+        }
     }
     func show(_ b: [String: Any]) {
         guard b["on"] as? Bool == true else {
@@ -32,6 +41,7 @@ final class TrafficMap: NSObject, MKMapViewDelegate {
         }
         let m = make()
         view.isHidden = false
+        style(m, b["sat"] as? Bool ?? false)
         m.overrideUserInterfaceStyle = b["dark"] as? Bool == true ? .dark : .light
         if let p = b["pad"] as? [Double], p.count == 4 { pad = UIEdgeInsets(top: p[0], left: p[1], bottom: p[2], right: p[3]) }
         all = b["all"] as? Bool ?? true

@@ -1,0 +1,13 @@
+name: Real junctions in many cities
+on: { push: { paths: [ci/cities.mjs, .github/workflows/cities.yml] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  cities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright-core@1.56 2>&1 | tail -1 && node ci/cities.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: cities, path: cities }

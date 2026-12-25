@@ -213,6 +213,8 @@ final class Ears {
     private var guardReq: SFSpeechAudioBufferRecognitionRequest?
     private var again: Timer?
     private var watch = 0
+    let siren = Siren()
+    private var plain = false
 
     static func hearing(_ ids: [String]) -> SFSpeechRecognizer? {
         for i in ids { if let r = SFSpeechRecognizer(locale: Locale(identifier: i)), r.isAvailable { return r } }
@@ -329,7 +331,7 @@ final class Ears {
         if !on {
             let was = wake
             wake = false; stopGuard(); Sound.shared.wake = false
-            if was, task == nil { closeMic() }
+            if was, task == nil { closeMic(); startGuard() }
             return
         }
         allowed { ok in
@@ -337,18 +339,35 @@ final class Ears {
             self.wake = true; Sound.shared.wake = true; self.startGuard()
         }
     }
+    /// Sirens use the same microphone.
+    func sirens(_ k: Int) {
+        guard k != Sound.shared.siren else { return }
+        if k == 0 { Sound.shared.siren = 0; stopGuard(); siren.reset(); if wake { startGuard() } else if task == nil { closeMic() }; return }
+        AVAudioSession.sharedInstance().requestRecordPermission { ok in
+            DispatchQueue.main.async { guard ok else { return }; Sound.shared.siren = k; self.stopGuard(); self.startGuard(); Log.add("listening for sirens: \(Sound.shared.sirenOK)") }
+        }
+    }
     private func startGuard() {
-        guard wake, task == nil, guardTask == nil else { return }
+        guard wake || Sound.shared.siren > 0, task == nil, guardTask == nil, !plain else { return }
+        let hear = Sound.shared.sirenOK, siren = self.siren
+        if hear && !Sound.shared.wakeOK {
+            if Sound.shared.busy() { later(1.5); return }
+            if Sound.shared.blocked { later(20); return }
+            Sound.shared.wait()
+            plain = mic.start { siren.hear($0) }
+            if !plain { later(10) }
+            return
+        }
         guard let r = ["en-IN", "en-US"].compactMap({ SFSpeechRecognizer(locale: Locale(identifier: $0)) }).first(where: { $0.supportsOnDeviceRecognition && $0.isAvailable }) else { later(10); return }
         if Sound.shared.busy() { later(1.5); return }
-        guard Sound.shared.listening else { return }
+        guard Sound.shared.wakeOK else { return }
         if UIApplication.shared.applicationState == .background || Sound.shared.blocked { later(20); return }
         Sound.shared.wait()
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.requiresOnDeviceRecognition = true
         q.shouldReportPartialResults = true
         q.contextualStrings = ["Hey Navi", "Navi"]
-        guard mic.start({ b in q.append(b) }) else { later(10); return }
+        guard mic.start({ b in q.append(b); if hear { siren.hear(b) } }) else { later(10); return }
         guardReq = q
         watch += 1
         let me = watch
@@ -369,7 +388,8 @@ final class Ears {
     }
     /// The car was connected or left.
     func carChanged() {
-        if Sound.shared.listening { startGuard() } else { stopGuard() }
+        stopGuard()
+        if Sound.shared.listening { startGuard() }
     }
     private func later(_ s: Double) {
         again?.invalidate()
@@ -377,6 +397,7 @@ final class Ears {
     }
     private func stopGuard() {
         again?.invalidate(); again = nil
+        if plain { plain = false; mic.stop() }
         guard guardTask != nil else { return }
         let t = guardTask; guardTask = nil; watch += 1
         guardReq?.endAudio(); guardReq = nil
@@ -385,7 +406,7 @@ final class Ears {
     }
 }
 
-private extension AVAudioPCMBuffer {
+extension AVAudioPCMBuffer {
     /// The microphone reuses its buffers, so keep an own copy.
     func copy2() -> AVAudioPCMBuffer? {
         guard let c = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameLength), let a = floatChannelData, let b = c.floatChannelData else { return nil }

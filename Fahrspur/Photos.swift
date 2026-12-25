@@ -1,13 +1,16 @@
+import MapKit
 import UIKit
 
 /// Street photos for the practice drive, from the open projects Panoramax and KartaView. Kept in memory only while practising.
 final class Photos {
     private static let hosts = ["api.panoramax.xyz", "api.kartaview.org", "openstreetcam.org", "openstreetmap.fr", "ign.fr", "kartaview.org", "panoramax.xyz"]
+    /// The free aerial photos of the German states.
+    private static let air = ["www.gds-srv.hessen.de", "geoservices.bayern.de", "owsproxy.lgl-bw.de", "www.wms.nrw.de", "geo4.service24.rlp.de", "geoportal.saarland.de", "geodienste.hamburg.de", "isk.geobasis-bb.de", "geodienste.sachsen.de", "www.geodatenportal.sachsen-anhalt.de", "www.geoproxy.geoportal-th.de", "opendata.lgln.niedersachsen.de", "www.geodaten-mv.de"]
     private var eyes: Eyes?
     private let net: URLSession = {
         let c = URLSessionConfiguration.default
         c.timeoutIntervalForRequest = 20; c.httpMaximumConnectionsPerHost = 3
-        c.httpAdditionalHeaders = ["User-Agent": "Fahrspur/2.6 (private navigation app)"]
+        c.httpAdditionalHeaders = ["User-Agent": "Fahrspur/2.7 (private navigation app)"]
         c.urlCache = URLCache(memoryCapacity: 8 << 20, diskCapacity: 400 << 20)
         return URLSession(configuration: c)
     }()
@@ -23,6 +26,30 @@ final class Photos {
             let t = good ? d.flatMap { String(data: $0, encoding: .utf8) } : nil
             DispatchQueue.main.async { done(t) }
         }.resume()
+    }
+    func aerial(_ s: String, _ done: @escaping (String?) -> Void) {
+        guard let u = URL(string: s), u.scheme == "https", Self.air.contains(u.host?.lowercased() ?? "") else { Log.add("aerial: address refused"); done(nil); return }
+        net.dataTask(with: u) { d, r, e in
+            let ok = (r as? HTTPURLResponse)?.statusCode == 200
+            let g = ok ? d.flatMap { UIImage(data: $0) } : nil
+            if g == nil { Log.add("aerial \(u.host ?? ""): \((r as? HTTPURLResponse)?.statusCode ?? 0) \(e?.localizedDescription ?? "") \(d.flatMap { String(data: $0.prefix(160), encoding: .utf8) } ?? "")") }
+            let t = g?.jpegData(compressionQuality: 0.72).map { "data:image/jpeg;base64," + $0.base64EncodedString() }
+            DispatchQueue.main.async { done(t) }
+        }.resume()
+    }
+    /// Apple's satellite picture, looking straight down with north up.
+    func satellite(_ la: Double, _ lo: Double, _ m: Double, _ done: @escaping (String?) -> Void) {
+        let o = MKMapSnapshotter.Options()
+        o.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: la, longitude: lo), latitudinalMeters: m, longitudinalMeters: m)
+        o.size = CGSize(width: 500, height: 500)
+        o.traitCollection = UITraitCollection(displayScale: 2)
+        o.mapType = .satellite
+        let s = MKMapSnapshotter(options: o)
+        s.start { p, e in
+            withExtendedLifetime(s) {}
+            if let e { Log.add("satellite: \(e.localizedDescription)") }
+            done(p?.image.jpegData(compressionQuality: 0.72).map { "data:image/jpeg;base64," + $0.base64EncodedString() })
+        }
     }
     func look(_ s: String, _ seq: String, _ pano: Bool, _ turn: Double, _ done: @escaping (String?, String?, String?) -> Void) {
         guard let u = ok(s) else { Log.add("photos: address refused \(s.prefix(60))"); done(nil, nil, nil); return }

@@ -25,7 +25,11 @@ final class Sound {
     var onCar: (() -> Void)?
     private var wasCar = false
     static var car: Bool { AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio || $0.portType == .bluetoothHFP } }
-    var listening: Bool { wake && (wakeInCar || !Self.car) }
+    /// The siren listener keeps the microphone open too: 1 not with the car's sound, 2 always.
+    var siren = 0 { didSet { if oldValue != siren { settle() } } }
+    var wakeOK: Bool { wake && (wakeInCar || !Self.car) }
+    var sirenOK: Bool { siren == 2 || siren == 1 && !Self.car }
+    var listening: Bool { wakeOK || sirenOK }
 
     private init() {
         let n = NotificationCenter.default
