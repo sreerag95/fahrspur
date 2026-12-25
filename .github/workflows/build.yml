@@ -29,10 +29,12 @@ jobs:
           xcodebuild -project Fahrspur.xcodeproj -scheme Fahrspur -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log | grep -E "error:|BUILD" || { tail -40 sim.log; exit 1; }
       - name: Try it in the simulator
         timeout-minutes: 24
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p shots
           nohup bash ci/sim.sh > shots/run.txt 2>&1 < /dev/null &
-          P=$!; for i in $(seq 1 126); do kill -0 $P 2>/dev/null || break; sleep 10; done
+          P=$!; mkdir -p live; (cd live; git init -q .; git checkout -qb test-log)
+          for i in $(seq 1 118); do kill -0 $P 2>/dev/null || break; sleep 10; [ $((i%7)) = 0 ] && ( { date; uptime; top -l 1 -n 12 -o cpu -stats command,cpu,mem | tail -13; vm_stat | head -4; echo; tail -c 3000 shots/run.txt; ls shots; L=$(ls -t ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/log/log.txt 2>/dev/null | head -1); [ -n "$L" ] && tail -c 5000 "$L"; } > live/live.txt 2>&1; cd live; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm log; perl -e "alarm 25; exec @ARGV" git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" test-log ) > /dev/null 2>&1; done
           pkill -9 -f ci/sim.sh; pkill -9 simctl; (nohup xcrun simctl shutdown all > /dev/null 2>&1 < /dev/null &)
           cat shots/run.txt; L=$(ls -t ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/log/log.txt 2>/dev/null | head -1); [ -n "$L" ] && cp "$L" shots/log.txt && { echo "=== LAST"; tail -c 5000 shots/log.txt; }
           python3 ci/mapok.py shots/page.txt
