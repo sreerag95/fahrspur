@@ -386,6 +386,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     // MARK: photos for the practice drive
 
+    private var levels = [Float]()
     private var still = false, seq = "", tPhoto = 10.0
     private func load() {
         let c = MLModelConfiguration()
@@ -412,7 +413,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let i = CIImage(cgImage: c), z = i.transformed(by: CGAffineTransform(scaleX: CGFloat(w) / CGFloat(c.width), y: CGFloat(h) / CGFloat(c.height)))
             Self.ci.render(z, to: px)
             let f = Float(w) * (pano ? 0.596 : 0.7)
-            if name != self.seq { self.seq = name; fs_free(self.ctx); self.ctx = fs_new(); fs_calib(self.ctx, 0, 0, 0); self.lane = FSLane(); self.objs = [] }
+            if name != self.seq { self.seq = name; fs_free(self.ctx); self.ctx = fs_new(); fs_calib(self.ctx, 0, 0, 0); self.lane = FSLane(); self.objs = []; self.levels = [] }
             fs_forget(self.ctx)
             var see: String?, signs: String?
             self.onSee = { see = $0 }; self.onSigns = { signs = $0 }
@@ -461,6 +462,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 if signModel != nil, t - lightsAt < 0.5 { // the sign finder sees small lights better
                     let keep = det.prefix(Int(k)).filter { $0.k != 6 } + lights
                     k = Int32(min(140, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
+                }
+                if still { // a photo: the tilt of that camera, averaged over the photos of the same car
+                    var p: Float = 0
+                    let m = fs_level(det, k, h, f, height, &p)
+                    if m > 0, abs(p) < 0.4 { levels.append(contentsOf: Array(repeating: p, count: min(4, Int(m)))); if levels.count > 80 { levels.removeFirst(levels.count - 80) } }
+                    if !levels.isEmpty { let s = levels.sorted(); fs_calib(ctx, s[s.count / 2], 0, 1); lane.pitch = s[s.count / 2] }
                 }
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, gRoll, t, &o, 48)

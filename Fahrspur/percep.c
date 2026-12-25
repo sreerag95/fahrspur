@@ -217,3 +217,20 @@ int fs_join(FSDet *d, int n, const FSDet *a, int m, float x0, float x1, float w,
 }
 /// A new picture that has nothing to do with the last one: forget the things, keep the angle of the phone.
 void fs_forget(FSCtx *c) { c->nt = 0; }
+
+static int up_(const void *a, const void *b) { float d = *(const float *)a - *(const float *)b; return d > 0 ? 1 : d < 0 ? -1 : 0; }
+/// The tilt of the camera from one still picture: people and cars have known heights, so each of them says where the horizon is.
+/// Gives how many things spoke, and the tilt in *pitch.
+int fs_level(const FSDet *d, int n, int h, float f, float cam, float *pitch) {
+  float y[100]; int m = 0;
+  for (int i = 0; i < n && m < 100; i++) {
+    float H = d[i].k == 0 ? 1.7f : d[i].k == 2 ? 1.5f : 0, b = d[i].y + d[i].h / 2;
+    if (!H || d[i].h < 22 || d[i].p < .5f || b > h - 5 || (d[i].k == 0 && d[i].h < d[i].w * 1.6f) || (d[i].k == 2 && d[i].w > d[i].h * 2.4f)) continue;
+    y[m++] = b - cam / H * d[i].h;
+  }
+  if (!m) return 0;
+  qsort(y, m, sizeof *y, up_);
+  float mid = m & 1 ? y[m / 2] : (y[m / 2 - 1] + y[m / 2]) / 2;
+  *pitch = atanf((mid - h / 2.f) / f);
+  return m;
+}

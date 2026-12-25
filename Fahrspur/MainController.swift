@@ -183,7 +183,9 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
         case "simTurn": view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
-        case "simReady": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { try? "ready".write(toFile: o + "/ready.txt", atomically: true, encoding: .utf8) }
+        case "simReady": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { 
+            try? "ready".write(toFile: o + "/ready.txt", atomically: true, encoding: .utf8)
+            Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] t in if FileManager.default.fileExists(atPath: o + "/go.txt") { t.invalidate(); self?.js("__fs.PH.need=0") } } }
         #endif
         case "apple": traffic.show(b)
         case "appleAt": traffic.follow(b)

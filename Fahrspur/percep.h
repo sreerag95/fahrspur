@@ -25,6 +25,7 @@ int fs_decode(const float *o, int n, int kinds, int netw, int neth, float ox, fl
 int fs_decode2(const float *o, int n, int netw, int neth, float ox, float oy, float ow, float oh, float min, FSDet *d, int max);
 int fs_join(FSDet *d, int n, const FSDet *a, int m, float x0, float x1, float w, int max);
 void fs_forget(FSCtx *);
+int fs_level(const FSDet *d, int n, int h, float f, float cam, float *pitch);
 void fs_lane(FSCtx *, const uint8_t *Y, int w, int h, int stride, float f, float cam, float roll, float speed, float dt, FSLane *out);
 int fs_track(FSCtx *, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, float f, float cam, float roll, double t, FSObj *o, int max);
 #ifdef __cplusplus
