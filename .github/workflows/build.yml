@@ -3,8 +3,8 @@ on: { push: { branches: [main], paths-ignore: [ci/graph.mjs, ci/film.*, ci/see.j
 permissions: { contents: write }
 jobs:
   build:
-    # GitHub's Macs are sometimes all busy, so ask several kinds and use whichever answers
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    # this machine has the iOS 27 kit, needed for looking at pictures with the language model
+    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +49,7 @@ jobs:
           xcrun simctl spawn "$ID" launchctl list | grep -i fahrspur || echo "APP NOT RUNNING"
           python3 ci/mapok.py shots/page.txt
       - name: Publish the app file
+        if: github.ref == 'refs/heads/main'
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title Fahrspur --notes "Install with Sideloadly." || true
           for i in 1 2 3 4 5; do gh release upload latest Fahrspur.ipa --clobber && exit 0; echo "upload broke off, again"; sleep 20; done; exit 1

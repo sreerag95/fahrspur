@@ -3,10 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { NB = 28 };
 enum { NX = 481, NZ = 44, NT = 48 };             // 5 cm x steps over +-12 m
 #define XS 0.05f
 #define X0 (-12.0f)
-typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4]; } Trk;
+typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4];
+  double tr; float ds[6], fig;                 // light reader: when, votes for the arrow, votes for a light that is not for cars
+  float a[3][NB]; float at[NB]; int na; double tb; } Trk; // brightness of the left and right signals and of blue lamps over the last looks
 struct FSCtx {
   float pitch, yaw, prior, cand; int known, streak; float weak;
   int on; float l, r, th, k, conf, nl, nr; int lost;
@@ -148,6 +151,65 @@ static int lamp(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int
   return b;
 }
 
+// ---- turn signals, hazard lights and blue lamps: something of the right colour that goes on and off at the right speed
+static void lamps(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float *o) {
+  o[0] = o[1] = o[2] = 0; int x0 = (int)(d->x - d->w / 2), x1 = (int)(d->x + d->w / 2), y0 = (int)(d->y - d->h / 2), y1 = (int)(d->y + d->h / 2), st = d->w > 160 ? 2 : 1, n = 0, nb = 0;
+  if (x0 < 0) x0 = 0; if (x1 >= w) x1 = w - 1; if (y0 < 0) y0 = 0; if (y1 >= h) y1 = h - 1;
+  for (int y = y0; y <= y1; y += st) for (int x = x0; x <= x1; x += st) {
+    float px = (x - x0) / (float)(x1 - x0 + 1), py = (y - y0) / (float)(y1 - y0 + 1); int side = px < .27f ? 0 : px > .73f ? 1 : -1;
+    int l = Y[y * ys + x], u = UV[(y / 2) * us + (x / 2) * 2] - 128, v = UV[(y / 2) * us + (x / 2) * 2 + 1] - 128;
+    if (py < .4f) { nb++; if (u > 34 && v < 6 && l > 70) o[2] += 1; }
+    if (side >= 0 && py > .25f && py < .9f) { n++; if (l > 105 && u < -22 && v > 10 && v < 95 && l + v > 135) o[side] += 1; }
+  }
+  if (n) { o[0] /= n * .5f; o[1] /= n * .5f; } if (nb) o[2] /= nb;
+}
+static int beats(const Trk *q, int k, float min, float lo, float hi, float *phase) {
+  int n = q->na < NB ? q->na : NB; if (n < 9) return 0;
+  float v[NB], t[NB], mx = 0, mn = 1e9f; for (int i = 0; i < n; i++) { int j = (q->na - n + i) % NB; v[i] = q->a[k][j]; t[i] = q->at[j]; if (v[i] > mx) mx = v[i]; if (v[i] < mn) mn = v[i]; }
+  if (mx - mn < min || mn > mx * .55f) return 0;
+  float up = mn + (mx - mn) * .6f, dn = mn + (mx - mn) * .35f, last = -1, sum = 0; int on = v[0] > up, c = 0, bad = 0; *phase = on ? 1 : 0;
+  for (int i = 1; i < n; i++) { if (!on && v[i] > up) { on = 1; if (last >= 0) { float g = t[i] - last; if (g < lo || g > hi) bad++; else { c++; sum += g; } } last = t[i]; } else if (on && v[i] < dn) on = 0; }
+  *phase = on; return c >= 2 && bad == 0 && t[n - 1] - last < hi * 1.3f;
+}
+static void blinks(Trk *q, const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, double t) {
+  if (d->w < 30 || d->h < 22) { q->na = 0; q->o.blink = 0; return; }
+  if (t - q->tb < .07) return; if (t - q->tb > .5) q->na = 0; q->tb = t;
+  float o[3]; lamps(d, Y, ys, UV, us, w, h, o); int j = q->na % NB; for (int k = 0; k < 3; k++) q->a[k][j] = o[k]; q->at[j] = (float)(t - q->t0); q->na++;
+  if (q->na > 4 * NB) q->na -= 2 * NB;
+  float pl, pr, pb; int l = beats(q, 0, .022f, .45f, 1.15f, &pl), r = beats(q, 1, .022f, .45f, 1.15f, &pr), b = beats(q, 2, .02f, .14f, .75f, &pb);
+  q->o.blink = b ? 4 : l && r ? 3 : l ? 1 : r ? 2 : 0;
+}
+void fs_read(FSCtx *c, int id, int st, float ps, int dir, float pd, double t) {
+  for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (q->o.id != id) continue;
+    if (t - q->tr > 1.2) { memset(q->lv, 0, sizeof q->lv); } q->tr = t;
+    int l = ps < .7f ? 0 : st == 1 || st == 2 ? 1 : st == 3 ? 2 : st == 4 ? 3 : 0; q->fig = q->fig * .85f + ((st == 5 || st == 6) && ps > .7f ? 1 : 0);
+    if (st == 2 && ps > .7f) dir = 0, pd = 0;
+    for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 2 / 3 + (e == l ? 40 : 0);
+    int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 64 && q->lv[e] > q->lv[m]) m = e; if (q->fig > 2) m = 0;
+    if (m && q->o.light && m != q->o.light) memset(q->ds, 0, sizeof q->ds); // another lamp is lit now: read its arrow anew
+    q->o.light = m;
+    if (l) { for (int e = 0; e < 4; e++) q->ds[e] = q->ds[e] * .9f + (e == dir && pd > .75f ? pd : 0); }
+    int b = 0; for (int e = 1; e < 4; e++) if (q->ds[e] > q->ds[b]) b = e; float sum = q->ds[0] + q->ds[1] + q->ds[2] + q->ds[3];
+    q->o.arrow = q->fig > 2 ? 5 : q->ds[b] > 1.6f && q->ds[b] > .7f * sum ? (b ? b : 4) : 0; return; }
+}
+float fs_above(const FSLane *l, int which, const uint8_t *Y, int ys, int w, int h, float f, float cam, float roll, float z0, int rows, uint8_t *out) {
+  float cp = cosf(l->pitch), sp = sinf(l->pitch), cr = cosf(roll), sr = sinf(roll), wd = l->r - l->l; int in = 0;
+  for (int j = 0; j < rows; j++) {
+    float z = z0 + (rows - j - .5f) * .1f, xm = (l->l + l->r) / 2 + which * wd + l->th * z + l->k * z * z / 2 - l->yaw * z, zc = z * cp - cam * sp, yc = f * (cam * cp + z * sp) / zc;
+    for (int i = 0; i < 80; i++) {
+      float x = f * (xm + (i - 39.5f) * .05f) / zc, a = w / 2.f + x * cr - yc * sr, b = h / 2.f + x * sr + yc * cr; int xi = (int)floorf(a), yi = (int)floorf(b);
+      if (xi < 0 || yi < 0 || xi >= w - 1 || yi >= h - 1) { out[j * 80 + i] = 0; continue; }
+      float u = a - xi, v = b - yi; const uint8_t *p = Y + yi * ys + xi; out[j * 80 + i] = (uint8_t)((p[0] * (1 - u) + p[1] * u) * (1 - v) + (p[ys] * (1 - u) + p[ys + 1] * u) * v); in++;
+    }
+  }
+  return in / (float)(rows * 80);
+}
+void fs_even(const uint8_t *in, float *out) {
+  int H[256] = { 0 }; double s = 0, q = 0; for (int i = 0; i < 6400; i++) { H[in[i]]++; s += in[i]; q += in[i] * (double)in[i]; }
+  int m = 0, c = 0; while (c + H[m] < 3200) c += H[m++]; float mean = (float)(s / 6400), sd = sqrtf(fmaxf(0, (float)(q / 6400 - mean * mean))), g = 1 / (sd * 1.2f + 7);
+  for (int i = 0; i < 6400; i++) { float v = (in[i] - m) * g; out[i] = v < -3 ? -3 : v > 4 ? 4 : v; }
+}
+
 int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, double t, FSObj *out, int max) {
   static const float RW[9] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f, 2.6f }, RH[9] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f, 3.5f };
   char used[256] = { 0 }; if (n > 256) n = 256;
@@ -174,7 +236,8 @@ int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const ui
     q->o.h = air_(q->o.k) || q->o.k == 8 ? RH[q->o.k] : q->o.k == 4 || q->o.k == 5 ? fmaxf(2.2f, fminf(4, d[i].h * z / f)) : RH[q->o.k];
     if (q->o.k != d[i].k && d[i].p > q->o.p) { q->o.k = d[i].k; q->o.w = RW[d[i].k]; }
     q->o.p = d[i].p; q->o.bx = d[i].x; q->o.by = d[i].y; q->o.bw = d[i].w; q->o.bh = d[i].h; q->miss = 0; q->t = t; q->o.age++;
-    if (d[i].k == 6) { int l = lamp(&d[i], Y, ys, UV, us, w, h); for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 3 / 4 + (e == l ? 40 : 0); int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 75 && q->lv[e] > q->lv[m]) m = e; q->o.light = m; }
+    if (veh_(d[i].k)) blinks(q, &d[i], Y, ys, UV, us, w, h, t);
+    if (d[i].k == 6 && t - q->tr > .8) { int l = lamp(&d[i], Y, ys, UV, us, w, h); for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 3 / 4 + (e == l ? 40 : 0); int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 75 && q->lv[e] > q->lv[m]) m = e; q->o.light = m; }
   }
   int m = 0, r = 0;
   for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (t - q->t > .6 || (q->o.age < 2 && q->miss > 1)) continue; c->t[m++] = *q; if (q->o.age >= 2 && r < max) out[r++] = q->o; }

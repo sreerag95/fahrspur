@@ -40,6 +40,16 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var laneModel: VNCoreMLModel?
     private var signModel: VNCoreMLModel?
     private var readModel: VNCoreMLModel?
+    private var lightModel: VNCoreMLModel?, arrowModel: MLModel?
+    private var tLight = 0.0, tArrow = 0.0, painted = "", tText = 0.0
+    private let tq = DispatchQueue(label: "signs with words", qos: .utility)
+    private var reading = false
+    /// The next camera picture, small enough for the language model. Set on the main thread, answered there.
+    private var snaps = [(CGImage?) -> Void]()
+    func snap(_ f: @escaping (CGImage?) -> Void) { q.async { if self.session.isRunning { self.snaps.append(f) } else { DispatchQueue.main.async { f(nil) } } } }
+    /// Words on signs, read near a junction. Written on the main thread.
+    var wantsText = false, names = [String]()
+    var onText: ((String) -> Void)?
     private var tSign = 0.0, lights = [FSDet](), lightsAt = 0.0, wide = true
     var onSigns: ((String) -> Void)?
     private var mask = [UInt8]()
@@ -110,7 +120,75 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         laneModel = Self.net("LaneNet", c)
         signModel = Self.net("SignFind", c)
         readModel = Self.net("SignRead", c)
+        more(c)
         ready = true
+    }
+
+    private func more(_ c: MLModelConfiguration) {
+        lightModel = Self.net("LightRead", c)
+        if let u = Bundle.main.url(forResource: "ArrowRead", withExtension: "mlmodelc") { arrowModel = try? MLModel(contentsOf: u, configuration: c) }
+        if lightModel == nil || arrowModel == nil { Log.add("light or arrow reader missing") }
+    }
+    /// Which colour and which arrow the nearest traffic lights show.
+    private func readLights(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ t: Double) {
+        guard let lightModel else { return }
+        let l = objs.filter { $0.k == 6 && $0.bh >= 17 && $0.bh > $0.bw * 1.15 && abs($0.x) < 14 }.sorted { abs($0.x) + $0.z * 0.15 < abs($1.x) + $1.z * 0.15 }.prefix(5)
+        guard !l.isEmpty else { return }
+        let fw = CGFloat(w), fh = CGFloat(h)
+        let rs: [VNCoreMLRequest] = l.map { o in
+            let q = VNCoreMLRequest(model: lightModel); q.imageCropAndScaleOption = .scaleFill
+            let bh = CGFloat(o.bh) * 1.12, bw = bh / 2
+            q.regionOfInterest = Self.inside(CGRect(x: (CGFloat(o.bx) - bw / 2) / fw, y: 1 - (CGFloat(o.by) + bh / 2) / fh, width: bw / fw, height: bh / fh))
+            return q
+        }
+        try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform(rs)
+        for (o, q) in zip(l, rs) {
+            guard let a = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 11 else { continue }
+            let p = MLShapedArray<Float>(converting: a).scalars
+            let s = (0..<7).max { p[$0] < p[$1] }!, d = (7..<11).max { p[$0] < p[$1] }!
+            fs_read(ctx, o.id, Int32(s), p[s], Int32(d - 7), p[d], t)
+        }
+    }
+    /// Arrows painted on my lane and on the lanes beside it.
+    private func readArrows(_ y: UnsafePointer<UInt8>, _ ys: Int32, _ w: Int32, _ h: Int32, _ f: Float) {
+        guard let arrowModel, let x = try? MLMultiArray(shape: [27, 1, 80, 80], dataType: .float32) else { return }
+        let rows = 240, p = x.dataPointer.assumingMemoryBound(to: Float.self)
+        var strip = [UInt8](repeating: 0, count: rows * 80), seen = [Bool](repeating: false, count: 3)
+        for k in 0..<3 {
+            seen[k] = fs_above(&lane, Int32(k - 1), y, ys, w, h, f, height, gRoll, 5, Int32(rows), &strip) > 0.55
+            for i in 0..<9 { strip.withUnsafeBufferPointer { fs_even($0.baseAddress! + i * 20 * 80, p + (k * 9 + i) * 6400) } }
+        }
+        guard let r = try? arrowModel.prediction(from: MLDictionaryFeatureProvider(dictionary: ["road": x])), let a = r.featureValue(for: "arrow")?.multiArrayValue, a.count == 27 * 8 else { return }
+        let v = MLShapedArray<Float>(converting: a).scalars
+        var out = [String]()
+        for k in 0..<3 where seen[k] {
+            var c = [(i: Int, k: Int, p: Float)]()
+            for i in 0..<9 { let q = v[(k * 9 + i) * 8..<(k * 9 + i + 1) * 8]; let b = q.indices.max { q[$0] < q[$1] }!; if b - q.startIndex > 0, q[b] > 0.7 { c.append((i, b - q.startIndex, q[b])) } }
+            var used = [Int]()
+            for e in c.sorted(by: { $0.p > $1.p }) where !used.contains(where: { abs($0 - e.i) < 4 }) {
+                used.append(e.i); out.append(String(format: "[%d,%.1f,%d,%.2f]", k - 1, 5 + Float(rows - e.i * 20 - 40) * 0.1, e.k, e.p))
+            }
+        }
+        painted = "[" + out.joined(separator: ",") + "]"
+    }
+    /// Reads the words on signs above the horizon, for comparing with the names on the route.
+    private func readText(_ px: CVPixelBuffer, _ horizon: Float, _ still: Bool = false) {
+        guard !reading else { return }
+        reading = true
+        let w = CGFloat(CVPixelBufferGetWidth(px)), h = CGFloat(CVPixelBufferGetHeight(px)), low = min(h, max(h * 0.2, CGFloat(horizon) + h * 0.05)), nm = names
+        let work = {
+            let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = ["de-DE"]; r.usesLanguageCorrection = false; r.customWords = nm; r.minimumTextHeight = 0.014
+            let box = Self.inside(CGRect(x: 0, y: 1 - low / h, width: 1, height: low / h)); r.regionOfInterest = box
+            try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
+            let t: [String] = (r.results ?? []).prefix(40).compactMap { o in
+                guard let c = o.topCandidates(1).first, c.confidence > 0.29, c.string.count > 1 else { return nil }
+                let b = o.boundingBox, x = (box.minX + b.midX * box.width) * w, y = (1 - (box.minY + b.midY * box.height)) * h
+                return String(format: "[%@,%.0f,%.0f,%.0f,%.0f,%.2f]", quote(c.string), x, y, b.width * box.width * w, b.height * box.height * h, c.confidence)
+            }
+            self.onText?("{w:\(Int(w)),h:\(Int(h)),t:[\(t.joined(separator: ","))]}")
+            self.q.async { self.reading = false }
+        }
+        if still { work() } else { tq.async(execute: work) }
     }
 
     /// Vision refuses areas that reach outside the picture, even by a rounding error.
@@ -395,7 +473,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         #else
         c.computeUnits = .all
         #endif
-        model = Self.net("RoadNet", c); laneModel = Self.net("LaneNet", c); signModel = Self.net("SignFind", c); readModel = Self.net("SignRead", c)
+        model = Self.net("RoadNet", c); laneModel = Self.net("LaneNet", c); signModel = Self.net("SignFind", c); readModel = Self.net("SignRead", c); more(c)
     }
     /// Looks at one photo as if it came from the camera. Photos of the same car share the angle of its camera.
     func photo(_ g: CGImage, seq name: String, pano: Bool, turn: Double, _ done: @escaping (String?, String?, String?) -> Void) {
@@ -474,17 +552,34 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 objs = Array(o.prefix(Int(m)))
             }
         }
+        if still || t - tLight > (hot ? 0.4 : 0.15 * warm) { tLight = t; readLights(px, w, h, t) }
+        if lane.on == 1, lane.conf > 0.35, still || (speed > 0.8 && t - tArrow > (hot ? 0.7 : 0.3 * warm)) { tArrow = t; readArrows(y, ys, w, h, f) }
+        if wantsText, !hot, t - tText > 1.1 * warm { tText = t; readText(ax, horizon) }
+        if !snaps.isEmpty {
+            let i = CIImage(cvPixelBuffer: ax), k = 896 / max(i.extent.width, i.extent.height), s = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
+            let g = Self.ci.createCGImage(s, from: s.extent.integral), f = snaps; snaps = []
+            DispatchQueue.main.async { f.forEach { $0(g) } }
+        }
         if t - tSend > 0.06 { tSend = t; send(w, h, f) }
     }
 
     private func send(_ w: Int32, _ h: Int32, _ f: Float) {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
-        let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh))}" }.joined(separator: ",")
-        onSee?("{env:{\(env)},w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]}")
+        let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink)}" }.joined(separator: ",")
+        onSee?("{env:{\(env)},w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
+        painted = ""
     }
 
     #if targetEnvironment(simulator)
+    private static func testSign(w: Int, h: Int) -> CIImage? {
+        let g = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { c in
+            UIColor.lightGray.setFill(); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            UIColor(red: 0, green: 0.27, blue: 0.62, alpha: 1).setFill(); c.fill(CGRect(x: 380, y: 90, width: 460, height: 170))
+            for (i, t) in ["Würzburg", "Hanau  A 45"].enumerated() { (t as NSString).draw(at: CGPoint(x: 400, y: 105 + 70 * i), withAttributes: [.font: UIFont.systemFont(ofSize: 44, weight: .medium), .foregroundColor: UIColor.white]) }
+        }
+        return g.cgImage.map { CIImage(cgImage: $0) }
+    }
     /// Runs the full camera path on one picture. Only used by the automatic test.
     func check(_ path: String, pitch: Float) -> String {
         guard let img = UIImage(contentsOfFile: path), let cg = img.cgImage else { return "no picture" }
@@ -519,7 +614,20 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             if let c, let g = CIContext().createCGImage(CIImage(cvPixelBuffer: c), from: CGRect(x: 0, y: 0, width: cg.width, height: cg.height)) { try? UIImage(cgImage: g).pngData()?.write(to: URL(fileURLWithPath: out + "/clear.png")) }
             showing = false
         }
-        return "CLEAR " + fog + "\n" + last + "\n=== SIGNS " + signs
+        more(c); names = ["Würzburg", "Hanau"]
+        var words = "", art = ""
+        onText = { words = $0 }
+        if let i4 = Self.testSign(w: cg.width, h: cg.height) { CIContext().render(i4, to: px); readText(px, Float(cg.height) * 0.6, true) }
+        if let i2 = UIImage(contentsOfFile: path)?.cgImage {
+            CIContext().render(CIImage(cgImage: i2), to: px)
+            CVPixelBufferLockBaseAddress(px, .readOnly)
+            let t0 = Date(); painted = ""; lane.on = 1; lane.l = -1.7; lane.r = 1.7; lane.pitch = pitch
+            readArrows(CVPixelBufferGetBaseAddressOfPlane(px, 0)!.assumingMemoryBound(to: UInt8.self), Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), Int32(cg.width), Int32(cg.height), 1150)
+            art = "arrows \(painted) in \(Int(Date().timeIntervalSince(t0) * 1000)) ms"; painted = ""
+            CVPixelBufferUnlockBaseAddress(px, .readOnly)
+        }
+        onText = nil
+        return "WORDS " + words + "\n" + art + "\nCLEAR " + fog + "\n" + last + "\n=== SIGNS " + signs
     }
     #endif
 }

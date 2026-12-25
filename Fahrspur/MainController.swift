@@ -12,6 +12,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let ears = Ears()
     private let brain = Brain()
     private let card = Card()
+    private let scene = Scene()
     private let traffic = TrafficMap()
     private let street = Street()
     private let photos = Photos()
@@ -53,6 +54,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
         eyes.onSee = { [weak self] json in self?.js("window.fsSee&&fsSee(\(json))") }
         eyes.onSigns = { [weak self] json in self?.js("window.fsSigns&&fsSigns(\(json))") }
+        eyes.onText = { [weak self] json in self?.js("window.fsText&&fsText(\(json))") }
         eyes.onProblem = { [weak self] in self?.eyes.preview.isHidden = true }
         place.onFix = { [weak self] json in
             self?.js("window.__geo&&__geo.fix(\(json));window.fsBg&&fsBg()")
@@ -170,6 +172,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "log": Log.add("page: " + (b["t"] as? String ?? ""))
         case "live": Sound.shared.hold = b["on"] as? Bool ?? false; card.show(b)
         case "cam": eyes.showing = b["on"] as? Bool ?? false; eyes.wantsClear = b["clear"] as? Bool ?? true; if !eyes.showing { eyes.clear.isHidden = true }
+        case "words": eyes.wantsText = b["on"] as? Bool ?? false; eyes.names = b["names"] as? [String] ?? []
         case "street":
             let k = b["k"] as? String ?? ""
             street.picture(b["at"] as? [[Double]] ?? [], b["w"] as? Double ?? 360, b["h"] as? Double ?? 240) { [weak self] t in self?.js("window.fsStreet&&fsStreet(\(quote(k)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
@@ -204,6 +207,13 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "listenEnd": ears.finish()
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
         case "wake": Sound.shared.wakeInCar = b["car"] as? Bool ?? false; ears.handsFree(b["on"] as? Bool ?? false)
+        case "lookReady": js("window.fsLookReady&&fsLookReady(\(quote(Scene.state)))"); if Scene.ready { scene.warm() }
+        case "look":
+            let id = b["id"] as? Int ?? 0, ask = b["q"] as? String, facts = b["facts"] as? String ?? ""
+            eyes.snap { [weak self] g in
+                guard let self, let g, Scene.ready else { self?.js("window.fsLook&&fsLook(\(id),null)"); return }
+                self.scene.look(g, ask, facts) { t in self.js("window.fsLook&&fsLook(\(id),\(t ?? "null"))") }
+            }
         case "think":
             Log.add("asking the phone's language model")
             brain.ask(b["q"] as? String ?? "", b["facts"] as? String ?? "") { [weak self] t in
@@ -223,7 +233,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=3;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=4;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
