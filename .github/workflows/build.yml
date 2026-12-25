@@ -4,8 +4,8 @@ permissions: { contents: write }
 jobs:
   build:
     # this machine has the iOS 27 kit, needed for looking at pictures with the language model
-    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
-    runs-on: ${{ matrix.os }}
+    runs-on: xcode-27
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: for i in 1 2 3; do (brew list xcodegen >/dev/null 2>&1 || brew install xcodegen) && exit 0; sleep 15; done; exit 1
@@ -21,32 +21,50 @@ jobs:
           mkdir Payload && cp -R out/Build/Products/Release-iphoneos/Fahrspur.app Payload/
           zip -qry Fahrspur.ipa Payload && ls -la Fahrspur.ipa Payload/Fahrspur.app
       - uses: actions/upload-artifact@v4
-        with: { name: "Fahrspur-${{ matrix.os }}", path: Fahrspur.ipa }
+        with: { name: Fahrspur, path: Fahrspur.ipa }
       - name: Build for the simulator
         timeout-minutes: 12
         run: |
           set -o pipefail
           xcodebuild -project Fahrspur.xcodeproj -scheme Fahrspur -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tee sim.log | grep -E "error:|BUILD" || { tail -40 sim.log; exit 1; }
+      - run: tar czf sim.tgz -C "$(dirname "$(find sim/Build/Products -name Fahrspur.app -maxdepth 2 | head -1)")" Fahrspur.app
+      - uses: actions/upload-artifact@v4
+        with: { name: sim, path: sim.tgz }
+  test:
+    # the iOS 27 simulator is too heavy for these machines; the same app runs in the iOS 26 one
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: sim }
+      - run: mkdir -p sim/Build/Products && tar xzf sim.tgz -C sim/Build/Products
       - name: Try it in the simulator
         timeout-minutes: 24
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p shots
           nohup bash ci/sim.sh > shots/run.txt 2>&1 < /dev/null &
-          P=$!; mkdir -p live; (cd live; git init -q .; git checkout -qb test-log)
-          for i in $(seq 1 118); do kill -0 $P 2>/dev/null || break; sleep 10; [ $((i%7)) = 0 ] && ( { date; uptime; top -l 1 -n 12 -o cpu -stats command,cpu,mem | tail -13; vm_stat | head -4; echo; tail -c 3000 shots/run.txt; ls shots; L=$(ls -t ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/log/log.txt 2>/dev/null | head -1); [ -n "$L" ] && tail -c 5000 "$L"; } > live/live.txt 2>&1; cd live; git add -A; git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm log; perl -e "alarm 25; exec @ARGV" git push -qf "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" test-log ) > /dev/null 2>&1; done
+          P=$!; for i in $(seq 1 126); do kill -0 $P 2>/dev/null || break; sleep 10; done
           pkill -9 -f ci/sim.sh; pkill -9 simctl; (nohup xcrun simctl shutdown all > /dev/null 2>&1 < /dev/null &)
           cat shots/run.txt; L=$(ls -t ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/log/log.txt 2>/dev/null | head -1); [ -n "$L" ] && cp "$L" shots/log.txt && { echo "=== LAST"; tail -c 5000 shots/log.txt; }
           python3 ci/mapok.py shots/page.txt
-      - name: Publish the app file
-        if: github.ref == 'refs/heads/main'
-        run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title Fahrspur --notes "Install with Sideloadly." || true
-          for i in 1 2 3 4 5; do gh release upload latest Fahrspur.ipa --clobber && exit 0; echo "upload broke off, again"; sleep 20; done; exit 1
-        env: { GH_TOKEN: "${{ github.token }}" }
       - name: Keep the test pictures
         if: always()
         timeout-minutes: 8
         run: |
           cd shots && perl -e 'alarm 90; exec @ARGV' sips -Z 1000 *.png >/dev/null || true; [ -f practice.mp4 ] && perl -e 'alarm 240; exec @ARGV' avconvert -p Preset1280x720 -s practice.mp4 -o small.mp4 --replace >/dev/null 2>&1 && mv small.mp4 practice.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-pictures && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Simulator pictures"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-pictures
+  publish:
+    needs: [build, test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Fahrspur }
+      - name: Publish the app file
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title Fahrspur --notes "Install with Sideloadly." || true
+          for i in 1 2 3 4 5; do gh release upload latest Fahrspur.ipa --clobber && exit 0; echo "upload broke off, again"; sleep 20; done; exit 1
+        env: { GH_TOKEN: "${{ github.token }}" }
