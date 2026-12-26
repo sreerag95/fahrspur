@@ -11,6 +11,7 @@ enum NewEar {
                 for id in ["de-DE", "en-IN"] {
                     guard let m = await module(id) else { Log.add("new ear \(id): not on this phone"); continue }
                     do {
+                        _ = try? await AssetInventory.reserve(locale: Locale(identifier: id))
                         if let r = try await AssetInventory.assetInstallationRequest(supporting: [m.any]) { Log.add("new ear \(id): loading"); try await r.downloadAndInstall() }
                         Log.add("new ear \(id): ready")
                     } catch { Log.add("new ear \(id): \(error.localizedDescription)") }
@@ -76,8 +77,12 @@ enum NewEar {
         }
         if let last = try await a.analyzeSequence(stream) { try await a.finalizeAndFinish(through: last) } else { await a.cancelAndFinishNow() }
         let parts = try await get.value
-        guard let n = parts.map(\.count).max() else { return [] }
+        // the engine answers in pieces, each with other readings: the best line, then one piece changed at a time
+        guard !parts.isEmpty else { return [] }
+        let best = parts.map { $0[0] }
+        var all = [best]
+        for (i, p) in parts.enumerated() { for x in p.dropFirst() { var l = best; l[i] = x; all.append(l) } }
         var seen = Set<String>()
-        return (0..<min(n, 5)).map { i in parts.map { $0[min(i, $0.count - 1)] }.joined(separator: " ").replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        return Array(all.map { $0.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }.prefix(8))
     }
 }
