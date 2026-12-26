@@ -18,6 +18,9 @@ final class Sharper {
         let heat = ProcessInfo.processInfo.thermalState
         guard !off, heat == .nominal || heat == .fair, !ProcessInfo.processInfo.isLowPowerModeEnabled,
               let d = Data(base64Encoded: b64), let g = UIImage(data: d)?.cgImage, g.width == 512, g.height == 512 else { return nil }
+        #if targetEnvironment(simulator)
+        if n > 2 { return nil } // far too slow there; the pictures are for looking at
+        #endif
         if !tried {
             tried = true
             let c = MLModelConfiguration()

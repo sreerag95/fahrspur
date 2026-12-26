@@ -14,7 +14,7 @@ for i in $(seq 1 90); do test -f shots/ready.txt && break; sleep 3; done
 xcrun simctl io "$ID" recordVideo --codec h264 --force shots/practice.mp4 >/dev/null 2>&1 & V=$!
 sleep 4; touch shots/go.txt; sleep 24; perl -e "alarm 60; exec @ARGV" xcrun simctl io "$ID" screenshot shots/drive.png || true
 sleep 30; kill -INT $V; for i in 1 2 3 4 5 6 7 8; do kill -0 $V 2>/dev/null || break; sleep 1; done
-for i in $(seq 1 20); do test -f shots/packed.txt && break; sleep 2; done; ls -la shots/*.zip
+for i in $(seq 1 60); do test -f shots/packed.txt && break; sleep 2; done; ls -la shots/*.zip
 cp "$(T 60 xcrun simctl get_app_container "$ID" app.fahrspur.nav data)/Documents/log/log.txt" shots/log.txt || true
 find ~/Library/Logs/DiagnosticReports -name "Fahrspur*" -print | head -1 | while read f; do echo "=== CRASH"; python3 ci/crash.py "$f"; done
 echo "=== LOG"; tail -c 6000 shots/log.txt; echo

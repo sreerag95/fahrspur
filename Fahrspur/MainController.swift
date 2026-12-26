@@ -165,9 +165,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             } else { eyes.stop(); eyes.preview.isHidden = true; eyes.clear.isHidden = true }
         case "keep":
             let why = b["why"] as? String ?? "", info = b["info"] as? String ?? "", clip = b["clip"] as? Bool ?? false, c = WKSnapshotConfiguration()
-            guard Keep.shared.on else { break }
+            guard Keep.shared.on else { Log.add("moment not kept, saving is off: \(why.prefix(40))"); break }
             c.afterScreenUpdates = false; c.snapshotWidth = view.bounds.width > view.bounds.height ? 320 : 170
             web.takeSnapshot(with: c) { [weak self] i, _ in
+                Log.add("moment: \(why.prefix(60))\(i == nil ? ", no screen picture" : "")")
                 #if targetEnvironment(simulator)
                 self?.photos.keep(why, info, i, clip)
                 #else
