@@ -8,7 +8,7 @@ for i in 1 2 3; do T 200 xcrun simctl install "$ID" "$APP" && break; say again; 
 mkdir -p shots; T 60 xcrun simctl privacy "$ID" grant location app.fahrspur.nav || true
 SIMCTL_CHILD_FS_OUT="$PWD/shots" SIMCTL_CHILD_FS_PIC="$PWD/ci/road.png" SIMCTL_CHILD_FS_JS="$PWD/ci/test.js" T 120 xcrun simctl launch --stderr="$PWD/shots/err.txt" "$ID" app.fahrspur.nav
 say launched; sleep 25; T 60 xcrun simctl io "$ID" screenshot shots/home.png || true
-for i in $(seq 1 110); do test -f shots/page.txt && break; [ $((i%6)) = 3 ] && [ $i -lt 34 ] && perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png >/dev/null 2>&1 || true; [ $((i%4)) = 0 ] && { T 30 xcrun simctl spawn "$ID" launchctl list > ll.txt && ! grep -q fahrspur ll.txt && break; }; sleep 5; done; say page; ls -la shots; sleep 2
+for i in $(seq 1 110); do test -f shots/page.txt && break; [ $((i%6)) = 3 ] && [ $i -lt 70 ] && perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png >/dev/null 2>&1 || true; [ $((i%4)) = 0 ] && { T 30 xcrun simctl spawn "$ID" launchctl list > ll.txt && ! grep -q fahrspur ll.txt && break; }; sleep 5; done; say page; ls -la shots; sleep 2
 cp "$(T 60 xcrun simctl get_app_container "$ID" app.fahrspur.nav data)/Documents/log/log.txt" shots/log.txt || true
 for i in $(seq 1 90); do test -f shots/ready.txt && break; sleep 3; done
 xcrun simctl io "$ID" recordVideo --codec h264 --force shots/practice.mp4 >/dev/null 2>&1 & V=$!
