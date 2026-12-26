@@ -1,0 +1,2 @@
+2026-12-26 13:21:20.576 Fahrspur[4159:18722] No Assistant asset for language en-IN
+2026-12-26 13:21:20.591 Fahrspur[4159:18722] No Assistant asset for language de-DE

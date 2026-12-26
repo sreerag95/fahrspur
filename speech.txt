@@ -1,0 +1,14 @@
+voices: en-IN Rishi 1 com.apple.voice.super-compact.en-IN.Rishi, de-DE Anna 1 com.apple.voice.super-compact.de-DE.Anna
+chosen: Rishi Anna
+ears: en-IN true on phone false, de-DE true on phone false
+wake: true true true false
+model: available
+natural voice loaded true in 2.5 s; 3.6 s sound in 5.9 s; 0.8 s sound in 1.4 s; 1.3 s sound in 1.8 s; 4.3 s sound in 3.1 s
+siren test:
+two tones 440/585: siren 61, civil_defense_siren 48, emergency_vehicle 36, music 29, door 28
+two tones in noise: civil_defense_siren 46, siren 46, emergency_vehicle 40, water 33, music 26
+one horn: car_horn 71, telephone 59, civil_defense_siren 38, siren 35, telephone_bell_ringing 23
+road noise: waterfall 28, water 27, stream_burbling 10, wind 7, music 7
+our beep: beep 98, synthesizer 34, music 28, telephone 22, keyboard_musical 17
+catch: NSRangeException: test
+log: 1921 letters

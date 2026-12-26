@@ -1,0 +1,198 @@
+12-26 13:20:22.328 ======== start, version 3.3, arm64, iOS 26.2
+12-26 13:20:23.991 in foreground
+12-26 13:20:28.343 made 0.5 s of speech in 2.66 s, 8 steps
+12-26 13:20:44.873 test: models ready
+12-26 13:20:46.466 made 0.8 s of speech in 4.68 s, 8 steps, ahead
+12-26 13:20:50.907 cars around say 2.7 up, gravity 0.0
+12-26 13:20:52.164 test: road done
+12-26 13:20:52.352 memory 247 MB, heat 0, battery -100%
+12-26 13:20:53.459 made 0.8 s of speech in 6.99 s, 8 steps, ahead
+12-26 13:20:56.085 night vision ready
+12-26 13:20:57.602 made 0.9 s of speech in 4.14 s, 8 steps, ahead
+12-26 13:20:57.695 page: map is late 
+12-26 13:20:58.267 test: fog done
+12-26 13:20:58.475 test: new models ready
+12-26 13:21:00.236 page: map ready
+12-26 13:21:00.440 made 1.0 s of speech in 2.83 s, 8 steps, ahead
+12-26 13:21:03.213 made 0.4 s of speech in 2.77 s, 8 steps, ahead
+12-26 13:21:04.934 made 1.0 s of speech in 1.72 s, 8 steps, ahead
+12-26 13:21:06.539 made 1.0 s of speech in 1.60 s, 8 steps, ahead
+12-26 13:21:08.372 made 0.8 s of speech in 1.83 s, 8 steps, ahead
+12-26 13:21:09.974 made 0.6 s of speech in 1.60 s, 8 steps, ahead
+12-26 13:21:18.923 test: words {w:1280,h:720,t:[["Würzburg",495,136,190,42,1.00],["Hanau A 45",520,202,240,43,1.00]]}
+12-26 13:21:19.368 test: arrows [] in 40 ms
+LIGHTS 53 40 00 42 10 10 42 52 52 00 41 00 12 40 52 10
+ARROWS 3 1 5 2 3 0 2 4 0 6 3 2 3 5 2 0 0 2 2 1 0 6 0 2 5 5 3
+12-26 13:21:19.393 test: eyes done
+12-26 13:21:22.366 memory 346 MB, heat 0, battery -100%
+12-26 13:21:25.560 made 3.6 s of speech in 4.77 s, 6 steps
+12-26 13:21:26.651 made 1.1 s of speech in 1.09 s, 6 steps
+12-26 13:21:28.061 made 0.8 s of speech in 1.41 s, 6 steps
+12-26 13:21:29.827 made 1.3 s of speech in 1.77 s, 6 steps
+12-26 13:21:32.905 made 4.3 s of speech in 3.08 s, 6 steps
+12-26 13:21:33.202 siren heard 60
+12-26 13:21:34.055 test: speech done
+12-26 13:21:47.623 page: drive starts (simulated) 17 km
+12-26 13:21:48.916 page: scene model needs iOS 27
+12-26 13:21:51.221 sound mode 1: without microphone, 361 ms, new, in , out Speaker, 48000 Hz
+12-26 13:21:51.921 card: shown
+12-26 13:21:51.921 page: preview lane 180 m 0 wrong ones before
+12-26 13:21:52.386 memory 336 MB, heat 0, battery -100%
+12-26 13:22:22.401 memory 342 MB, heat 0, battery -100%
+12-26 13:22:31.206 page: say now 92
+12-26 13:22:31.207 page: says: At the roundabout, take the second exit
+12-26 13:22:31.304 page: preview roundabout 92 m 0 wrong ones before
+12-26 13:22:34.179 page: aerial photo Bayern 255 KB
+12-26 13:22:36.967 page: aerial photo Bayern 234 KB
+12-26 13:22:37.521 made 1.8 s of speech in 6.13 s, 6 steps
+12-26 13:22:38.681 voice starts 7442 ms after it was asked, 1.8 s
+12-26 13:22:39.758 page: aerial photo Bayern 236 KB
+12-26 13:22:52.426 memory 349 MB, heat 0, battery -100%
+12-26 13:22:54.379 made 3.7 s of speech in 15.68 s, 8 steps, ahead
+12-26 13:23:17.920 page: heard: what is next
+12-26 13:23:18.128 page: answer: In 30 metres, at the roundabout, take the second exit.
+12-26 13:23:18.128 page: says: In 30 metres, at the roundabout, take the second exit.
+12-26 13:23:20.813 page: heard: how much time is left
+12-26 13:23:20.855 page: answer: 14 minutes left. You will arrive at 1:37 PM.
+12-26 13:23:20.855 page: says: 14 minutes left. You will arrive at 1:37 PM.
+12-26 13:23:22.465 memory 356 MB, heat 0, battery -100%
+12-26 13:23:22.943 page: heard: where am i
+12-26 13:23:24.956 page: answer: You are on Hanauer Straße, in Alzenau.
+12-26 13:23:24.957 page: says: You are on Hanauer Straße, in Alzenau.
+12-26 13:23:25.969 page: heard: find a petrol pump
+12-26 13:23:27.119 page: preview roundabout 45 m 0 wrong ones before
+12-26 13:23:27.179 made 3.1 s of speech in 9.02 s, 6 steps
+12-26 13:23:28.269 page: answer: I found Classic, 400 metres ahead. Shall we go there?
+12-26 13:23:28.269 page: says: I found Classic, 400 metres ahead. Shall we go there?
+12-26 13:23:28.531 page: heard: find a charging station
+12-26 13:23:31.027 page: says: Take this exit
+12-26 13:23:31.274 page: answer: I found EVA E-Bike, 1.2 kilometres ahead. Shall we go there?
+12-26 13:23:31.274 page: says: I found EVA E-Bike, 1.2 kilometres ahead. Shall we go there?
+12-26 13:23:31.571 page: heard: any Indian restaurant nearby
+12-26 13:23:32.543 made 0.5 s of speech in 5.36 s, 6 steps
+12-26 13:23:33.044 page: answer: I found Soul Tikka, 16.3 kilometres ahead. Shall we go there?
+12-26 13:23:33.044 page: says: I found Soul Tikka, 16.3 kilometres ahead. Shall we go there?
+12-26 13:23:33.672 page: heard: how is the weather
+12-26 13:23:34.610 page: answer: It is 9 degrees, cloudy. The chance of rain in the next hours is 0 percent.
+12-26 13:23:34.610 page: says: It is 9 degrees, cloudy. The chance of rain in the next hours is 0 percent.
+12-26 13:23:36.119 page: heard: navigate to Hanover railway station
+12-26 13:23:37.751 made 0.6 s of speech in 5.21 s, 6 steps
+12-26 13:23:43.116 page: heard as Hanover Bahnhof
+12-26 13:23:43.118 page: found Hannover Hauptbahnhof, Niki-de-Saint-Phalle-Promenade 30161 Hannover 1.00 258 km | Mahnmal am Bahnhof Fischerhof, 30449 Hannover 0.64 255 km | Bahnhofstraße, 30159 Hannover 0.47 258 km | Hanover Park, West Lake Street 1975 60133 Hanover Park 0.41 7000 km
+12-26 13:23:43.128 page: answer: Do you mean Hannover Hauptbahnhof, 258 kilometres away?
+12-26 13:23:43.129 page: says: Do you mean Hannover Hauptbahnhof, 258 kilometres away?
+12-26 13:23:44.352 page: places around 96
+12-26 13:23:48.379 made 1.2 s of speech in 10.63 s, 6 steps
+12-26 13:23:51.589 made 0.6 s of speech in 3.21 s, 6 steps
+12-26 13:23:52.455 memory 357 MB, heat 0, battery -100%
+12-26 13:23:54.849 page: heard as Dettingen Bahnhof
+12-26 13:23:54.850 page: found Bahnhof, Bahnhofstraße 63791 Dettingen 0.99 5 km | Bahnhofstraße, 63791 Dettingen 0.50 5 km | Dettingen (Main), Auwanne 63791 Dettingen 0.40 5 km
+12-26 13:23:56.977 made 1.1 s of speech in 5.39 s, 6 steps
+12-26 13:24:04.365 made 2.1 s of speech in 7.39 s, 6 steps
+12-26 13:24:04.527 voice starts 21391 ms after it was asked, 3.8 s
+12-26 13:24:04.655 page: heard as Hanover Bahnhof
+12-26 13:24:04.656 page: found Hannover Hauptbahnhof, Niki-de-Saint-Phalle-Promenade 30161 Hannover 1.00 258 km | Mahnmal am Bahnhof Fischerhof, 30449 Hannover 0.64 255 km | Bahnhofstraße, 30159 Hannover 0.47 258 km | Hanover Park, West Lake Street 1975 60133 Hanover Park 0.41 7000 km
+12-26 13:24:06.080 page: heard as Kahl Bahnhof
+12-26 13:24:06.081 page: found Bahnhof, Bahnhofstraße 63796 Kahl am Main 0.99 3 km
+12-26 13:24:11.300 page: heard as Aschaffenburg Hauptbahnhof
+12-26 13:24:11.301 page: found Parkhaus Am Hauptbahnhof, Elisenstraße 24 63739 Aschaffenburg 0.65 14 km
+12-26 13:24:13.073 page: preview roundabout 60 m 0 wrong ones before
+12-26 13:24:13.148 page: preview roundabout 60 m 0 wrong ones before
+12-26 13:24:13.259 page: preview roundabout 60 m 0 wrong ones before
+12-26 13:24:13.517 page: preview off ramp 250 m 0 wrong ones before
+12-26 13:24:13.563 page: preview fork 60 m 0 wrong ones before
+12-26 13:24:13.738 page: preview off ramp 250 m 0 wrong ones before
+12-26 13:24:13.843 page: preview fork 60 m 0 wrong ones before
+12-26 13:24:13.901 page: preview fork 60 m 0 wrong ones before
+12-26 13:24:13.999 page: preview off ramp 250 m 0 wrong ones before
+12-26 13:24:14.113 page: preview roundabout 60 m 0 wrong ones before
+12-26 13:24:14.297 page: preview end of road 60 m 1 wrong ones before
+12-26 13:24:14.491 page: preview turn 60 m 0 wrong ones before
+12-26 13:24:22.462 memory 357 MB, heat 0, battery -100%
+12-26 13:24:28.954 page: satellite map kept 179 of 179
+12-26 13:24:41.674 page: drive ends
+12-26 13:24:44.329 page: drive starts (simulated) 1 km
+12-26 13:24:44.338 page: practice drive from 0
+12-26 13:24:44.462 page: scene model needs iOS 27
+12-26 13:24:51.337 page: photos 0 to 440 40 found 34 used
+12-26 13:24:51.501 sound mode 2: without microphone, 18 ms, new, in , out Speaker, 48000 Hz
+12-26 13:24:51.585 card: shown
+12-26 13:24:51.855 page: photos 440 to 656 7 found 6 used
+12-26 13:24:52.473 memory 372 MB, heat 0, battery -100%
+12-26 13:25:06.475 page: aerial photo Hessen 236 KB
+12-26 13:25:06.616 page: aerial photo Hessen 207 KB
+12-26 13:25:22.498 memory 437 MB, heat 0, battery -100%
+12-26 13:25:52.501 memory 492 MB, heat 0, battery -100%
+12-26 13:26:22.522 memory 525 MB, heat 0, battery -100%
+12-26 13:26:41.086 recorder test with 5 photos
+12-26 13:26:41.118 keeping moments of this drive
+12-26 13:26:52.534 memory 563 MB, heat 0, battery -100%
+12-26 13:26:56.576 recorder: 1247.0 ms for a picture
+12-26 13:27:22.556 memory 402 MB, heat 0, battery -100%
+12-26 13:27:52.568 memory 403 MB, heat 0, battery -100%
+12-26 13:28:22.576 memory 403 MB, heat 0, battery -100%
+12-26 13:28:52.583 memory 395 MB, heat 0, battery -100%
+12-26 13:29:19.428 no clip: only 0 pictures of 12
+12-26 13:29:21.605 kept 5 moments, 0 clips, 1431 kB
+12-26 13:29:22.586 memory 390 MB, heat 0, battery -100%
+12-26 13:29:30.378 page: sign 237 Cycle path 6 m 2 looks  3.9
+12-26 13:29:30.378 page: sign 274-40 Limit 40 23 m 2 looks  2.4
+12-26 13:29:34.232 page: sign 274-40 Limit 40 6 m 2 looks  3.6
+12-26 13:29:35.420 page: sign 306 Priority road 11 m 2 looks  4.8
+12-26 13:29:36.704 page: sign 274-40 Limit 40 30 m 2 looks  6.9
+12-26 13:29:38.430 page: sign 274-40 Limit 40 20 m 2 looks  6.2
+12-26 13:29:39.848 page: sign 274-40 Limit 40 10 m 2 looks  5.8
+12-26 13:29:42.872 page: preview lane 88 m 0 wrong ones before
+12-26 13:29:51.915 page: sign 209-30 Straight on only 33 m 2 looks  4.5
+12-26 13:29:51.916 page: sign udetour Diversion route 12 m 2 looks  -7.8
+12-26 13:29:52.580 memory 390 MB, heat 0, battery -100%
+12-26 13:29:53.873 page: sign 209-30 Straight on only 24 m 2 looks  5.7
+12-26 13:29:55.780 page: sign 209-30 Straight on only 12 m 2 looks  6.4
+12-26 13:29:57.713 page: sign 274-40 Limit 40 16 m 2 looks  -7.7
+12-26 13:30:01.597 page: preview lane 88 m 0 wrong ones before
+12-26 13:30:02.803 page: sign 224 Bus stop 10 m 2 looks  6.7
+12-26 13:30:02.803 page: sign 306 Priority road 29 m 2 looks  2.6
+12-26 13:30:02.803 page: sign 214 Straight on or right 33 m 2 looks  3.0
+12-26 13:30:04.484 page: sign 306 Priority road 17 m 2 looks  2.6
+12-26 13:30:04.486 page: sign 214 Straight on or right 24 m 2 looks  3.8
+12-26 13:30:06.176 page: sign 306 Priority road 10 m 2 looks  3.0
+12-26 13:30:06.176 page: sign 214 Straight on or right 13 m 2 looks  3.9
+12-26 13:30:09.764 page: sign 250 Closed to all vehicles 13 m 2 looks for another street 6.3
+12-26 13:30:11.217 page: sign 274-60 Limit 60 16 m 2 looks  4.6
+12-26 13:30:19.292 page: preview lane 88 m 0 wrong ones before
+12-26 13:30:22.580 memory 390 MB, heat 0, battery -100%
+12-26 13:30:23.236 page: sign 214-10 Straight on or left 21 m 2 looks  -8.9
+12-26 13:30:28.480 page: sign 274-60 Limit 60 29 m 2 looks  -5.1
+12-26 13:30:30.147 page: sign 123 Roadworks 25 m 2 looks  8.1
+12-26 13:30:31.391 page: says: In 60 metres, turn right onto Neue Schlesingergasse
+12-26 13:30:31.406 page: preview turn 64 m 0 wrong ones before
+12-26 13:30:31.792 page: sign 274-40 Limit 40 10 m 2 looks  -2.7
+12-26 13:30:31.801 page: sign 123 Roadworks 13 m 2 looks  7.9
+12-26 13:30:33.706 page: co-driver pa13
+12-26 13:30:33.707 page: says: This lane only goes straight. Move one lane to the right when it is free.
+12-26 13:30:35.019 page: sign 306 Priority road 16 m 2 looks  9.5
+12-26 13:30:35.024 page: say now 36
+12-26 13:30:35.024 page: says: Turn right onto Neue Schlesingergasse. Then turn left
+12-26 13:30:42.288 made 1.6 s of speech in 10.88 s, 6 steps
+12-26 13:30:45.362 made 0.8 s of speech in 3.07 s, 6 steps
+12-26 13:30:46.676 page: says: In 80 metres, turn left
+12-26 13:30:47.560 page: preview turn 75 m 0 wrong ones before
+12-26 13:30:48.241 made 1.0 s of speech in 2.88 s, 6 steps
+12-26 13:30:51.039 made 0.7 s of speech in 2.80 s, 6 steps
+12-26 13:30:51.124 voice starts 16098 ms after it was asked, 2.6 s
+12-26 13:30:52.580 memory 391 MB, heat 0, battery -100%
+12-26 13:30:53.894 made 1.3 s of speech in 2.75 s, 6 steps
+12-26 13:30:56.261 page: say now 28
+12-26 13:30:56.261 page: says: Turn left
+12-26 13:30:59.940 made 2.6 s of speech in 6.03 s, 8 steps, ahead
+12-26 13:31:02.075 page: say now 5
+12-26 13:31:02.075 page: says: You have arrived
+12-26 13:31:02.223 made 0.5 s of speech in 2.28 s, 6 steps
+12-26 13:31:04.982 made 0.8 s of speech in 2.76 s, 6 steps
+12-26 13:31:04.997 voice starts 2921 ms after it was asked, 0.8 s
+12-26 13:31:07.849 page: drive ends
+12-26 13:31:11.978 made 2.3 s of speech in 6.98 s, 8 steps, ahead
+12-26 13:31:14.599 made 1.5 s of speech in 2.62 s, 8 steps, ahead
+12-26 13:31:19.260 made 3.7 s of speech in 4.66 s, 8 steps, ahead
+12-26 13:31:22.589 memory 390 MB, heat 0, battery -100%
+12-26 13:31:52.580 memory 390 MB, heat 0, battery -100%

@@ -1,0 +1,274 @@
+{
+ "origin": "fahrspur://app",
+ "secure": true,
+ "font": [
+  1,
+  "33 ms"
+ ],
+ "search": [
+  "Hanau, Hesse, Germany",
+  "141 ms"
+ ],
+ "route": [
+  [
+   16957,
+   23,
+   "10 with lanes"
+  ],
+  "570 ms"
+ ],
+ "offline map": [
+  [
+   "49 tiles",
+   "3338 roads",
+   "2603 named",
+   "37 roundabouts",
+   "116 side roads"
+  ],
+  "1092 ms"
+ ],
+ "offline route": [
+  [
+   17603,
+   "20 min",
+   "998 roundabout right Industriestraße | 1021 rb exit right Industriestraße | 1162 roundabout straight Industriestraße | 1203 rb exit right Industriestraße | 1849 roundabout straight Industriestraße | 1890 rb exit right Industriestraße | 2390 turn left St 2305 | 3671 on ramp slight right  | 8775 off ramp slight right  | 11700 off ramp slight right  | 12240 fork slight right  | 14881 off ramp slight right  | 16291 roundabout left Friedrich-Ebert-Anlage | 16361 rb exit right Friedrich-Ebert-Anlage | 17132 turn right K 965 | 17484 turn right Römerstraße | 17603 arrive arrive Am Markt"
+  ],
+  "79 ms"
+ ],
+ "online steps": [
+  "999 roundabout 2:  | 1048 rb exit 2:  | 1957 roundabout 2: towards A 45 | 2031 rb exit 2: towards A 45 | 2381 merge : onto A 45 | 3837 lane : A 45 | 8755 off ramp : towards A 66, Frankfurt, Hanau | 10093 fork : towards A 66, Frankfurt, Hanau | 10863 merge : onto A 66 | 11680 off ramp : towards Hanau-Stadtmitte, Hanau-Nord | 11871 fork : towards Hanau-Stadtmitte, Hanau-Nord | 12221 fork : towards Hanau-Stadtmitte, Hanau-Nord | 12538 merge :  | 12691 lane :  | 13430 lane :  | 14863 off ramp :  | 15537 lane :  | 15731 lane :  | 16273 roundabout 2: onto Nürnberger Straße | 16311 rb exit 2: onto Nürnberger Straße | 16611 end of road : onto Hirschstraße | 16773 turn : onto Langstraße | 16957 arrive : Langstraße",
+  "0 ms"
+ ],
+ "save": [
+  1,
+  "51 ms"
+ ],
+ "traffic": [
+  "10 on A3",
+  "744 ms"
+ ],
+ "speed limits": [
+  [
+   200,
+   "{\n  \"version\": 0.6,\n  \"generator\": \"Overpass API via overpass-rust v.0.3.7\",\n  \"osm3s\": {\n    \"timestamp_osm_base\": \"2026-12-26T13:19:36Z\",\n    \"copyright\": \"Th"
+  ],
+  "576 ms"
+ ],
+ "start": [
+  "",
+  "10845 ms"
+ ],
+ "map": [
+  {
+   "ready": true,
+   "err": "",
+   "drawErr": [],
+   "cls": "m4 sim | nat",
+   "ticks": [
+    7508,
+    472,
+    4226,
+    4185,
+    35,
+    47,
+    31,
+    34
+   ],
+   "canvas": [
+    804,
+    1748,
+    402,
+    874,
+    "visible",
+    "block",
+    "1",
+    "visible"
+   ],
+   "gl": [
+    "WebGL 2.0",
+    false,
+    0,
+    true
+   ],
+   "stack": [
+    "CANVAS#.maplibregl-canvas",
+    "DIV#mapbox.maplibregl-map",
+    "BODY#.m4 sim still jvon",
+    "HTML#.nat"
+   ],
+   "tile": 23456,
+   "at 5 s": {
+    "at": [
+     9.0306,
+     50.0968,
+     17.2,
+     54
+    ],
+    "tiles": false,
+    "houses": 1,
+    "roads": 3,
+    "colours": [
+     10,
+     "201,223,196,255 / 238,240,238,255 / 181,190,202,255 / 255,255,255,255"
+    ]
+   },
+   "at 10 s": {
+    "at": [
+     9.0305,
+     50.0969,
+     17.2,
+     53
+    ],
+    "tiles": false,
+    "houses": 1,
+    "roads": 3,
+    "colours": [
+     85,
+     "201,223,196,255 / 106,118,91,255 / 238,240,238,255 / 255,255,255,255"
+    ]
+   },
+   "at 15 s": {
+    "at": [
+     9.0298,
+     50.0975,
+     17.4,
+     46
+    ],
+    "tiles": true,
+    "houses": 0,
+    "roads": 3,
+    "colours": [
+     149,
+     "153,157,138,255 / 130,137,131,255 / 51,73,57,255 / 17,38,31,255"
+    ]
+   },
+   "at 20 s": {
+    "at": [
+     9.0288,
+     50.0985,
+     18.3,
+     70
+    ],
+    "tiles": false,
+    "houses": 0,
+    "roads": 2,
+    "colours": [
+     13,
+     "180,188,199,255 / 223,228,234,255 / 0,0,0,0 / 238,240,238,255"
+    ]
+   }
+  },
+  "42901 ms"
+ ],
+ "satellite": [
+  [
+   "0 true true 18.5 Bayerische Vermessungsverwaltung, CC BY 4.0",
+   "1 true true 18.1 Bayerische Vermessungsverwaltung, CC BY 4.0",
+   "2 true true 18.4 Bayerische Vermessungsverwaltung, CC BY 4.0",
+   "3 true true 18.2 Bayerische Vermessungsverwaltung, CC BY 4.0",
+   "4 true true 18.1 Bayerische Vermessungsverwaltung, CC BY 4.0",
+   "5 true true 18.3 HVBG",
+   "6 true true 18.3 HVBG",
+   "7 true true 18.4 HVBG",
+   "8 true true 18.4 HVBG"
+  ],
+  "45686 ms"
+ ],
+ "photon": [
+  "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{\"osm_type\":\"W\",\"osm_id\":210310312,\"osm_key\":\"amenity\",\"osm_value\":\"fuel\",\"type\":\"house\",\"housenumber\":\"1\",\"name\":\"TotalEnergies\",\"street\":\"Vosswaldestraße\",\"district\":\"Großauheim\",\"city\":\"Hanau\",\"state\":\"Hesse\",\"country\":\"German",
+  "1050 ms"
+ ],
+ "assistant": [
+  [
+   "what is next: In 30 metres, at the roundabout, take the second exit.",
+   "how much time is left: 14 minutes left. You will arrive at 1:37 PM.",
+   "where am i: You are on Hanauer Straße, in Alzenau.",
+   "find a petrol pump: I found Classic, 400 metres ahead. Shall we go there?",
+   "find a charging station: I found EVA E-Bike, 1.2 kilometres ahead. Shall we go there?",
+   "any Indian restaurant nearby: I found Soul Tikka, 16.3 kilometres ahead. Shall we go there?",
+   "how is the weather: It is 9 degrees, cloudy. The chance of rain in the next hours is 0 percent.",
+   "navigate to Hanover railway station: Do you mean Hannover Hauptbahnhof, 258 kilometres away?"
+  ],
+  "25208 ms"
+ ],
+ "suggest": [
+  [
+   "Hanau Bahn => Bahn-Landwirtschaft (Hanau) | Nordmainische S-Bahn (Willy-Brandt-Straße, 63450 Hanau) | Bahnstraße (63457 Hanau) | Hanau Klein-Auheim (Am Alten Bahnhof, 63456 Hanau)",
+   "Aschaff => Aschaff (Unterbessenbach) | Aschaff (63773 Goldbach) | Aschaff (Waldaschaffer Forst) | Aschaffenburg (Bayern)",
+   "Frankfurt air => Superfly Air Sports Frankfurt (August-Schanz-Straße 33-35, 60433 Frankfurt am Main) | Flughafen Frankfurt am Main (Airport, 64546 Frankfurt am Main) | Frankfurt Airport - home for times (Rheinstraße, 63225 Langen (Hessen)) | Frankfurt Airport Langen (Hotel, Robert-Bosch-Straße 26, 63225 Langen (Hessen))",
+   "Nürnberger Str => Nürnberger Straße (63801 Kleinostheim) | Nürnberger Straße (63450 Hanau) | Nürnberger Straße (63811 Stockstadt am Main) | Nürnberger Straße (63110 Rodgau)",
+   "Kaufl => Kauflandkreisel (64807 Dieburg) | Kaufland (Supermarket, Fischerstraße, 63450 Hanau) | Kaufland (Supermarket, Würzburger Straße 144, 63743 Aschaffenburg) | Kaufland (Supermarket, Weißkirchenweg 11, 63571 Gelnhausen)",
+   "Hanauer Straße 23 Alz => Hanauer Straße 23 (63755 Alzenau) | The Head Ritual (Hanauer Straße 23, 63755 Alzenau)"
+  ],
+  "8701 ms"
+ ],
+ "near": [
+  [
+   "Dettingen railway station => Dettingen Bahnhof (Bahnhofstraße 63791 Dettingen) | Dettingen Bahnhofstraße (63791 Dettingen)",
+   "Hanover railway station => Hannover Hauptbahnhof (Niki-de-Saint-Phalle-Promenade 30161 Hannover) | Mahnmal am Bahnhof Fischerhof (30449 Hannover) | Hannover Bahnhofstraße (30159 Hannover)",
+   "Kahl Bahnhof => Kahl Bahnhof (Bahnhofstraße 63796 Kahl am Main)",
+   "Aschaffenburg Hauptbahnhof => Parkhaus Am Hauptbahnhof (Elisenstraße 24 63739 Aschaffenburg)"
+  ],
+  "20652 ms"
+ ],
+ "junctions": [
+  [
+   "true",
+   "{\"cross\":16,\"ped\":6,\"school\":2,\"give\":3,\"sig\":12,\"zebra\":6,\"stop\":1}",
+   "trams 0",
+   "999 roundabout right [0] roads 0 |  | Count the exits. Yours is number 2 | Cars already in the roundabout go first | ",
+   "1957 roundabout right [0] roads 0 |  | Count the exits. Yours is number 2 | Cars already in the roundabout go first | ",
+   "2381 merge slight left [0] roads 0 |  |  |  | ",
+   "8755 off ramp slight right [1] roads 0 | 3 lanes | Use the right lane |  | ",
+   "10093 fork slight left [1] roads 3 | 3 lanes | Use the two left lanes |  | ",
+   "10863 merge slight left [0] roads 0 |  |  |  | ",
+   "11680 off ramp slight right [4] roads 0 | 4 lanes; the next turn follows at once | Use the right lane |  | Then keep left after 200 metres. Stay on the left side after this one",
+   "11871 fork slight left [0] roads 2 |  |  |  | ",
+   "12221 fork slight right [0] roads 2 |  | Use the right lane |  | ",
+   "12538 merge slight left [0] roads 0 |  |  |  | ",
+   "14863 off ramp slight right [1] roads 0 | 3 lanes | Use the right lane |  | ",
+   "16273 roundabout slight right [0] roads 0 |  | Count the exits. Yours is number 2 | Cars already in the roundabout go first | ",
+   "16611 end of road right [1] roads 3 | the next turn follows at once |  | Stop sign. Stop completely at the line. People crossing the road you turn into go first | Then turn left after 150 metres. Stay on the left side after this one",
+   "16773 turn left [0] roads 3 |  |  | Wait until no car comes towards you. Let pedestrians and cyclists cross first | "
+  ],
+  "509 ms"
+ ],
+ "preview": [
+  [
+   "sides 116 pack true",
+   "999 roundabout right lanes - wrong  |  |  | Count the exits. Yours is number 2",
+   "1957 roundabout right lanes - wrong  |  |  | Count the exits. Yours is number 2",
+   "8755 off ramp slight right lanes 001 wrong  | Use the right lane |  | Use the right lane",
+   "10093 fork slight left lanes 110 wrong  | Use the two left lanes |  | Use the two left lanes",
+   "11680 off ramp slight right lanes 0001 wrong  | Use the right lane |  | Then keep left after 200 metres",
+   "11871 fork slight left lanes - wrong  |  |  | ",
+   "12221 fork slight right lanes 01 wrong  | Use the right lane |  | Use the right lane",
+   "14863 off ramp slight right lanes 001 wrong  | Use the right lane |  | Use the right lane",
+   "16273 roundabout slight right lanes - wrong  |  |  | Count the exits. Yours is number 2",
+   "16611 end of road right lanes - wrong 72 |  |  | Then turn left after 150 metres",
+   "16773 turn left lanes - wrong  |  |  | Let oncoming cars, cyclists and pedestrians go first"
+  ],
+  "1490 ms"
+ ],
+ "photos": [
+  [
+   "656 m",
+   "183 lane straight Neue Mainzer Straße | 325 lane straight Neue Mainzer Straße | 460 lane straight Neue Mainzer Straße | 528 turn right Neue Schlesingergasse | 646 turn left  | 656 arrive arrive ",
+   "40 found",
+   "34 used",
+   [
+    "https://panoramax.openstreetmap.fr/derivates/5f/7d/61/4e/ac5e-405c-a894-06c25320fa64/sd.jpg",
+    "https://panoramax.openstreetmap.fr/derivates/65/6e/b7/d7/4ce2-4052-8f04-d6c874220e93/sd.jpg",
+    "https://panoramax.openstreetmap.fr/derivates/c2/d6/a3/4e/7441-4832-93d6-b7ca55e528bf/sd.jpg"
+   ],
+   "[\"247 KB\",[1280,590,0.1616,\"4@17 2@36 3@11 1@14 1@27 0@93 0@74 0@41\"],\"4 signs\"] 6303 ms",
+   "[\"237 KB\",[1280,590,0.1696,\"4@16 2@38 0@30 0@29 1@19 0@19 1@27 1@15 0@35 2@46 0@30 1@15 1@26 0@22 2@62 1@27 0@36 0@35 0@30 0@33 0@26\"],\"4 signs\"] 4717 ms",
+   "[\"230 KB\",[1280,590,0.1696,\"4@14 0@21 0@19 0@24 2@39 0@27 0@23 0@23 2@47 0@26 2@44 0@33 2@51 2@70 1@19 1@22 0@28 2@47\"],\"1 signs\"] 4500 ms"
+  ],
+  "23579 ms"
+ ],
+ "end": [
+  "m4 sim still",
+  "2nd exit, towards A45"
+ ]
+}
