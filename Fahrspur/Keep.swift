@@ -13,6 +13,8 @@ final class Keep {
     private var ring = [(Double, Data)](), cuts = [(Double, String)](), tRing = 0.0
     private let ci = CIContext(options: [.cacheIntermediates: false])
     private(set) var on = false
+    /// Only in the simulator: the practice drive does not end the recording.
+    var testing = false
     private var ready = true
     static let clipLimit = 24, rideLimit = 90_000_000
 
@@ -22,10 +24,10 @@ final class Keep {
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd_HH-mm-ss"
             let d = self.root.appendingPathComponent("ride_" + f.string(from: Date()))
             guard (try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)) != nil else { return }
-            self.dir = d; self.n = 0; self.clips = 0; self.bytes = 0; self.ring = []; self.cuts = []; self.tRing = 0; self.t0 = Date(); self.on = true
+            self.dir = d; self.n = 0; self.clips = 0; self.bytes = 0; self.ring = []; self.cuts = []; self.tRing = 0; self.t0 = Date(); self.on = true; Log.add("keeping moments of this drive")
         }
     }
-    func end() { q.async { for c in self.cuts { self.cut(c) }; self.cuts = []; self.on = false; self.ring = []
+    func end() { q.async { for c in self.cuts { self.cut(c) }; self.cuts = []; if self.on { Log.add("kept \(self.n) moments, \(self.clips) clips, \(self.bytes / 1000) kB") }; self.on = false; self.ring = []
         if let d = self.dir, self.n == 0, self.clips == 0 { try? FileManager.default.removeItem(at: d) }
         self.dir = nil } }
 

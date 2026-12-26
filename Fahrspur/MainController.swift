@@ -159,7 +159,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             if let h = b["hgt"] as? Double { eyes.height = Float(h) }
             UIApplication.shared.isIdleTimerDisabled = on
             place.driving(on)
-            if on, b["keep"] as? Bool == true { Keep.shared.begin() } else if !on { Keep.shared.end() }
+            if on, b["keep"] as? Bool == true { Keep.shared.begin() } else if !on, !Keep.shared.testing { Keep.shared.end() }
             if on {
                 eyes.start { [weak self] ok in self?.eyes.preview.isHidden = !ok }
             } else { eyes.stop(); eyes.preview.isHidden = true; eyes.clear.isHidden = true }
@@ -183,7 +183,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "rideWipe": Keep.shared.wipe()
         case "rideCount": Keep.shared.count { [weak self] r, p, c, mb in self?.js("window.fsRides&&fsRides(\(r),\(p),\(c),\(mb))") }
         #if targetEnvironment(simulator)
-        case "rideTest": if b["on"] as? Bool == true { Keep.shared.begin() } else { Keep.shared.end() }
+        case "rideTest": Keep.shared.testing = b["on"] as? Bool == true; if Keep.shared.testing { Keep.shared.begin() } else { Keep.shared.end() }
         case "ridePack": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { Keep.shared.pack(Log.shared.file()) { u in for x in u { try? FileManager.default.copyItem(at: x, to: URL(fileURLWithPath: o).appendingPathComponent(x.lastPathComponent)) }; try? "\(u.count)".write(toFile: o + "/packed.txt", atomically: true, encoding: .utf8) } }
         #endif
         case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }
