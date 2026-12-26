@@ -245,7 +245,7 @@ final class Ears {
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.shouldReportPartialResults = true
         q.taskHint = .dictation
-        q.contextualStrings = ["navigate to", "petrol pump", "charging station", "take me home", "continue my trip", "Navi"] + names
+        q.contextualStrings = ["navigate to", "petrol pump", "charging station", "take me home", "continue my trip", "Yatra", "Navi"] + names
         if r.supportsOnDeviceRecognition && !Net.up { q.requiresOnDeviceRecognition = true }
         req = q
         guard mic.start({ [weak self] b in
@@ -366,7 +366,7 @@ final class Ears {
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.requiresOnDeviceRecognition = true
         q.shouldReportPartialResults = true
-        q.contextualStrings = ["Hey Navi", "Navi"]
+        q.contextualStrings = ["Hey Yatra", "Yatra", "Hey Navi", "Navi"]
         guard mic.start({ b in q.append(b); if hear { siren.hear(b) } }) else { later(10); return }
         guardReq = q
         watch += 1
@@ -384,7 +384,7 @@ final class Ears {
         again = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.stopGuard(); self?.startGuard() }
     }
     static func called(_ t: String) -> Bool {
-        t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby)\\b", options: .regularExpression) != nil
+        t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra)\\b", options: .regularExpression) != nil
     }
     /// The car was connected or left.
     func carChanged() {
@@ -426,7 +426,7 @@ enum Net {
 /// Apple's language model inside newer iPhones, for free questions. Works without internet.
 final class Brain {
     static let rules = """
-    You are Navi, the voice assistant of a car navigation app in Germany. The driver speaks Indian English. \
+    You are Yatra, the voice assistant of a car navigation app in Germany. The driver speaks Indian English. \
     Answer in simple English, in at most two short sentences, because the answer is read aloud while driving. No lists, no symbols. \
     If the driver wants the app to do something, answer only with DO: and one of these commands: \
     navigate to PLACE, take me home, take me to work, find a petrol station, find a charging station, find a car park, find a restaurant, find a cafe, find a toilet, \
