@@ -42,9 +42,11 @@ final class Log: NSObject, MXMetricManagerSubscriber {
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
     private func add(_ s: String) { write(s) }
+    /// The driver's own keys never leave the phone, not even inside an error message.
+    static func clean(_ s: String) -> String { s.contains("ey=") ? s.replacingOccurrences(of: "([?&](?:key|apikey|token)=)[^&\\s]+", with: "$1...", options: [.regularExpression, .caseInsensitive]) : s }
 
     private func write(_ s: String) {
-        let line = "\(time.string(from: Date())) \(s)\n"
+        let line = "\(time.string(from: Date())) \(Self.clean(s))\n"
         q.async {
             if self.h == nil {
                 if !FileManager.default.fileExists(atPath: self.now.path) { FileManager.default.createFile(atPath: self.now.path, contents: nil) }
@@ -70,7 +72,7 @@ final class Log: NSObject, MXMetricManagerSubscriber {
             var t = "Yatra log. It holds what was said to the assistant and names of roads and destinations.\n"
             for (n, f, m) in [("CRASHES", crash, 60_000), ("REPORTS FROM APPLE", apple, 400_000), ("OLDER", old, 700_000), ("LOG", now, 800_000)] {
                 guard let d = try? Data(contentsOf: f), !d.isEmpty else { continue }
-                t += "\n######## \(n)\n" + String(decoding: d.suffix(m), as: UTF8.self)
+                t += "\n######## \(n)\n" + Self.clean(String(decoding: d.suffix(m), as: UTF8.self))
             }
             do { try t.write(to: u, atomically: true, encoding: .utf8); return u } catch { return nil }
         }

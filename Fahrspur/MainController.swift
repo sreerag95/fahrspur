@@ -67,7 +67,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let w = "[" + words.map { "[\(quote($0.0)),\($0.1)]" }.joined(separator: ",") + "]"
             self?.js("window.fsHeard&&fsHeard(\(quote(text)),\(done),\(w))")
         }
-        ears.onAgain = { [weak self] text, more in self?.js("window.fsAgain&&fsAgain(\(quote(text)),[\(more.map(quote).joined(separator: ","))])") }
+        ears.onAgain = { [weak self] text, more, en in self?.js("window.fsAgain&&fsAgain(\(quote(text)),[\(more.map(quote).joined(separator: ","))],[\(en.map(quote).joined(separator: ","))])") }
         street.judge = { [weak self] g, f in if let e = self?.eyes { e.along(g, f) } else { f(0) } }
         ears.onWake = { [weak self] in self?.voice.beep(1200, 1); self?.js("window.fsWake&&fsWake()") }
         ears.siren.onSiren = { [weak self] p in self?.js("window.fsSiren&&fsSiren(\(p))") }
@@ -82,6 +82,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         Sound.shared.onLost = { [weak self] in self?.voice.stop(); self?.ears.finish() }
         voice.natural.onWork = { [weak self] on in self?.eyes.calm = on }
         Net.start()
+        NewEar.prepare()
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.voice.refresh() }
     }
 
@@ -236,6 +237,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             voice.stop()
             ears.listen(b["names"] as? [String] ?? [])
         case "listenEnd": ears.finish()
+        case "place":
+            brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
         case "wake": Sound.shared.wakeInCar = b["car"] as? Bool ?? false; ears.handsFree(b["on"] as? Bool ?? false)
         case "lookReady": js("window.fsLookReady&&fsLookReady(\(quote(Scene.state)))"); if Scene.ready { scene.warm() }
@@ -266,7 +269,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=6;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=7;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

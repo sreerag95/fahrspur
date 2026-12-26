@@ -193,12 +193,14 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 final class Ears {
     /// text, finished, words with their start time in seconds
     var onText: ((String, Bool, [(String, Double)]) -> Void)?
-    var onAgain: ((String, [String]) -> Void)?
+    /// best German text, other readings, a second English reading
+    var onAgain: ((String, [String], [String]) -> Void)?
     var onWake: (() -> Void)?
     private let mic = Mic()
     private var task: SFSpeechRecognitionTask?
     private var req: SFSpeechAudioBufferRecognitionRequest?
     private var second: SFSpeechRecognitionTask?
+    private var turnB = 0
     private var quiet: Timer?
     private var text = ""
     private var words: [(String, Double)] = []
@@ -262,7 +264,12 @@ final class Ears {
                         self.text = t
                         self.words = res.bestTranscription.segments.map { ($0.substring, $0.timestamp) }
                     }
-                    if !self.ending { self.onText?(self.text, false, []); self.wait(1.1) }
+                    if !self.ending {
+                        self.onText?(self.text, false, [])
+                        // a place is often said in two parts, with a short pause before the town or the number
+                        let l = self.text.lowercased()
+                        self.wait(l.range(of: "\\b(to|navigate|drive|take|find|going|yatra|navi)\\b", options: .regularExpression) != nil ? (l.split(separator: " ").count < 4 ? 2.4 : 1.8) : 1.2)
+                    }
                 }
                 if let err, self.text.isEmpty { Log.add("hearing: \(err.localizedDescription)") }
                 if err != nil || res?.isFinal == true { self.done() }
@@ -301,7 +308,24 @@ final class Ears {
     /// Plays the last recording, from a given second, to the German recogniser.
     func hearAgain(from: Double, names: [String]) {
         second?.cancel(); second = nil
-        guard !tape.isEmpty, let r = Self.hearing(["de-DE", "de-AT", "de-CH"]) else { onAgain?("", []); return }
+        guard !tape.isEmpty else { onAgain?("", [], []); return }
+        // three ears at once: the older German one, and the new speech engine of iOS 26 in German and in Indian English
+        turnB += 1; let me = turnB, tape = self.tape, t00 = CACurrentMediaTime()
+        var old: [String]?, neu: [String]?, en: [String]?, sent = false
+        let send = { [weak self] in
+            guard let self, !sent, self.turnB == me else { return }
+            sent = true
+            let a = old ?? [], b = neu ?? []
+            Log.add(String(format: "ears after %.1f s: older %d, new %d, English %d", CACurrentMediaTime() - t00, a.count, b.count, (en ?? []).count))
+            var all = [String](); for i in 0..<6 { if i < b.count { all.append(b[i]) }; if i < a.count { all.append(a[i]) } }
+            var seen = Set<String>(); all = all.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            self.onAgain?(all.first ?? "", Array(all.dropFirst().prefix(7)), en ?? [])
+        }
+        let look = { if old != nil && neu != nil && en != nil { send() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6, execute: send)
+        NewEar.hear(tape, "de-DE", names, from) { neu = $0; look() }
+        NewEar.hear(tape, "en-IN", names, 0) { en = $0; look() }
+        guard let r = Self.hearing(["de-DE", "de-AT", "de-CH"]) else { old = []; look(); return }
         let q = SFSpeechAudioBufferRecognitionRequest()
         q.shouldReportPartialResults = false
         q.taskHint = .search
@@ -319,7 +343,9 @@ final class Ears {
             DispatchQueue.main.async {
                 guard open, res?.isFinal == true || err != nil else { return }
                 open = false
-                self?.onAgain?(res?.bestTranscription.formattedString ?? "", res?.transcriptions.prefix(6).map(\.formattedString) ?? [])
+                _ = self
+                old = res.map { [$0.bestTranscription.formattedString] + $0.transcriptions.prefix(6).map(\.formattedString) } ?? []
+                look()
             }
         }
     }
@@ -384,7 +410,7 @@ final class Ears {
         again = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.stopGuard(); self?.startGuard() }
     }
     static func called(_ t: String) -> Bool {
-        t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra)\\b", options: .regularExpression) != nil
+        t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra|yara|yatara|jathra)\\b", options: .regularExpression) != nil
     }
     /// The car was connected or left.
     func carChanged() {
@@ -446,6 +472,25 @@ final class Brain {
         }
         #endif
         done(nil)
+    }
+    /// All readings of one sentence together: the place, written as on a German map. The page checks it against what was heard.
+    func place(_ heard: [String], _ near: [String], _ done: @escaping (String) -> Void) {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            guard case .available = SystemLanguageModel.default.availability else { done(""); return }
+            Task {
+                let s = LanguageModelSession(instructions: """
+                Speech recognition wrote down one spoken destination in Germany several times, with mistakes. The speaker has an Indian English accent. \
+                Work out which German place, street or shop was said. Answer only with that destination, in correct German spelling, \
+                with house number and town if they were said. Never add a town or number that nobody said. No explanation.
+                """)
+                let a = try? await s.respond(to: "Readings: " + heard.prefix(7).joined(separator: " / ") + "\nTowns nearby: " + near.prefix(45).joined(separator: ", "), options: GenerationOptions(temperature: 0))
+                await MainActor.run { done(a?.content ?? "") }
+            }
+            return
+        }
+        #endif
+        done("")
     }
     static var ready: String {
         #if canImport(FoundationModels)
