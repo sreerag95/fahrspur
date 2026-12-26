@@ -33,30 +33,47 @@ final class Cloud {
         }
     }
 
-    /// Best first. The next one is asked when a model is gone or overloaded.
     static var host = "https://generativelanguage.googleapis.com"
+    /// The strong one, the fast one, and whatever Google calls its newest.
     private let models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"]
-    private var first = 0, extras = 2
-    private let net: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 9; c.waitsForConnectivity = false
+    /// A model that said "too many questions" rests for a while.
+    private var rest = [Int: Date](), form = [Int: Int](), warmAt = Date.distantPast
+    private let net: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 45; c.httpMaximumConnectionsPerHost = 4; c.waitsForConnectivity = false
         #if targetEnvironment(simulator)
         c.protocolClasses = [FakeGemini.self]
         #endif
         return URLSession(configuration: c) }()
 
-    /// Answers on the main queue: text, or what went wrong.
-    func ask(_ body: String, wav: Data?, pic: Data?, _ done: @escaping (String?, String?, Int) -> Void) {
+    /// Opens the line while the driver starts to speak, so that the question does not wait for it.
+    func warm() {
+        guard Date().timeIntervalSince(warmAt) > 50, !Self.key.isEmpty else { return }
+        warmAt = Date()
+        var r = URLRequest(url: URL(string: "\(Self.host)/v1beta/models?pageSize=1")!); r.setValue(Self.key, forHTTPHeaderField: "x-goog-api-key"); r.timeoutInterval = 6
+        net.dataTask(with: r) { _, _, _ in }.resume()
+    }
+
+    /// Answers on the main queue: text, or what went wrong. `quick`: while driving, the fast model first. `slow`: preparing a trip, time does not matter.
+    func ask(_ body: String, wav: Data?, pic: Data?, imgs: [String] = [], quick: Bool = false, slow: Bool = false, _ done: @escaping (String?, String?, Int) -> Void) {
         let t0 = Date(), k = Self.key
         let end = { (t: String?, e: String?) in DispatchQueue.main.async { done(t, e, Int(Date().timeIntervalSince(t0) * 1000)) } }
         guard !k.isEmpty else { end(nil, "key"); return }
-        guard let d = Self.fill(body, wav, pic) else { end(nil, "form"); return }
-        go(d, k, first, extras, 0, end)
+        guard let d = Self.fill(body, wav, pic, imgs) else { end(nil, "form"); return }
+        DispatchQueue.main.async {
+            let now = Date(), all = quick ? [1, 0, 2] : [0, 1, 2], free = all.filter { (self.rest[$0] ?? .distantPast) < now }
+            guard !free.isEmpty else { end(nil, "limit"); return }
+            self.go(d, k, free, quick, slow ? 45 : quick ? 7 : 12, 0, end)
+        }
     }
     /// Puts the recording and the picture into the question; without one of them its place is taken out.
-    static func fill(_ body: String, _ wav: Data?, _ pic: Data?) -> [String: Any]? {
+    static func fill(_ body: String, _ wav: Data?, _ pic: Data?, _ imgs: [String] = []) -> [String: Any]? {
         guard var j = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any], var c = j["contents"] as? [[String: Any]], !c.isEmpty,
               let parts = c[c.count - 1]["parts"] as? [[String: Any]] else { return nil }
         c[c.count - 1]["parts"] = parts.compactMap { p -> [String: Any]? in
             guard var i = p["inline_data"] as? [String: Any], let s = i["data"] as? String else { return p }
+            if s.hasPrefix("@@IMG") {
+                guard let n = Int(s.dropFirst(5).dropLast(2)), n < imgs.count, !imgs[n].isEmpty else { return nil }
+                i["data"] = imgs[n]; return ["inline_data": i]
+            }
             guard let d = s == "@@WAV@@" ? wav : pic else { return nil }
             i["data"] = d.base64EncodedString()
             return ["inline_data": i]
@@ -64,30 +81,39 @@ final class Cloud {
         j["contents"] = c
         return j
     }
-    private func go(_ j: [String: Any], _ key: String, _ m: Int, _ ex: Int, _ n: Int, _ end: @escaping (String?, String?) -> Void) {
-        guard m < models.count, n < 5 else { end(nil, "busy"); return }
+    /// On the main queue. Tries the models in this order, and simpler forms of the question when one is refused.
+    private func go(_ j: [String: Any], _ key: String, _ order: [Int], _ quick: Bool, _ time: Double, _ n: Int, _ end: @escaping (String?, String?) -> Void) {
+        guard let m = order.first, n < 7 else { end(nil, "busy"); return }
+        let f = form[m] ?? 0 // 0: everything, 1: without "store", 2: other thinking word, 3: plain
         var b = j, g = j["generationConfig"] as? [String: Any] ?? [:]
-        if ex > 0 { g["thinkingConfig"] = ["thinkingLevel": "low"]; b["generationConfig"] = g }
-        if ex > 1 { b["store"] = false } // Google should not keep the question
+        if f < 3 { g["thinkingConfig"] = ["thinkingLevel": quick && f < 2 ? "minimal" : "low"]; b["generationConfig"] = g }
+        if f == 0 { b["store"] = false } // Google should not keep the question
         var r = URLRequest(url: URL(string: "\(Self.host)/v1beta/models/\(models[m]):generateContent")!)
-        r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+        r.httpMethod = "POST"; r.timeoutInterval = time; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         r.httpBody = try? JSONSerialization.data(withJSONObject: b)
         net.dataTask(with: r) { d, a, e in
-            guard let d, let c = (a as? HTTPURLResponse)?.statusCode else { end(nil, (e as? URLError)?.code == .timedOut ? "slow" : "net"); return }
-            let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
-            if c == 200 {
-                self.first = m; self.extras = ex
-                let p = ((o?["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
-                let t = p.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
-                end(t.isEmpty ? nil : t, t.isEmpty ? "empty" : nil); return
+            DispatchQueue.main.async {
+                guard let d, let c = (a as? HTTPURLResponse)?.statusCode else { end(nil, (e as? URLError)?.code == .timedOut ? "slow" : "net"); return }
+                let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+                if c == 200 {
+                    let p = ((o?["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
+                    let t = p.filter { $0["thought"] as? Bool != true }.compactMap { $0["text"] as? String }.joined()
+                    end(t.isEmpty ? nil : t, t.isEmpty ? "empty" : nil); return
+                }
+                let why = (o?["error"] as? [String: Any])?["message"] as? String ?? ""
+                Log.add("Gemini \(self.models[m]): \(c) \(why.prefix(220))")
+                let rest = Array(order.dropFirst())
+                if c == 401 || c == 403 || why.lowercased().contains("api key") { end(nil, "key") }
+                else if c == 400, f < 3 { self.form[m] = f + 1; self.go(j, key, order, quick, time, n + 1, end) }
+                else if c == 429 {
+                    // Google says which limit it was: the one per minute or the one per day
+                    let day = String(decoding: d, as: UTF8.self).contains("PerDay")
+                    self.rest[m] = Date().addingTimeInterval(day ? 7200 : 65)
+                    if rest.isEmpty { end(nil, "limit") } else { self.go(j, key, rest, quick, time, n + 1, end) }
+                }
+                else if c == 404 || c >= 500 { if rest.isEmpty { end(nil, "busy") } else { self.go(j, key, rest, quick, time, n + 1, end) } }
+                else { end(nil, "error \(c)") }
             }
-            let why = (o?["error"] as? [String: Any])?["message"] as? String ?? ""
-            Log.add("Gemini \(self.models[m]): \(c) \(why.prefix(220))")
-            let w = why.lowercased()
-            if c == 401 || c == 403 || w.contains("api key") { end(nil, "key") }
-            else if c == 400, ex > 0 { self.go(j, key, m, ex - 1, n + 1, end) }
-            else if c == 404 || c >= 500 || c == 429 { if m + 1 < self.models.count { self.go(j, key, m + 1, ex, n + 1, end) } else { end(nil, c == 429 ? "limit" : "busy") } }
-            else { end(nil, "error \(c)") }
         }.resume()
     }
 
@@ -137,9 +163,9 @@ final class FakeGemini: URLProtocol {
         Cloud.save("test-key")
         let f = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
         let tape = (0..<20).map { n -> AVAudioPCMBuffer in let b = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 4800)!; b.frameLength = 4800; for i in 0..<4800 { b.floatChannelData![0][i] = 0.3 * sin(Float(n * 4800 + i) * 0.06) }; return b }
-        let body = "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"hello\"},{\"inline_data\":{\"mime_type\":\"image/jpeg\",\"data\":\"@@PIC@@\"}},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"@@WAV@@\"}}]}],\"generationConfig\":{\"maxOutputTokens\":100}}"
+        let body = "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"hello\"},{\"inline_data\":{\"mime_type\":\"image/jpeg\",\"data\":\"@@IMG0@@\"}},{\"inline_data\":{\"mime_type\":\"image/jpeg\",\"data\":\"@@PIC@@\"}},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"@@WAV@@\"}}]}],\"generationConfig\":{\"maxOutputTokens\":100}}"
         let w = Cloud.wav(tape); if let o = ProcessInfo.processInfo.environment["FS_OUT"] { try? w?.write(to: URL(fileURLWithPath: o + "/say.wav")) }
-        c.ask(body, wav: w, pic: Data([255, 216, 255, 224, 1, 2, 3])) { t, e, ms in Cloud.save(""); done("\(t ?? "nothing") \(e ?? "") \(ms) ms, key gone \(Cloud.key.isEmpty)") }
+        c.ask(body, wav: w, pic: Data([255, 216, 255, 224, 1, 2, 3]), imgs: [Data([255, 216, 255, 9]).base64EncodedString()], quick: true) { t, e, ms in Cloud.save(""); done("\(t ?? "nothing") \(e ?? "") \(ms) ms, key gone \(Cloud.key.isEmpty)") }
     }
 }
 #endif

@@ -268,7 +268,9 @@ final class Ears {
                         self.onText?(self.text, false, [])
                         // a place is often said in two parts, with a short pause before the town or the number
                         let l = self.text.lowercased()
-                        self.wait(l.range(of: "\\b(to|navigate|drive|take|find|going|yatra|navi)\\b", options: .regularExpression) != nil ? (l.split(separator: " ").count < 4 ? 2.4 : 1.8) : 1.2)
+                        let w = l.split(separator: " "), open = ["to", "in", "at", "the", "of", "near", "and", "am", "my", "a", "number", "from"].contains(w.last.map(String.init) ?? "")
+                        let place = l.range(of: "\\b(to|navigate|drive|take|find|going|yatra|navi)\\b", options: .regularExpression) != nil
+                        self.wait(open ? 2.4 : place ? (w.count < 4 ? 2.2 : 1.5) : w.count < 3 ? 1.1 : 0.9)
                     }
                 }
                 if let err, self.text.isEmpty { Log.add("hearing: \(err.localizedDescription)") }

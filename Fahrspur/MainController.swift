@@ -244,10 +244,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "listenEnd": ears.finish()
         case "gemKey": Cloud.save((b["v"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
         case "wakeWords": Ears.own = (b["l"] as? [String] ?? []).map { $0.lowercased() }
+        case "warm": cloud.warm()
         case "cloud":
             let id = b["id"] as? Int ?? 0, body = b["body"] as? String ?? "", wav = b["wav"] as? Bool == true ? ears.recording : nil
             let send = { [weak self] (p: Data?) in
-                self?.cloud.ask(body, wav: wav, pic: p) { t, e, ms in
+                self?.cloud.ask(body, wav: wav, pic: p, imgs: b["imgs"] as? [String] ?? [], quick: b["quick"] as? Bool == true, slow: b["prep"] as? Bool == true) { t, e, ms in
                     Log.add("Gemini asked: sound \((wav?.count ?? 0) / 1000) kB, picture \((p?.count ?? 0) / 1000) kB")
                     self?.js("window.fsCloud&&fsCloud(\(id),\(t.map(quote) ?? "null"),\(e.map(quote) ?? "null"),\(ms))")
                 }
@@ -255,7 +256,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             guard b["pic"] as? Bool == true else { send(nil); break }
             var gone = false
             eyes.blurred { p in if !gone { gone = true; send(p) } }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if !gone { gone = true; send(nil) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if !gone { gone = true; send(nil) } }
         case "plan":
             let q = b["q"] as? String ?? "", f = b["facts"] as? String ?? ""
             let run = { [weak self] (g: CGImage?) in self?.brain.plan(q, f, g) { t in self?.js("window.fsPlan&&fsPlan(\(t.map(quote) ?? "null"))") } }
@@ -295,7 +296,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=8;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=9;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
