@@ -34,7 +34,7 @@ final class Keep {
         self.dir = nil } }
 
     /// The picture at most `width` long, with heads and number plates as big squares that nobody can read.
-    private func safe(_ px: CVPixelBuffer, _ o: [FSDet], _ width: CGFloat) -> CGImage? {
+    func safe(_ px: CVPixelBuffer, _ o: [FSDet], _ width: CGFloat) -> CGImage? {
         let i = CIImage(cvPixelBuffer: px), k = min(1, width / max(i.extent.width, i.extent.height)), s = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
         guard let g = ci.createCGImage(s, from: s.extent.integral) else { return nil }
         let W = g.width, H = g.height, row = W * 4

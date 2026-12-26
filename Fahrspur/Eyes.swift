@@ -47,6 +47,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var reading = false, readSince = Date(), readStuck = false
     /// The next camera picture, small enough for the language model. Set on the main thread, answered there.
     private var snaps = [(CGImage?) -> Void]()
+    /// One picture for the assistant outside the phone: heads and number plates cannot be read.
+    private var blurs = [(Data?) -> Void]()
+    func blurred(_ f: @escaping (Data?) -> Void) { q.async { if self.session.isRunning { self.blurs.append(f) } else { DispatchQueue.main.async { f(nil) } } } }
     func snap(_ f: @escaping (CGImage?) -> Void) { q.async { if self.session.isRunning { self.snaps.append(f) } else { DispatchQueue.main.async { f(nil) } } } }
     /// Words on signs, read near a junction. Written on the main thread.
     var wantsText = false, names = [String]()
@@ -68,6 +71,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     /// Everything found in the last two looks, also what is not certain yet: only for making heads and number plates unreadable.
     private var found = [[FSDet]]()
     private var hidden: [FSDet] { found.flatMap { $0 } }
+    private func scaled(_ l: [FSDet], _ k: Float) -> [FSDet] { k == 1 ? l : l.map { var d = $0; d.x *= k; d.y *= k; d.w *= k; d.h *= k; return d } }
     private static let nw: Int32 = 672, nh: Int32 = 384
 
     override init() {
@@ -678,6 +682,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let i = CIImage(cvPixelBuffer: ax), k = 896 / max(i.extent.width, i.extent.height), s = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
             let g = Self.ci.createCGImage(s, from: s.extent.integral), f = snaps; snaps = []
             DispatchQueue.main.async { f.forEach { $0(g) } }
+        }
+        if !blurs.isEmpty {
+            let f = blurs; blurs = []
+            // if nothing was looked at yet, nothing is known about heads and plates: no picture then
+            let d = found.isEmpty ? nil : Keep.shared.safe(ax, scaled(hidden, Float(CVPixelBufferGetWidth(ax)) / Float(w)), 1024).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.6) }
+            DispatchQueue.main.async { f.forEach { $0(d) } }
         }
         if !wish.isEmpty {
             let a = wish; wish = []

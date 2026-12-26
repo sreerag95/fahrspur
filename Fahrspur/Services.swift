@@ -409,8 +409,12 @@ final class Ears {
         // one recognition may not run for ever
         again = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.stopGuard(); self?.startGuard() }
     }
+    /// How this driver's "Hey Yatra" is usually written down, from the voice lesson.
+    static var own: [String] = []
+    var recording: Data? { Cloud.wav(tape) }
     static func called(_ t: String) -> Bool {
-        t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra|yara|yatara|jathra)\\b", options: .regularExpression) != nil
+        if own.contains(where: { $0.count > 4 && t.contains($0) }) { return true }
+        return t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra|yara|yatara|jathra)\\b", options: .regularExpression) != nil
     }
     /// The car was connected or left.
     func carChanged() {
@@ -473,6 +477,31 @@ final class Brain {
         #endif
         done(nil)
     }
+    /// The assistant without internet: the same powers, one action at a time.
+    func plan(_ q: String, _ facts: String, _ pic: CGImage?, _ done: @escaping (String?) -> Void) {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            guard case .available = SystemLanguageModel.default.availability else { done(nil); return }
+            Task {
+                var out: String?
+                do {
+                    let s = LanguageModelSession(instructions: Plan.rules), text = "Facts: \(facts)\nThe driver says: \(q)"
+                    let p: Plan
+                    if #available(iOS 27.0, *), let pic {
+                        p = try await s.respond(to: Prompt { text; Attachment(pic) }, generating: Plan.self, options: GenerationOptions(temperature: 0)).content
+                    } else {
+                        p = try await s.respond(to: text, generating: Plan.self, options: GenerationOptions(temperature: 0)).content
+                    }
+                    out = p.json
+                } catch { Log.add("phone brain: \(String("\(error)".prefix(200)))") }
+                let o = out
+                await MainActor.run { done(o) }
+            }
+            return
+        }
+        #endif
+        done(nil)
+    }
     /// All readings of one sentence together: the place, written as on a German map. The page checks it against what was heard.
     func place(_ heard: [String], _ near: [String], _ done: @escaping (String) -> Void) {
         #if canImport(FoundationModels)
@@ -499,3 +528,39 @@ final class Brain {
         return "none"
     }
 }
+
+#if canImport(FoundationModels)
+@available(iOS 26.0, *)
+@Generable
+struct Plan {
+    static let rules = """
+    You are Yatra, the voice of a car navigation app in Germany. The driver is Indian and speaks Indian English, and does not know German traffic rules. \
+    Decide if the driver wants the app to do something (then choose the action and leave say empty) or asks a question (then action is answer, and say is the answer). \
+    say is read aloud: simple English, at most two short sentences. Put German names into [[double brackets]]. \
+    Never say that it is safe, that the way is free, or that the driver can go. Never contradict the traffic light in the facts. If you do not know something, say so.
+    """
+    @Guide(description: "What the app should do. answer if the driver only asks or talks")
+    var action: Act
+    @Guide(description: "For nearby: the kind of place. For info: arrival_time, distance_left, next_turn, which_lane, destination, my_speed, speed_limit, last_sign, where_am_i, traffic, weather, saved_trips or time. For control: mute, unmute, start_navigation, stop_navigation, other_route, continue_old_trip, show_camera, show_map, big_map, small_map, repeat, missed_turn_new_way, go_to_parked_car, go_home, go_to_work, that_was_wrong, teach_my_voice, share_log or open_settings. For setting: its id. Otherwise empty")
+    var what: String
+    @Guide(description: "For setting: the new value. Otherwise empty")
+    var value: String
+    @Guide(description: "For navigate, add_stop and save_place: street, shop or place in German spelling. Otherwise empty")
+    var place: String
+    @Guide(description: "The town, only if the driver said one")
+    var town: String
+    @Guide(description: "House number or number of the choice, only if said")
+    var number: String
+    @Guide(description: "The spoken answer. Empty for an action")
+    var say: String
+
+    @Generable
+    enum Act: String { case answer, navigate, add_stop, nearby, yes, no, pick, info, control, setting, save_place, remember, forget }
+
+    var json: String {
+        let a: [[String: Any]] = action == .answer ? [] : [["do": action.rawValue, "what": what, "value": value, "place": place, "town": town, "number": number]]
+        let d = (try? JSONSerialization.data(withJSONObject: ["heard": "", "actions": a, "say": say])) ?? Data()
+        return String(decoding: d, as: UTF8.self)
+    }
+}
+#endif

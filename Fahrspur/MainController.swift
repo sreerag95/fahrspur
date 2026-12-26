@@ -11,6 +11,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let voice = Voice()
     private let ears = Ears()
     private let brain = Brain()
+    private let cloud = Cloud()
     private let card = Card()
     private let scene = Scene()
     private let traffic = TrafficMap()
@@ -223,6 +224,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "siren": ears.sirens(b["on"] as? Bool == true ? (b["car"] as? Bool == true ? 2 : 1) : 0)
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
+        case "cloudTest":
+            FakeGemini.test(cloud) { Log.add("gemini test: \($0)") }
+            eyes.blurred { Log.add("gemini test: picture without camera \($0 == nil ? "none" : "some")") }
+            brain.plan("take me home please", "Not driving now.", nil) { Log.add("plan test: \($0 ?? "no model here")") }
         case "simTurn": view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
         case "simReady": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { 
             try? "ready".write(toFile: o + "/ready.txt", atomically: true, encoding: .utf8)
@@ -237,6 +242,27 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             voice.stop()
             ears.listen(b["names"] as? [String] ?? [])
         case "listenEnd": ears.finish()
+        case "gemKey": Cloud.save((b["v"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+        case "wakeWords": Ears.own = (b["l"] as? [String] ?? []).map { $0.lowercased() }
+        case "cloud":
+            let id = b["id"] as? Int ?? 0, body = b["body"] as? String ?? "", wav = b["wav"] as? Bool == true ? ears.recording : nil
+            let send = { [weak self] (p: Data?) in
+                self?.cloud.ask(body, wav: wav, pic: p) { t, e, ms in
+                    Log.add("Gemini asked: sound \((wav?.count ?? 0) / 1000) kB, picture \((p?.count ?? 0) / 1000) kB")
+                    self?.js("window.fsCloud&&fsCloud(\(id),\(t.map(quote) ?? "null"),\(e.map(quote) ?? "null"),\(ms))")
+                }
+            }
+            guard b["pic"] as? Bool == true else { send(nil); break }
+            var gone = false
+            eyes.blurred { p in if !gone { gone = true; send(p) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if !gone { gone = true; send(nil) } }
+        case "plan":
+            let q = b["q"] as? String ?? "", f = b["facts"] as? String ?? ""
+            let run = { [weak self] (g: CGImage?) in self?.brain.plan(q, f, g) { t in self?.js("window.fsPlan&&fsPlan(\(t.map(quote) ?? "null"))") } }
+            guard b["pic"] as? Bool == true else { run(nil); break }
+            var gone = false
+            eyes.snap { g in if !gone { gone = true; run(g) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if !gone { gone = true; run(nil) } }
         case "place":
             brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
@@ -269,7 +295,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=7;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=8;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

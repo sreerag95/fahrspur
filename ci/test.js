@@ -1,4 +1,4 @@
-__fs.cfg.sharp='';const R={origin:location.origin,secure:isSecureContext},t=async(n,f)=>{const a=performance.now();try{R[n]=[await f(),Math.round(performance.now()-a)+" ms"]}catch(e){R[n]="FAILED "+e}};
+webkit.messageHandlers.fs.postMessage({a:'cloudTest'});__fs.cfg.sharp='';const R={origin:location.origin,secure:isSecureContext},t=async(n,f)=>{const a=performance.now();try{R[n]=[await f(),Math.round(performance.now()-a)+" ms"]}catch(e){R[n]="FAILED "+e}};
 const a=[9.0640,50.0880],b=[8.9180,50.1330];let route;
 await t("font",async()=>(await document.fonts.load("600 20px 'Barlow Semi Condensed'")).length);
 await t("search",async()=>(await(await fetch("https://nominatim.openstreetmap.org/search?q=Hanau&format=jsonv2&limit=1")).json())[0].display_name);
