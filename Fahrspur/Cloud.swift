@@ -6,18 +6,31 @@ import Security
 /// Used only when the driver asks something. The key stays in the keychain of this phone.
 final class Cloud {
     private static let item: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "gemini", kSecAttrAccount as String: "key"]
+    /// Only when the keychain refuses, which can happen with an app that was signed at home: an encrypted file that is in no backup.
+    private static var file: URL {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d.appendingPathComponent("gemini.key")
+    }
     static var key: String {
         var q = item; q[kSecReturnData as String] = true
         var o: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &o) == errSecSuccess, let d = o as? Data else { return "" }
+        guard SecItemCopyMatching(q as CFDictionary, &o) == errSecSuccess, let d = o as? Data else { return (try? String(contentsOf: file, encoding: .utf8)) ?? "" }
         return String(decoding: d, as: UTF8.self)
     }
     static func save(_ k: String) {
         SecItemDelete(item as CFDictionary)
+        try? FileManager.default.removeItem(at: file)
         guard !k.isEmpty else { return }
         var q = item; q[kSecValueData as String] = Data(k.utf8); q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let r = SecItemAdd(q as CFDictionary, nil)
-        if r != errSecSuccess { Log.add("the key could not be saved: \(r)") }
+        if r != errSecSuccess {
+            Log.add("keychain refused the key: \(r), using a protected file")
+            do {
+                try Data(k.utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                var u = file, v = URLResourceValues(); v.isExcludedFromBackup = true; try u.setResourceValues(v)
+            } catch { Log.add("the key could not be saved: \(error.localizedDescription)") }
+        }
     }
 
     /// Best first. The next one is asked when a model is gone or overloaded.
