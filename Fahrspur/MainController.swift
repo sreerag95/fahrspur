@@ -181,7 +181,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "rideCount": Keep.shared.count { [weak self] r, p, c, mb in self?.js("window.fsRides&&fsRides(\(r),\(p),\(c),\(mb))") }
         #if targetEnvironment(simulator)
         case "rideTest":
-            web.takeSnapshot(with: nil) { [weak self] i, _ in self?.photos.record(b["l"] as? [String] ?? [], i) { self?.js("window.__recorded=1") } }
+            let c = WKSnapshotConfiguration(); c.snapshotWidth = 320; web.takeSnapshot(with: c) { [weak self] i, _ in self?.photos.record(b["l"] as? [String] ?? [], i) { self?.js("window.__recorded=1") } }
         case "ridePack": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { Keep.shared.pack(Log.shared.file()) { u in for x in u { try? FileManager.default.copyItem(at: x, to: URL(fileURLWithPath: o).appendingPathComponent(x.lastPathComponent)) }; try? "\(u.count)".write(toFile: o + "/packed.txt", atomically: true, encoding: .utf8) } }
         #endif
         case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }

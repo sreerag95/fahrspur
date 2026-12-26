@@ -7,7 +7,11 @@ import CoreImage
 /// only the last ten seconds are held in memory, and written when something happens.
 final class Keep {
     static let shared = Keep()
+    #if targetEnvironment(simulator)
+    private let q = DispatchQueue(label: "keep", qos: .userInteractive)
+    #else
     private let q = DispatchQueue(label: "keep", qos: .utility)
+    #endif
     private let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("rides")
     private var dir: URL?, n = 0, clips = 0, bytes = 0, t0 = Date()
     private var ring = [(Double, Data)](), cuts = [(Double, String)](), tRing = 0.0
@@ -69,7 +73,7 @@ final class Keep {
             autoreleasepool {
                 let a = CACurrentMediaTime()
                 if let d = self.safe(px, o, 854).flatMap({ UIImage(cgImage: $0).jpegData(compressionQuality: 0.5) }) { self.ring.append((t, d)) }
-                self.ms += (CACurrentMediaTime() - a) * 1000; self.fed += 1; if self.fed == 20 || self.fed % 1000 == 0 { Log.add(String(format: "recorder: %.1f ms for a picture", self.ms / Double(self.fed))) }
+                self.ms += (CACurrentMediaTime() - a) * 1000; self.fed += 1; if self.fed == 5 || self.fed == 20 || self.fed % 1000 == 0 { Log.add(String(format: "recorder: %.1f ms for a picture", self.ms / Double(self.fed))) }
                 while let f = self.ring.first, t - f.0 > 16 { self.ring.removeFirst() }
                 let due = self.cuts.filter { t - $0.0 > 5 }
                 if !due.isEmpty { self.cuts.removeAll { t - $0.0 > 5 }; due.forEach(self.cut) }
