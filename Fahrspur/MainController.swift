@@ -53,6 +53,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         web.load(URLRequest(url: URL(string: "fahrspur://app/index.html")!))
 
         eyes.onSee = { [weak self] json in self?.js("window.fsSee&&fsSee(\(json))") }
+        eyes.onHeight = { [weak self] h in self?.js("window.fsHeight&&fsHeight(\(h))") }
         eyes.onSigns = { [weak self] json in self?.js("window.fsSigns&&fsSigns(\(json))") }
         eyes.onText = { [weak self] json in self?.js("window.fsText&&fsText(\(json))") }
         eyes.onProblem = { [weak self] in self?.eyes.preview.isHidden = true }
@@ -157,9 +158,27 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             if let h = b["hgt"] as? Double { eyes.height = Float(h) }
             UIApplication.shared.isIdleTimerDisabled = on
             place.driving(on)
+            if on, b["keep"] as? Bool == true { Keep.shared.begin() } else if !on { Keep.shared.end() }
             if on {
                 eyes.start { [weak self] ok in self?.eyes.preview.isHidden = !ok }
             } else { eyes.stop(); eyes.preview.isHidden = true; eyes.clear.isHidden = true }
+        case "keep":
+            let why = b["why"] as? String ?? "", info = b["info"] as? String ?? "", clip = b["clip"] as? Bool ?? false, c = WKSnapshotConfiguration()
+            guard Keep.shared.on else { break }
+            c.afterScreenUpdates = false; c.snapshotWidth = view.bounds.width > view.bounds.height ? 320 : 170
+            web.takeSnapshot(with: c) { [weak self] i, _ in self?.eyes.keep(why, info, i, clip) }
+        case "rideShare":
+            Keep.shared.pack(Log.shared.file()) { [weak self] u in
+                guard let self else { return }
+                self.js("window.fsPacked&&fsPacked(\(u.count))")
+                if !u.isEmpty { self.sheet(u) }
+            }
+        case "rideWipe": Keep.shared.wipe()
+        case "rideCount": Keep.shared.count { [weak self] r, p, c, mb in self?.js("window.fsRides&&fsRides(\(r),\(p),\(c),\(mb))") }
+        #if targetEnvironment(simulator)
+        case "rideTest": if b["on"] as? Bool == true { Keep.shared.begin() } else { Keep.shared.end() }
+        case "ridePack": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { Keep.shared.pack(Log.shared.file()) { u in for x in u { try? FileManager.default.copyItem(at: x, to: URL(fileURLWithPath: o).appendingPathComponent(x.lastPathComponent)) }; try? "\(u.count)".write(toFile: o + "/packed.txt", atomically: true, encoding: .utf8) } }
+        #endif
         case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }
         case "locate": place.start()
         case "unlocate": place.stop()
@@ -225,8 +244,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     }
 
     private func share() {
-        guard let u = Log.shared.file() else { return }
-        let a = UIActivityViewController(activityItems: [u], applicationActivities: nil)
+        if let u = Log.shared.file() { sheet([u]) }
+    }
+    private func sheet(_ u: [URL]) {
+        let a = UIActivityViewController(activityItems: u, applicationActivities: nil)
         a.popoverPresentationController?.sourceView = view
         a.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         present(a, animated: true)
@@ -234,7 +255,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=4;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=5;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

@@ -297,3 +297,22 @@ int fs_level(const FSDet *d, int n, int h, float f, float cam, float *pitch) {
   *pitch = atanf((mid - h / 2.f) / f);
   return m;
 }
+
+/// How high the camera is above the road: cars seen from behind are about 1.82 m wide, that gives their distance, and the angle down to their wheels gives the height.
+int fs_high(const FSDet *d, int n, int w, int h, float f, float pitch, float *out, int max) {
+  int m = 0;
+  for (int i = 0; i < n && m < max; i++) {
+    float a = d[i].w / d[i].h, b = d[i].y + d[i].h / 2;
+    if (d[i].k != 2 || d[i].p < .6f || d[i].w < w * .035f || a < 1.0f || a > 1.42f || b > h - 6 || fabsf(d[i].x - w / 2.f) > w * .16f) continue;
+    float dn = atanf((b - h / 2.f) / f) - pitch, v = f * 1.82f / d[i].w * tanf(dn); if (v > .7f && v < 2.8f) out[m++] = v;
+  }
+  return m;
+}
+/// The highest row of the road in `cols` strips of the mask, seen from the bottom upwards; 1 where there is no road. Shares of the picture height.
+void fs_road(const float *p, int nw, int nh, float y0, float yh, int cols, float *top) {
+  for (int c = 0; c < cols; c++) {
+    int a = c * nw / cols, b = (c + 1) * nw / cols, t = nh, miss = 0, seen = 0;
+    for (int y = nh - 1; y >= 0; y--) { int n = 0; for (int x = a; x < b; x++) n += p[y * nw + x] > .5f; if (n * 2 > b - a) { t = y; seen++; miss = 0; } else if (seen && ++miss > 5) break; }
+    top[c] = seen > 3 ? y0 + yh * t / nh : 1;
+  }
+}

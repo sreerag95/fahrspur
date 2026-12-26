@@ -56,6 +56,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var tSeg = 0.0, tLane = 0.0, tNet = 0.0, tSend = 0.0
     private var gPitch: Float = 0, gRoll: Float = 0, gSet = false, basePitch: Float = 0, baseRoll: Float = 0
     private var lane = FSLane()
+    // the calibration: what is known so far, and what it is based on
+    private var carLevel = [Float](), carPitch: Float?, highs = [Float](), highAt = 0, road = "", movedSeen: Int32 = 0, moves = 0, calSaid = 0, calStart = 0.0
+    private var gFast: (Float, Float) = (0, 0), touchAt = 0.0, touchFrom: (Float, Float)?, touching = false, twist = 0.0
+    var onHeight: ((Float) -> Void)?
+    /// Moments to keep, waiting for the next picture. Used on the camera queue only.
+    private var wish = [(why: String, info: String, over: UIImage?, clip: Bool)]()
+    func keep(_ why: String, _ info: String, _ over: UIImage?, _ clip: Bool) { q.async { if self.wish.count < 4 { self.wish.append((why, info, over, clip)) } } }
     private var objs = [FSObj]()
     private static let nw: Int32 = 672, nh: Int32 = 384
 
@@ -247,6 +254,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let v = MLShapedArray<Float>(converting: a).scalars
         mask = [UInt8](repeating: 0, count: nw * bh)
         v.withUnsafeBufferPointer { p in
+            var top = [Float](repeating: 1, count: 40)
+            fs_road(p.baseAddress! + nw * nh, Int32(nw), Int32(nh), oy / Float(h), oh / Float(h), 40, &top)
+            road = top.map { String(format: "%.3f", $0) }.joined(separator: ",")
             for y in 0..<bh {
                 let fy = (Float(y) + 0.5) * Float(h) / Float(bh)
                 guard fy >= oy, fy < oy + oh else { continue }
@@ -312,19 +322,35 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             default: self.rx = -w.y; self.ry = w.x
             }
             self.lock.unlock()
+            let all = w.x * w.x + w.y * w.y + w.z * w.z, side = (max(0, all - r * r)).squareRoot(), now = m.timestamp
+            if side > 1.0 || abs(r) > 1.35 { if !self.touching { self.touching = true; self.twist = 0 }; self.touchAt = now }
+            if self.touching { if abs(r) > 0.7 { self.twist += r * 0.02 }; if now - self.touchAt > 1.2, side < 0.35 { self.touching = false; let tw = self.twist; self.q.async { self.touched(d, tw) } } }
             n += 1
             if n % 3 == 0 { self.q.async { self.tilt(d) } }
         }
     }
+    private func angles(_ g: CMAcceleration) -> (Float, Float) {
+        let gx: Double, gy: Double
+        switch now {
+        case .landscapeRight: gx = -g.y; gy = -g.x
+        case .landscapeLeft: gx = g.y; gy = g.x
+        default: gx = g.x; gy = -g.y
+        }
+        return (Float(asin(max(-1, min(1, g.z)))), Float(atan2(-gx, gy)))
+    }
+    /// After a strong jerk: did the phone stay as it was? If not, start from the new tilt and measure again.
+    private func touched(_ g: CMAcceleration, _ tw: Double) {
+        guard gSet else { return }
+        let (p, r) = angles(g), dp = p - gPitch, dr = r - gRoll
+        guard abs(dp) > 0.022 || abs(dr) > 0.022 || abs(tw) > 0.5 else { return }
+        let was = lane.pitch
+        gPitch = p; gRoll = r; basePitch = p; baseRoll = r; moves += 1
+        fs_calib(ctx, abs(tw) > 0.5 ? p : was + dp, abs(tw) > 0.5 ? 0 : lane.yaw, 0); newAim()
+        Log.add(String(format: "phone touched: %.1f up, %.1f roll, turned %.0f. Measuring again", dp * 57.3, dr * 57.3, tw * 57.3))
+    }
     private func tilt(_ g: CMAcceleration) {
         do {
-            let gx: Double, gy: Double
-            switch self.now {
-            case .landscapeRight: gx = -g.y; gy = -g.x
-            case .landscapeLeft: gx = g.y; gy = g.x
-            default: gx = g.x; gy = -g.y
-            }
-            let p = Float(asin(max(-1, min(1, g.z)))), r = Float(atan2(-gx, gy))
+            let (p, r) = angles(g)
             if !self.gSet {
                 self.gSet = true; self.gPitch = p; self.gRoll = r; self.basePitch = p; self.baseRoll = r
                 fs_calib(self.ctx, p, 0, 0)
@@ -332,8 +358,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             } else {
                 self.gPitch += (p - self.gPitch) * 0.01; self.gRoll += (r - self.gRoll) * 0.01
                 if abs(self.gPitch - self.basePitch) > 0.09 || abs(self.gRoll - self.baseRoll) > 0.09 { // the holder was moved
-                    self.basePitch = self.gPitch; self.baseRoll = self.gRoll; fs_calib(self.ctx, self.gPitch, 0, 0); self.newAim(); Log.add("the phone was moved in its holder")
-                } else if !self.aimUsed { fs_prior(self.ctx, self.gPitch) }
+                    self.basePitch = self.gPitch; self.baseRoll = self.gRoll; fs_calib(self.ctx, self.gPitch, 0, 0); self.newAim(); self.moves += 1; Log.add("the phone was moved in its holder")
+                } else if !self.aimUsed { fs_prior(self.ctx, self.carPitch ?? self.gPitch) }
             }
         }
     }
@@ -472,16 +498,21 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // MARK: the angle of the phone in its holder
 
     private var place: String { "aim\(now.rawValue)" }
-    private func newAim() { fs_ego_free(ego); ego = fs_ego_new(); aim = FSAim(); aimUsed = false; aimSaved = 0 }
+    private func newAim() { fs_ego_free(ego); ego = fs_ego_new(); aim = FSAim(); aimUsed = false; aimSaved = 0; carLevel = []; carPitch = nil; highs = []; highAt = 0; movedSeen = 0; calSaid = 0; calStart = 0 }
     /// The holder is where it was last time: start with the angle that was found then.
     private func oldAim() {
-        guard let a = UserDefaults.standard.array(forKey: place) as? [Double], a.count == 4, abs(Double(gPitch) - a[2]) < 0.05, abs(Double(gRoll) - a[3]) < 0.05 else { return }
+        guard let a = UserDefaults.standard.array(forKey: place) as? [Double], a.count == 4, abs(Double(gPitch) - a[2]) < 0.06, abs(Double(gRoll) - a[3]) < 0.05 else { return }
         fs_aim(ctx, Float(a[0] + Double(gPitch) - a[2]), Float(a[1]))
         Log.add(String(format: "holder as last time: %.1f up, %.1f sideways", a[0] * 57.3, a[1] * 57.3))
     }
     private func measure(_ y: UnsafePointer<UInt8>, _ w: Int32, _ h: Int32, _ s: Int32, _ f: Float, _ t: Double) {
         lock.lock(); let a = Float(rx), b = Float(ry); lock.unlock()
-        guard fs_ego(ego, y, w, h, s, f, gRoll, Float(speed), a, b, t, &aim) == 1, aim.n >= 12, aim.n % 4 == 0, aim.spread < 0.035 else { return }
+        let got = fs_ego(ego, y, w, h, s, f, gRoll, Float(speed), a, b, t, &aim), mv = fs_ego_moved(ego)
+        if mv != movedSeen { movedSeen = mv; highs = []; Log.add(String(format: "picture says the phone was turned: now %.1f up, %.1f sideways", aim.pitch * 57.3, aim.yaw * 57.3)) }
+        if calStart == 0 { calStart = t }
+        if calSaid < 1, aim.n >= 120 { calSaid = 1; Log.add(String(format: "calibration done after %.0f s: %.2f up, %.2f sideways, roll %.2f, spread %.2f, height %.2f", t - calStart, aim.pitch * 57.3, aim.yaw * 57.3, gRoll * 57.3, aim.spread * 57.3, height)) }
+        if calSaid < 2, t - calStart > 120 { calSaid = 2; Log.add(String(format: "after two minutes: %d measurements, %.2f up, %.2f sideways, height %.2f", aim.n, aim.pitch * 57.3, aim.yaw * 57.3, height)) }
+        guard got == 1, aim.n >= 12, aim.n % 4 == 0, aim.spread < 0.035 else { return }
         // believed only if gravity agrees roughly; hills and springs stay below this
         guard abs(aim.pitch - gPitch) < 0.12 else { return }
         if !aimUsed { aimUsed = true; Log.add(String(format: "angle found: %.1f up, %.1f sideways, gravity says %.1f up", aim.pitch * 57.3, aim.yaw * 57.3, gPitch * 57.3)) }
@@ -589,6 +620,17 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                     if m > 0, abs(p) < 0.4 { levels.append(contentsOf: Array(repeating: p, count: min(4, Int(m)))); if levels.count > 80 { levels.removeFirst(levels.count - 80) } }
                     if !levels.isEmpty { let s = levels.sorted(); fs_calib(ctx, s[s.count / 2], 0, 1); lane.pitch = s[s.count / 2] }
                 }
+                if !still {
+                    if !aimUsed {
+                        var p: Float = 0; let m = fs_level(det, k, h, f, height, &p)
+                        if m > 0, abs(p - gPitch) < 0.16 { carLevel.append(p); if carLevel.count > 60 { carLevel.removeFirst() }
+                            if carLevel.count >= 12 { let s = carLevel.sorted(); if s[s.count * 3 / 4] - s[s.count / 4] < 0.05 { let m = s[s.count / 2]; if carPitch == nil { Log.add(String(format: "cars around say %.1f up, gravity %.1f", m * 57.3, gPitch * 57.3)) }; carPitch = m; fs_prior(ctx, m) } } }
+                    } else if aim.n > 60, highs.count < 400 {
+                        var v = [Float](repeating: 0, count: 16); let m = Int(fs_high(det, k, w, h, f, lane.pitch, &v, 16))
+                        if m > 0 { highs.append(contentsOf: v.prefix(m)); if highs.count >= 90, highs.count - highAt >= 60 { highAt = highs.count; let s = highs.sorted(), a = min(2.3, max(0.95, s[s.count / 2]))
+                            if s[s.count * 3 / 4] - s[s.count / 4] < 0.45, abs(a - height) > 0.03 { Log.add(String(format: "camera height from %d cars: %.2f m, was %.2f", s.count, a, height)); height += max(-0.25, min(0.25, a - height)); let x = height; DispatchQueue.main.async { self.onHeight?(x) } } } }
+                    }
+                }
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, gRoll, t, &o, 48)
                 objs = Array(o.prefix(Int(m)))
@@ -602,14 +644,25 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let g = Self.ci.createCGImage(s, from: s.extent.integral), f = snaps; snaps = []
             DispatchQueue.main.async { f.forEach { $0(g) } }
         }
+        if !wish.isEmpty {
+            let a = wish; wish = []
+            let things: [String] = objs.map { (o: FSObj) -> String in "\(o.k):\(Int(o.bx)),\(Int(o.by)),\(Int(o.bw)),\(Int(o.bh)),z\(Int(o.z.isFinite ? o.z : 0))" }
+            var s = "pitch \(lane.pitch) yaw \(lane.yaw) roll \(gRoll) gravity \(gPitch) f \(f) size \(w)x\(h)"
+            s += " n \(aim.n) spread \(aim.spread) height \(height) lane \(lane.on) \(lane.l) \(lane.r) \(lane.th)"
+            s += " road [\(road)] things " + things.joined(separator: " ")
+            for x in a { Keep.shared.moment(px, objs, t, why: x.why, info: x.info, see: s, over: x.over, clip: x.clip) }
+        }
+        if !hot || still { Keep.shared.feed(px, objs, t) }
         if t - tSend > 0.06 { tSend = t; send(w, h, f) }
     }
 
     private func send(_ w: Int32, _ h: Int32, _ f: Float) {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
+        let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
+        let cal = "cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink)}" }.joined(separator: ",")
-        onSee?("{env:{\(env)},w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
+        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
         painted = ""
     }
 

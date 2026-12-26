@@ -1,0 +1,158 @@
+import UIKit
+import AVFoundation
+import CoreImage
+
+/// Pictures and short clips of a drive, so that mistakes can be looked at later. They stay on this phone until the driver shares them.
+/// People's heads and the number plates are made unreadable before anything is written. Nothing is recorded all the time:
+/// only the last ten seconds are held in memory, and written when something happens.
+final class Keep {
+    static let shared = Keep()
+    private let q = DispatchQueue(label: "keep", qos: .utility)
+    private let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("rides")
+    private var dir: URL?, n = 0, clips = 0, bytes = 0, t0 = Date()
+    private var ring = [(Double, Data)](), cuts = [(Double, String)](), tRing = 0.0
+    private let ci = CIContext(options: [.cacheIntermediates: false])
+    private(set) var on = false
+    private var ready = true
+    static let clipLimit = 24, rideLimit = 90_000_000
+
+    func begin() {
+        q.async {
+            self.tidy()
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+            let d = self.root.appendingPathComponent("ride_" + f.string(from: Date()))
+            guard (try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)) != nil else { return }
+            self.dir = d; self.n = 0; self.clips = 0; self.bytes = 0; self.ring = []; self.cuts = []; self.tRing = 0; self.t0 = Date(); self.on = true
+        }
+    }
+    func end() { q.async { for c in self.cuts { self.cut(c) }; self.cuts = []; self.on = false; self.ring = []
+        if let d = self.dir, self.n == 0, self.clips == 0 { try? FileManager.default.removeItem(at: d) }
+        self.dir = nil } }
+
+    /// Heads and number plates, as squares that nobody can read.
+    static func hide(_ i: CIImage, _ o: [FSObj]) -> CIImage {
+        var r = i; let H = i.extent.height, e = i.extent
+        for x in o {
+            let w = CGFloat(x.bw), h = CGFloat(x.bh), l = CGFloat(x.bx) - w / 2, t = CGFloat(x.by) - h / 2
+            guard h > 26 else { continue }
+            var b: CGRect
+            switch x.k {
+            case 0, 1, 3: b = CGRect(x: l - w * 0.08, y: t - h * 0.05, width: w * 1.16, height: h * 0.32)
+            case 2, 4, 5: b = CGRect(x: l + w * 0.03, y: t + h * 0.42, width: w * 0.94, height: h * 0.56)
+            default: continue
+            }
+            b.origin.y = H - b.maxY; b = b.offsetBy(dx: e.minX, dy: e.minY).intersection(e)
+            guard !b.isNull, b.width > 2, b.height > 2 else { continue }
+            let s = max(7, min(b.width, b.height * 2) / 7)
+            r = r.applyingFilter("CIPixellate", parameters: [kCIInputScaleKey: s, kCIInputCenterKey: CIVector(x: b.midX, y: b.midY)]).cropped(to: b).composited(over: r)
+        }
+        return r.cropped(to: e)
+    }
+    private func jpeg(_ i: CIImage, _ width: CGFloat, _ quality: CGFloat) -> Data? {
+        let k = min(1, width / max(i.extent.width, i.extent.height)), s = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
+        return ci.createCGImage(s, from: s.extent.integral).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: quality) }
+    }
+
+    /// Five small pictures a second for the clips. Called from the camera queue; busy times are skipped.
+    func feed(_ px: CVPixelBuffer, _ o: [FSObj], _ t: Double) {
+        guard on, ready, t - tRing > 0.19 else { return }
+        tRing = t; ready = false
+        q.async {
+            autoreleasepool {
+                if let d = self.jpeg(Self.hide(CIImage(cvPixelBuffer: px), o), 854, 0.5) { self.ring.append((t, d)) }
+                while let f = self.ring.first, t - f.0 > 16 { self.ring.removeFirst() }
+                let due = self.cuts.filter { t - $0.0 > 5 }
+                if !due.isEmpty { self.cuts.removeAll { t - $0.0 > 5 }; due.forEach(self.cut) }
+            }
+            self.ready = true
+        }
+    }
+    private func add(_ name: String, _ d: Data) { guard let dir, bytes < Self.rideLimit else { return }; try? d.write(to: dir.appendingPathComponent(name)); bytes += d.count }
+
+    /// One moment: the camera picture, the screen as the driver saw it, and the numbers behind it.
+    func moment(_ px: CVPixelBuffer, _ o: [FSObj], _ t: Double, why: String, info: String, see: String, over: UIImage?, clip: Bool) {
+        guard on else { return }
+        q.async {
+            autoreleasepool {
+                guard self.dir != nil, self.n < 400 else { return }
+                self.n += 1
+                let id = String(format: "%03d", self.n), i = Self.hide(CIImage(cvPixelBuffer: px), o)
+                if let d = self.jpeg(i, 1280, 0.62) { self.add("\(id)_camera.jpg", d) }
+                if let over, let c = over.cgImage, let g = self.ci.createCGImage(i, from: i.extent) {
+                    let s = CGSize(width: c.width, height: c.height), k = max(s.width / CGFloat(g.width), s.height / CGFloat(g.height)), w = CGFloat(g.width) * k, h = CGFloat(g.height) * k
+                    let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+                    let p = UIGraphicsImageRenderer(size: s, format: f).image { _ in
+                        UIImage(cgImage: g).draw(in: CGRect(x: (s.width - w) / 2, y: (s.height - h) / 2, width: w, height: h)); UIImage(cgImage: c).draw(in: CGRect(origin: .zero, size: s)) }
+                    if let d = p.jpegData(compressionQuality: 0.62) { self.add("\(id)_screen.jpg", d) }
+                }
+                let line = "{\"id\":\"\(id)\",\"why\":\(Self.quote(why)),\"sec\":\(Int(Date().timeIntervalSince(self.t0))),\"info\":\(info.isEmpty ? "null" : info),\"see\":\(Self.quote(see))}\n"
+                let u = self.dir!.appendingPathComponent("moments.jsonl")
+                if let h = try? FileHandle(forWritingTo: u) { _ = try? h.seekToEnd(); try? h.write(contentsOf: Data(line.utf8)); try? h.close() } else { try? Data(line.utf8).write(to: u) }
+                if clip, self.clips + self.cuts.count < Self.clipLimit, (self.cuts.last.map { t - $0.0 > 6 } ?? true) { self.cuts.append((t, id)) }
+            }
+        }
+    }
+    static func quote(_ s: String) -> String { (try? String(decoding: JSONEncoder().encode(s), as: UTF8.self)) ?? "\"\"" }
+
+    private func cut(_ c: (Double, String)) {
+        guard let dir, bytes < Self.rideLimit else { return }
+        let f = ring.filter { $0.0 > c.0 - 10.5 && $0.0 < c.0 + 5.5 }
+        guard f.count > 8, let one = UIImage(data: f[0].1)?.cgImage else { return }
+        let w = one.width / 2 * 2, h = one.height / 2 * 2, u = dir.appendingPathComponent("\(c.1)_clip.mp4")
+        guard let wr = try? AVAssetWriter(outputURL: u, fileType: .mp4) else { return }
+        let inp = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_300_000]])
+        let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: inp, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: w, kCVPixelBufferHeightKey as String: h, kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()])
+        guard wr.canAdd(inp) else { return }
+        wr.add(inp); guard wr.startWriting() else { return }
+        wr.startSession(atSourceTime: .zero)
+        for x in f {
+            autoreleasepool {
+                guard let pool = ad.pixelBufferPool, let g = UIImage(data: x.1)?.cgImage, g.width / 2 * 2 == w, g.height / 2 * 2 == h else { return }
+                var b: CVPixelBuffer?; CVPixelBufferPoolCreatePixelBuffer(nil, pool, &b); guard let b else { return }
+                ci.render(CIImage(cgImage: g), to: b)
+                var tries = 0; while !inp.isReadyForMoreMediaData, tries < 200 { usleep(5000); tries += 1 }
+                if inp.isReadyForMoreMediaData { ad.append(b, withPresentationTime: CMTime(seconds: x.0 - f[0].0, preferredTimescale: 600)) }
+            }
+        }
+        inp.markAsFinished()
+        let s = DispatchSemaphore(value: 0); wr.finishWriting { s.signal() }; _ = s.wait(timeout: .now() + 12)
+        if wr.status == .completed { clips += 1; bytes += (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0 } else { try? FileManager.default.removeItem(at: u); Log.add("clip failed: \(wr.error?.localizedDescription ?? "?")") }
+    }
+
+    private func rides() -> [URL] { ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.hasPrefix("ride_") }.sorted { $0.lastPathComponent < $1.lastPathComponent } }
+    /// The five newest drives stay, for two weeks at most.
+    private func tidy() {
+        let a = rides(); let old = Date().addingTimeInterval(-14 * 86400)
+        for (i, u) in a.enumerated() where i < a.count - 4 || ((try? u.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()) < old { try? FileManager.default.removeItem(at: u) }
+    }
+    func wipe() { q.async { for u in self.rides() where u != self.dir { try? FileManager.default.removeItem(at: u) } } }
+    /// "2 drives, 31 pictures, 6 clips, 24 MB"
+    func count(_ f: @escaping (Int, Int, Int, Int) -> Void) {
+        q.async {
+            var p = 0, c = 0, b = 0; let a = self.rides()
+            for r in a { for u in (try? FileManager.default.contentsOfDirectory(at: r, includingPropertiesForKeys: [.fileSizeKey])) ?? [] { b += (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0; if u.lastPathComponent.hasSuffix("_camera.jpg") { p += 1 }; if u.pathExtension == "mp4" { c += 1 } } }
+            DispatchQueue.main.async { f(a.count, p, c, b / 1_000_000) }
+        }
+    }
+    /// The newest drive with the log, in zip files of at most 25 MB, small enough to send in a chat.
+    func pack(_ log: URL?, _ done: @escaping ([URL]) -> Void) {
+        q.async {
+            let fm = FileManager.default, tmp = fm.temporaryDirectory.appendingPathComponent("ride-zip")
+            try? fm.removeItem(at: tmp); try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+            var parts = [[URL]](), size = 0
+            func put(_ u: URL) { let s = (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0; if parts.isEmpty || size + s > 25_000_000 { parts.append([]); size = 0 }; parts[parts.count - 1].append(u); size += s }
+            if let log { put(log) }
+            if let r = self.rides().last { for u in ((try? fm.contentsOfDirectory(at: r, includingPropertiesForKeys: [.fileSizeKey])) ?? []).sorted(by: { ($0.pathExtension == "jsonl" ? "0" : $0.lastPathComponent) < ($1.pathExtension == "jsonl" ? "0" : $1.lastPathComponent) }) { put(u) } }
+            var out = [URL]()
+            for (i, p) in parts.enumerated() {
+                let d = tmp.appendingPathComponent("Fahrspur-ride-\(i + 1)"); try? fm.createDirectory(at: d, withIntermediateDirectories: true)
+                for u in p { try? fm.copyItem(at: u, to: d.appendingPathComponent(u.lastPathComponent)) }
+                var e: NSError?; let z = tmp.appendingPathComponent("Fahrspur-ride-\(i + 1).zip")
+                NSFileCoordinator().coordinate(readingItemAt: d, options: .forUploading, error: &e) { t in try? fm.copyItem(at: t, to: z) }
+                try? fm.removeItem(at: d)
+                if fm.fileExists(atPath: z.path) { out.append(z) }
+            }
+            DispatchQueue.main.async { done(out) }
+        }
+    }
+}

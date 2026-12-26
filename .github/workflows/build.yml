@@ -53,7 +53,7 @@ jobs:
         if: always()
         timeout-minutes: 8
         run: |
-          cd shots && perl -e 'alarm 90; exec @ARGV' sips -Z 1000 *.png >/dev/null || true; [ -f practice.mp4 ] && perl -e 'alarm 240; exec @ARGV' avconvert -p Preset1280x720 -s practice.mp4 -o small.mp4 --replace >/dev/null 2>&1 && mv small.mp4 practice.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-pictures && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Simulator pictures"
+          cd shots && perl -e 'alarm 90; exec @ARGV' sips -Z 1000 *.png >/dev/null || true; [ -f practice.mp4 ] && perl -e 'alarm 240; exec @ARGV' avconvert -p Preset1280x720 -s practice.mp4 -o small.mp4 --replace >/dev/null 2>&1 && mv small.mp4 practice.mp4; rm -f small.mp4; [ "$(stat -f %z practice.mp4 2>/dev/null || echo 0)" -gt 80000000 ] && rm practice.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-pictures && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Simulator pictures"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-pictures
   publish:
     needs: [build, test]

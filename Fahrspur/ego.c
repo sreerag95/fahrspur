@@ -5,10 +5,13 @@
 #define SW 480
 #define SH 860
 #define NP 260
-#define BAG 6000
-struct FSEgo { uint8_t *a, *b, *a2, *b2, *a4, *b4; int w, h, have; double t; float (*bag)[5]; int fill, at, n, since; float ax, ay, spread, F; unsigned rnd; };
+#define BAG 3600
+struct FSEgo { uint8_t *a, *b, *a2, *b2, *a4, *b4; int w, h, have; double t; float (*bag)[5]; int fill, at, n, since; float ax, ay, spread, F; unsigned rnd; float dv[32][2]; int nd, moved; };
 FSEgo *fs_ego_new(void) { FSEgo *e = calloc(1, sizeof *e); uint8_t **p[6] = {&e->a, &e->b, &e->a2, &e->b2, &e->a4, &e->b4}; for (int i = 0; i < 6; i++) *p[i] = malloc(SW * SH); e->bag = malloc(BAG * sizeof *e->bag); e->rnd = 7; return e; }
 void fs_ego_free(FSEgo *e) { if (!e) return; free(e->a); free(e->b); free(e->a2); free(e->b2); free(e->a4); free(e->b4); free(e->bag); free(e); }
+static int cf_(const void *a, const void *b) { float d = *(const float *)a - *(const float *)b; return d > 0 ? 1 : d < 0 ? -1 : 0; }
+static float mid_(const float (*v)[2], int n, int k) { float q[32]; for (int i = 0; i < n; i++) q[i] = v[i][k]; qsort(q, n, sizeof *q, cf_); return q[n / 2]; }
+int fs_ego_moved(FSEgo *e) { return e->moved; }
 static void half(const uint8_t *s, uint8_t *d, int w, int h) { for (int y = 0; y < h / 2; y++) for (int x = 0; x < w / 2; x++) { const uint8_t *p = s + 2 * y * w + 2 * x; d[y * (w / 2) + x] = (p[0] + p[1] + p[w] + p[w + 1] + 2) >> 2; } }
 static inline float bi(const uint8_t *I, int w, float x, float y) { int i = (int)x, j = (int)y; float a = x - i, b = y - j; const uint8_t *p = I + j * w + i; return (p[0] * (1 - a) + p[1] * a) * (1 - b) + (p[w] * (1 - a) + p[w + 1] * a) * b; }
 /* one step of the search in one size; returns the leftover difference, or -1 */
@@ -36,7 +39,7 @@ int fs_ego(FSEgo *e, const uint8_t *Y, int w, int h, int st, float f, float roll
   half(e->b, e->b2, W, H); half(e->b2, e->b4, W / 2, H / 2);
   int had = e->have && e->w == W && e->h == H; e->have = 1; e->w = W; e->h = H; e->t = t;
   if (!had || dt > .25 || v < 6 || fabsf(rx) > .035f || fabsf(ry) > .05f) goto out;
-  { float F = f / k, P[NP][5]; int n = 0; if (fabsf(F - e->F) > 1) { e->F = F; e->fill = e->at = e->n = 0; } const int cw = 22; // the clearest corner in each little field, not on the own bonnet
+  { float F = f / k, P[NP][5]; int n = 0; if (fabsf(F - e->F) > 1) { e->F = F; e->fill = e->at = e->n = e->nd = 0; } const int cw = 22; // the clearest corner in each little field, not on the own bonnet
     for (int cy = 10; cy + cw < H * .8f && n < NP; cy += cw) for (int cx = 10; cx + cw < W - 10 && n < NP; cx += cw) {
       int best = 0, bx = 0, by = 0; for (int y = cy; y < cy + cw; y += 2) for (int x = cx; x < cx + cw; x += 2) { const uint8_t *p = e->a + y * W + x; int gx = abs(p[2] - p[-2]), gy = abs(p[2 * W] - p[-2 * W]), g = (gx < gy ? gx : gy) * 3 + gx + gy; if (g > best) { best = g; bx = x; by = y; } }
       if (best < 60) continue; float dx = 0, dy = 0;
@@ -58,8 +61,14 @@ int fs_ego(FSEgo *e, const uint8_t *Y, int w, int h, int st, float f, float roll
     // keep the good ones; the answer comes from thousands of points of many pictures
     for (int i = 0; i < n; i++) { float ax = P[i][0] - bx, ay = P[i][1] - by, l = sqrtf(ax * ax + ay * ay) + 1e-3f; if ((ax * P[i][2] + ay * P[i][3]) < l * .5f || fabsf(ax * P[i][3] - ay * P[i][2]) > 3 + l * .15f) continue; memcpy(e->bag[e->at], P[i], sizeof P[i]); e->at = (e->at + 1) % BAG; if (e->fill < BAG) e->fill++; }
     e->n++; ok = 1;
+    // somebody turned the phone: for a while the pictures say something else than the answer. Then start again
+    { int q = e->nd++ % 32, m = e->nd < 32 ? e->nd : 32; e->dv[q][0] = bx; e->dv[q][1] = by;
+      if (e->n < 16) { e->ax = mid_(e->dv, m, 0); e->ay = mid_(e->dv, m, 1); }
+      else if (e->n > 40 && m == 32) { float x = mid_(e->dv, 32, 0), y = mid_(e->dv, 32, 1); int c = 0; for (int i = 0; i < 32; i++) c += fabsf(e->dv[i][0] - x) < F * .05f && fabsf(e->dv[i][1] - y) < F * .05f;
+        if (c >= 18 && (fabsf(x - e->ax) > F * .046f || fabsf(y - e->ay) > F * .037f)) { e->fill = e->at = 0; e->n = 8; e->ax = x; e->ay = y; e->moved++;
+          int k = 0; for (int i = 0; i < 32; i++) if (hypotf(e->dv[i][0] - x, e->dv[i][1] - y) < F * .05f) { e->dv[k][0] = e->dv[i][0]; e->dv[k++][1] = e->dv[i][1]; } e->nd = k; } } }
     if (e->n >= 8 && e->n % 4 == 0) {
-      if (e->n < 16) { e->ax = bx; e->ay = by; } float x = e->ax, y = e->ay; double a = 0, b = 0, c = 0, p = 0, q = 0, d = 0, rs = 0, ws = 0;
+      float x = e->ax, y = e->ay; double a = 0, b = 0, c = 0, p = 0, q = 0, d = 0, rs = 0, ws = 0;
       for (int it = 0; it < 14; it++) { a = b = c = p = q = rs = ws = 0; float wide = it < 7 ? 5 - it * .6f : 1;
         for (int i = 0; i < e->fill; i++) { const float *B = e->bag[i]; float ax = B[0] - x, ay = B[1] - y, l2 = ax * ax + ay * ay + 25, l = sqrtf(l2), m = ax * B[3] - ay * B[2]; float g = B[4] / (l2 * .0016f + B[4]) , lim = (.05f + .7f / sqrtf(B[4])) * l * wide + 1; float s = m / lim; if (s > 1 || s < -1) continue; g *= (1 - s * s) * (1 - s * s) * B[4] / l2; float nx = B[3], ny = -B[2], z = B[0] * nx + B[1] * ny; a += g * nx * nx; b += g * nx * ny; c += g * ny * ny; p += g * nx * z; q += g * ny * z; rs += g * m * m; ws += g; }
         d = a * c - b * b; if (d < 1e-9) goto out; x = (c * p - b * q) / d; y = (a * q - b * p) / d; }

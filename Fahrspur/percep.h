@@ -34,6 +34,8 @@ float fs_above(const FSLane *l, int which, const uint8_t *Y, int ys, int w, int 
 void fs_even(const uint8_t *in, float *out);
 int fs_level(const FSDet *d, int n, int h, float f, float cam, float *pitch);
 void fs_lane(FSCtx *, const uint8_t *Y, int w, int h, int stride, float f, float cam, float roll, float speed, float dt, FSLane *out);
+int fs_high(const FSDet *d, int n, int w, int h, float f, float pitch, float *out, int max);
+void fs_road(const float *p, int nw, int nh, float y0, float yh, int cols, float *top);
 int fs_track(FSCtx *, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, float f, float cam, float roll, double t, FSObj *o, int max);
 #ifdef __cplusplus
 }
