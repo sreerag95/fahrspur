@@ -63,6 +63,21 @@ final class Photos {
     }
     /// Gives the memory of the networks back.
     func end() { eyes = nil }
-    /// Only for the test in the simulator: there the pictures come from here.
-    func keep(_ why: String, _ info: String, _ over: UIImage?, _ clip: Bool) { eyes?.keep(why, info, over, clip) }
+    #if targetEnvironment(simulator)
+    /// Test: photos take the way of the camera pictures through recognition into the recorder.
+    func record(_ list: [String], _ over: UIImage?, _ done: @escaping () -> Void) {
+        let e = Eyes(); var g = [CGImage](); let all = DispatchGroup()
+        for s in list { guard let u = ok(s) else { continue }; all.enter(); net.dataTask(with: u) { d, _, _ in if let i = d.flatMap({ UIImage(data: $0)?.cgImage }) { DispatchQueue.main.async { g.append(i); all.leave() } } else { all.leave() } }.resume() }
+        all.notify(queue: .main) {
+            Log.add("recorder test with \(g.count) photos"); guard !g.isEmpty else { done(); return }
+            Keep.shared.begin()
+            func step(_ n: Int) {
+                guard n < 44 else { Keep.shared.end(); done(); return }
+                if n % 9 == 4 { e.keep("test \(n)", "{\"n\":\(n)}", over, n == 13) }
+                e.photo(g[n / 9 % g.count], seq: "t", pano: false, turn: 0) { _, _, _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { step(n + 1) } }
+            }
+            step(0)
+        }
+    }
+    #endif
 }

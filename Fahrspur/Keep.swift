@@ -13,8 +13,6 @@ final class Keep {
     private var ring = [(Double, Data)](), cuts = [(Double, String)](), tRing = 0.0
     private let ci = CIContext(options: [.cacheIntermediates: false])
     private(set) var on = false
-    /// Only in the simulator: the practice drive does not end the recording.
-    var testing = false
     private var ready = true
     static let clipLimit = 24, rideLimit = 90_000_000
 

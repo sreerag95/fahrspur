@@ -159,7 +159,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             if let h = b["hgt"] as? Double { eyes.height = Float(h) }
             UIApplication.shared.isIdleTimerDisabled = on
             place.driving(on)
-            if on, b["keep"] as? Bool == true { Keep.shared.begin() } else if !on, !Keep.shared.testing { Keep.shared.end() }
+            if on, b["keep"] as? Bool == true { Keep.shared.begin() } else if !on { Keep.shared.end() }
             if on {
                 eyes.start { [weak self] ok in self?.eyes.preview.isHidden = !ok }
             } else { eyes.stop(); eyes.preview.isHidden = true; eyes.clear.isHidden = true }
@@ -169,11 +169,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             c.afterScreenUpdates = false; c.snapshotWidth = view.bounds.width > view.bounds.height ? 320 : 170
             web.takeSnapshot(with: c) { [weak self] i, _ in
                 Log.add("moment: \(why.prefix(60))\(i == nil ? ", no screen picture" : "")")
-                #if targetEnvironment(simulator)
-                self?.photos.keep(why, info, i, clip)
-                #else
                 self?.eyes.keep(why, info, i, clip)
-                #endif
             }
         case "rideShare":
             Keep.shared.pack(Log.shared.file()) { [weak self] u in
@@ -184,7 +180,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "rideWipe": Keep.shared.wipe()
         case "rideCount": Keep.shared.count { [weak self] r, p, c, mb in self?.js("window.fsRides&&fsRides(\(r),\(p),\(c),\(mb))") }
         #if targetEnvironment(simulator)
-        case "rideTest": Keep.shared.testing = b["on"] as? Bool == true; if Keep.shared.testing { Keep.shared.begin() } else { Keep.shared.end() }
+        case "rideTest":
+            web.takeSnapshot(with: nil) { [weak self] i, _ in self?.photos.record(b["l"] as? [String] ?? [], i) { self?.js("window.__recorded=1") } }
         case "ridePack": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { Keep.shared.pack(Log.shared.file()) { u in for x in u { try? FileManager.default.copyItem(at: x, to: URL(fileURLWithPath: o).appendingPathComponent(x.lastPathComponent)) }; try? "\(u.count)".write(toFile: o + "/packed.txt", atomically: true, encoding: .utf8) } }
         #endif
         case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }
