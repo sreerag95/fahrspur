@@ -10,7 +10,7 @@ final class Photos {
     private let net: URLSession = {
         let c = URLSessionConfiguration.default
         c.timeoutIntervalForRequest = 20; c.httpMaximumConnectionsPerHost = 3
-        c.httpAdditionalHeaders = ["User-Agent": "Fahrspur/2.7 (private navigation app)"]
+        c.httpAdditionalHeaders = ["User-Agent": "Yatra/3.3 (private navigation app)"]
         c.urlCache = URLCache(memoryCapacity: 8 << 20, diskCapacity: 400 << 20)
         return URLSession(configuration: c)
     }()

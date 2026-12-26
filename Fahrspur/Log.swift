@@ -66,8 +66,8 @@ final class Log: NSObject, MXMetricManagerSubscriber {
     func file() -> URL? {
         q.sync {
             try? h?.synchronize()
-            let u = FileManager.default.temporaryDirectory.appendingPathComponent("Fahrspur-log.txt")
-            var t = "Fahrspur log. It holds what was said to the assistant and names of roads and destinations.\n"
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent("Yatra-log.txt")
+            var t = "Yatra log. It holds what was said to the assistant and names of roads and destinations.\n"
             for (n, f, m) in [("CRASHES", crash, 60_000), ("REPORTS FROM APPLE", apple, 400_000), ("OLDER", old, 700_000), ("LOG", now, 800_000)] {
                 guard let d = try? Data(contentsOf: f), !d.isEmpty else { continue }
                 t += "\n######## \(n)\n" + String(decoding: d.suffix(m), as: UTF8.self)

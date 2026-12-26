@@ -66,5 +66,6 @@ jobs:
       - name: Publish the app file
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title Fahrspur --notes "Install with Sideloadly." || true
-          for i in 1 2 3 4 5; do gh release upload latest Fahrspur.ipa --clobber && exit 0; echo "upload broke off, again"; sleep 20; done; exit 1
+          cp Fahrspur.ipa Yatra.ipa; gh release edit latest --title Yatra || true
+          for i in 1 2 3 4 5; do gh release upload latest Yatra.ipa Fahrspur.ipa --clobber && exit 0; echo "upload broke off, again"; sleep 20; done; exit 1
         env: { GH_TOKEN: "${{ github.token }}" }
