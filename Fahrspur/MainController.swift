@@ -166,7 +166,13 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let why = b["why"] as? String ?? "", info = b["info"] as? String ?? "", clip = b["clip"] as? Bool ?? false, c = WKSnapshotConfiguration()
             guard Keep.shared.on else { break }
             c.afterScreenUpdates = false; c.snapshotWidth = view.bounds.width > view.bounds.height ? 320 : 170
-            web.takeSnapshot(with: c) { [weak self] i, _ in self?.eyes.keep(why, info, i, clip) }
+            web.takeSnapshot(with: c) { [weak self] i, _ in
+                #if targetEnvironment(simulator)
+                self?.photos.keep(why, info, i, clip)
+                #else
+                self?.eyes.keep(why, info, i, clip)
+                #endif
+            }
         case "rideShare":
             Keep.shared.pack(Log.shared.file()) { [weak self] u in
                 guard let self else { return }

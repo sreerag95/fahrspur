@@ -63,4 +63,6 @@ final class Photos {
     }
     /// Gives the memory of the networks back.
     func end() { eyes = nil }
+    /// Only for the test in the simulator: there the pictures come from here.
+    func keep(_ why: String, _ info: String, _ over: UIImage?, _ clip: Bool) { eyes?.keep(why, info, over, clip) }
 }
