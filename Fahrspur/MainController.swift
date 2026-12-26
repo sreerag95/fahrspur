@@ -16,6 +16,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let traffic = TrafficMap()
     private let street = Street()
     private let photos = Photos()
+    private let sharper = Sharper()
     private var back = false
     private var loaded = false
 
@@ -214,6 +215,12 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "pic":
             let id = b["id"] as? String ?? "", back: (String?) -> Void = { [weak self] t in self?.js("window.fsPic&&fsPic(\(quote(id)),\(t.map { "\"" + $0 + "\"" } ?? "null"))") }
             if let u = b["url"] as? String { photos.aerial(u, back) } else { photos.satellite(b["lat"] as? Double ?? 0, b["lon"] as? Double ?? 0, b["m"] as? Double ?? 200, back) }
+        case "sharp":
+            let id = b["id"] as? String ?? ""
+            sharper.run(b["jpg"] as? String ?? "") { [weak self] t in
+                if self?.sharper.off == true { self?.js("window.fsSharpOff&&fsSharpOff()") }
+                self?.js("window.fsPic&&fsPic(\(quote(id)),\(t.map { "\"" + $0 + "\"" } ?? "null"))")
+            }
         case "siren": ears.sirens(b["on"] as? Bool == true ? (b["car"] as? Bool == true ? 2 : 1) : 0)
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
@@ -261,7 +268,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=5;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=6;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

@@ -92,6 +92,7 @@ float fs_night_lift(const float *net, int nw, int nh, float *black) {
   float bp = fminf(.75f * d / 255, .12f), p = fmaxf(.004f, ((m + 1.5f) / 255 - bp) / (1 - bp)), k = 1; *black = bp; while (k < 45 && logf(1 + k * p) / logf(1 + k) < .34f) k *= 1.12f; return k;
 }
 void fs_night_draw(const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, const float *net, int nw, int nh, float am, float lift, float black, int m709, uint8_t *oY, int oys, uint8_t *oUV, int ouvs) {
+  float nz = (w > h ? w : h) / 1280.f; if (nz < 1) nz = 1; // more pixels are also noisier pixels
   int n = nw * nh; float kr = m709 ? .2126f : .299f, kb = m709 ? .0722f : .114f, kg = 1 - kr - kb, cu = 255 * .5f / (1 - kb), cv = 255 * .5f / (1 - kr), nk = 1 / logf(1 + lift);
   float *b = malloc(sizeof(float) * (n * 5 + (nw + 1) * 3 + w)), *ly = b, *lu = b + n, *lv = b + 2 * n, *li = b + 3 * n, *lg = b + 4 * n, *r0 = b + 5 * n, *r1 = r0 + nw + 1, *r2 = r1 + nw + 1, *fx = r2 + nw + 1; int *ix = malloc(sizeof(int) * w);
   for (int i = 0; i < n; i++) {
@@ -104,7 +105,7 @@ void fs_night_draw(const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, 
   for (int y = 0; y < h; y++) {
     float fy = (y + .5f) * nh / h - .5f; rowat(ly, nw, nh, fy, r0); rowat(li, nw, nh, fy, r1); rowat(lg, nw, nh, fy, r2); const uint8_t *p = Y + y * ys; uint8_t *o = oY + y * oys;
     for (int x = 0; x < w; x++) {
-      int i = ix[x]; float t = fx[x], c = r0[i] + (r0[i + 1] - r0[i]) * t, a = r1[i] + (r1[i + 1] - r1[i]) * t, g = r2[i] + (r2[i + 1] - r2[i]) * t, d = p[x] - a, e = 2.f + a * .02f;
+      int i = ix[x]; float t = fx[x], c = r0[i] + (r0[i + 1] - r0[i]) * t, a = r1[i] + (r1[i + 1] - r1[i]) * t, g = r2[i] + (r2[i + 1] - r2[i]) * t, d = p[x] - a, e = (2.f + a * .02f) * nz;
       d = d > e ? d - e : d < -e ? d + e : 0; d *= g; d = d > 70 ? 70 : d < -.45f * c ? -.45f * c : d; // edges back in, noise not, and no dark rings around lamps
       float v = p[x] + (c + d - p[x]) * am; o[x] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v + .5f);
     }
