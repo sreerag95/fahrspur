@@ -65,6 +65,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var wish = [(why: String, info: String, over: UIImage?, clip: Bool)]()
     func keep(_ why: String, _ info: String, _ over: UIImage?, _ clip: Bool) { q.async { if self.wish.count < 4 { self.wish.append((why, info, over, clip)) } } }
     private var objs = [FSObj]()
+    /// Everything found in the last two looks, also what is not certain yet: only for making heads and number plates unreadable.
+    private var found = [[FSDet]]()
+    private var hidden: [FSDet] { found.flatMap { $0 } }
     private static let nw: Int32 = 672, nh: Int32 = 384
 
     override init() {
@@ -639,6 +642,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                         if let c = roadUsers(model, ax, w, h, x, cw, horizon + cw / 1.75 * 0.05) { k = fs_join(&det, k, c.d, c.n, x, x + cw, ow, 140) }
                     }
                 }
+                found.append(Array(det.prefix(Int(k)))); if found.count > 2 { found.removeFirst() }
                 if signModel != nil, t - lightsAt < 0.5 { // the sign finder sees small lights better
                     let keep = det.prefix(Int(k)).filter { $0.k != 6 } + lights
                     k = Int32(min(140, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
@@ -679,9 +683,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             var s = "pitch \(lane.pitch) yaw \(lane.yaw) roll \(gRoll) gravity \(gPitch) f \(f) size \(w)x\(h)"
             s += " n \(aim.n) spread \(aim.spread) height \(height) lane \(lane.on) \(lane.l) \(lane.r) \(lane.th)"
             s += " road [\(road)] things " + things.joined(separator: " ")
-            for x in a { Keep.shared.moment(px, objs, t, why: x.why, info: x.info, see: s, over: x.over, clip: x.clip) }
+            for x in a { Keep.shared.moment(px, hidden, t, why: x.why, info: x.info, see: s, over: x.over, clip: x.clip) }
         }
-        if !hot || still { Keep.shared.feed(px, objs, t) }
+        if !hot || still { Keep.shared.feed(px, hidden, t) }
         if t - tSend > 0.06 { tSend = t; send(w, h, f) }
     }
 

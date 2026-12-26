@@ -30,14 +30,14 @@ final class Keep {
         self.dir = nil } }
 
     /// Heads and number plates, as squares that nobody can read.
-    static func hide(_ i: CIImage, _ o: [FSObj]) -> CIImage {
+    static func hide(_ i: CIImage, _ o: [FSDet]) -> CIImage {
         var r = i; let H = i.extent.height, e = i.extent
         for x in o {
-            let w = CGFloat(x.bw), h = CGFloat(x.bh), l = CGFloat(x.bx) - w / 2, t = CGFloat(x.by) - h / 2
+            let w = CGFloat(x.w), h = CGFloat(x.h), l = CGFloat(x.x) - w / 2, t = CGFloat(x.y) - h / 2
             guard h > 26 else { continue }
             var b: CGRect
             switch x.k {
-            case 0, 1, 3: b = CGRect(x: l - w * 0.08, y: t - h * 0.05, width: w * 1.16, height: h * 0.32)
+            case 0, 1, 3: b = CGRect(x: l - w * 0.14, y: t - h * 0.07, width: w * 1.28, height: h * 0.34)
             case 2, 4, 5: b = CGRect(x: l + w * 0.03, y: t + h * 0.42, width: w * 0.94, height: h * 0.56)
             default: continue
             }
@@ -54,7 +54,7 @@ final class Keep {
     }
 
     /// Five small pictures a second for the clips. Called from the camera queue; busy times are skipped.
-    func feed(_ px: CVPixelBuffer, _ o: [FSObj], _ t: Double) {
+    func feed(_ px: CVPixelBuffer, _ o: [FSDet], _ t: Double) {
         guard on, ready, t - tRing > 0.19 else { return }
         tRing = t; ready = false
         q.async {
@@ -70,7 +70,7 @@ final class Keep {
     private func add(_ name: String, _ d: Data) { guard let dir, bytes < Self.rideLimit else { return }; try? d.write(to: dir.appendingPathComponent(name)); bytes += d.count }
 
     /// One moment: the camera picture, the screen as the driver saw it, and the numbers behind it.
-    func moment(_ px: CVPixelBuffer, _ o: [FSObj], _ t: Double, why: String, info: String, see: String, over: UIImage?, clip: Bool) {
+    func moment(_ px: CVPixelBuffer, _ o: [FSDet], _ t: Double, why: String, info: String, see: String, over: UIImage?, clip: Bool) {
         guard on else { return }
         q.async {
             autoreleasepool {
@@ -95,15 +95,15 @@ final class Keep {
     static func quote(_ s: String) -> String { (try? String(decoding: JSONEncoder().encode(s), as: UTF8.self)) ?? "\"\"" }
 
     private func cut(_ c: (Double, String)) {
-        guard let dir, bytes < Self.rideLimit else { return }
+        guard let dir, bytes < Self.rideLimit else { Log.add("no clip: full"); return }
         let f = ring.filter { $0.0 > c.0 - 10.5 && $0.0 < c.0 + 5.5 }
-        guard f.count > 8, let one = UIImage(data: f[0].1)?.cgImage else { return }
+        guard f.count > 8, let one = UIImage(data: f[0].1)?.cgImage else { Log.add("no clip: only \(f.count) pictures of \(ring.count)"); return }
         let w = one.width / 2 * 2, h = one.height / 2 * 2, u = dir.appendingPathComponent("\(c.1)_clip.mp4")
-        guard let wr = try? AVAssetWriter(outputURL: u, fileType: .mp4) else { return }
+        guard let wr = try? AVAssetWriter(outputURL: u, fileType: .mp4) else { Log.add("no clip: no writer"); return }
         let inp = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_300_000]])
         let ad = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: inp, sourcePixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: w, kCVPixelBufferHeightKey as String: h, kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()])
-        guard wr.canAdd(inp) else { return }
-        wr.add(inp); guard wr.startWriting() else { return }
+        guard wr.canAdd(inp) else { Log.add("no clip: settings refused"); return }
+        wr.add(inp); guard wr.startWriting() else { Log.add("no clip: \(wr.error?.localizedDescription ?? "")"); return }
         wr.startSession(atSourceTime: .zero)
         for x in f {
             autoreleasepool {
