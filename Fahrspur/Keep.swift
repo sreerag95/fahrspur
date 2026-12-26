@@ -29,9 +29,13 @@ final class Keep {
         if let d = self.dir, self.n == 0, self.clips == 0 { try? FileManager.default.removeItem(at: d) }
         self.dir = nil } }
 
-    /// Heads and number plates, as squares that nobody can read.
-    static func hide(_ i: CIImage, _ o: [FSDet]) -> CIImage {
-        var r = i; let H = i.extent.height, e = i.extent
+    /// The picture at most `width` long, with heads and number plates as big squares that nobody can read.
+    private func safe(_ px: CVPixelBuffer, _ o: [FSDet], _ width: CGFloat) -> CGImage? {
+        let i = CIImage(cvPixelBuffer: px), k = min(1, width / max(i.extent.width, i.extent.height)), s = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
+        guard let g = ci.createCGImage(s, from: s.extent.integral) else { return nil }
+        let W = g.width, H = g.height, row = W * 4
+        guard let c = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: row, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue), let m = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        c.draw(g, in: CGRect(x: 0, y: 0, width: W, height: H))
         for x in o {
             let w = CGFloat(x.w), h = CGFloat(x.h), l = CGFloat(x.x) - w / 2, t = CGFloat(x.y) - h / 2
             guard h > 26 else { continue }
@@ -41,17 +45,21 @@ final class Keep {
             case 2, 4, 5: b = CGRect(x: l + w * 0.03, y: t + h * 0.42, width: w * 0.94, height: h * 0.56)
             default: continue
             }
-            b.origin.y = H - b.maxY; b = b.offsetBy(dx: e.minX, dy: e.minY).intersection(e)
-            guard !b.isNull, b.width > 2, b.height > 2 else { continue }
-            let s = max(7, min(b.width, b.height * 2) / 7)
-            r = r.applyingFilter("CIPixellate", parameters: [kCIInputScaleKey: s, kCIInputCenterKey: CIVector(x: b.midX, y: b.midY)]).cropped(to: b).composited(over: r)
+            b = CGRect(x: b.minX * k, y: b.minY * k, width: b.width * k, height: b.height * k).integral.intersection(CGRect(x: 0, y: 0, width: W, height: H))
+            guard !b.isNull, b.width > 1, b.height > 1 else { continue }
+            let q = max(5, Int(min(b.width, b.height * 2) / 7)), x1 = Int(b.maxX), y1 = Int(b.maxY)
+            var y = Int(b.minY)
+            while y < y1 { let ye = min(y + q, y1); var x = Int(b.minX)
+                while x < x1 { let xe = min(x + q, x1), n = (xe - x) * (ye - y); var r = 0, gr = 0, bl = 0
+                    for j in y..<ye { var p = m + j * row + x * 4; for _ in x..<xe { r += Int(p[0]); gr += Int(p[1]); bl += Int(p[2]); p += 4 } }
+                    let R = UInt8(r / n), G = UInt8(gr / n), B = UInt8(bl / n)
+                    for j in y..<ye { var p = m + j * row + x * 4; for _ in x..<xe { p[0] = R; p[1] = G; p[2] = B; p += 4 } }
+                    x = xe }
+                y = ye }
         }
-        return r.cropped(to: e)
+        return c.makeImage()
     }
-    private func jpeg(_ i: CIImage, _ width: CGFloat, _ quality: CGFloat) -> Data? {
-        let k = min(1, width / max(i.extent.width, i.extent.height)), s = i.transformed(by: CGAffineTransform(scaleX: k, y: k))
-        return ci.createCGImage(s, from: s.extent.integral).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: quality) }
-    }
+    private var ms = 0.0, fed = 0
 
     /// Five small pictures a second for the clips. Called from the camera queue; busy times are skipped.
     func feed(_ px: CVPixelBuffer, _ o: [FSDet], _ t: Double) {
@@ -59,7 +67,9 @@ final class Keep {
         tRing = t; ready = false
         q.async {
             autoreleasepool {
-                if let d = self.jpeg(Self.hide(CIImage(cvPixelBuffer: px), o), 854, 0.5) { self.ring.append((t, d)) }
+                let a = CACurrentMediaTime()
+                if let d = self.safe(px, o, 854).flatMap({ UIImage(cgImage: $0).jpegData(compressionQuality: 0.5) }) { self.ring.append((t, d)) }
+                self.ms += (CACurrentMediaTime() - a) * 1000; self.fed += 1; if self.fed == 20 || self.fed % 1000 == 0 { Log.add(String(format: "recorder: %.1f ms for a picture", self.ms / Double(self.fed))) }
                 while let f = self.ring.first, t - f.0 > 16 { self.ring.removeFirst() }
                 let due = self.cuts.filter { t - $0.0 > 5 }
                 if !due.isEmpty { self.cuts.removeAll { t - $0.0 > 5 }; due.forEach(self.cut) }
@@ -76,9 +86,9 @@ final class Keep {
             autoreleasepool {
                 guard self.dir != nil, self.n < 400 else { return }
                 self.n += 1
-                let id = String(format: "%03d", self.n), i = Self.hide(CIImage(cvPixelBuffer: px), o)
-                if let d = self.jpeg(i, 1280, 0.62) { self.add("\(id)_camera.jpg", d) }
-                if let over, let c = over.cgImage, let g = self.ci.createCGImage(i, from: i.extent) {
+                let id = String(format: "%03d", self.n), g = self.safe(px, o, 1280)
+                if let d = g.flatMap({ UIImage(cgImage: $0).jpegData(compressionQuality: 0.62) }) { self.add("\(id)_camera.jpg", d) }
+                if let over, let c = over.cgImage, let g {
                     let s = CGSize(width: c.width, height: c.height), k = max(s.width / CGFloat(g.width), s.height / CGFloat(g.height)), w = CGFloat(g.width) * k, h = CGFloat(g.height) * k
                     let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
                     let p = UIGraphicsImageRenderer(size: s, format: f).image { _ in
