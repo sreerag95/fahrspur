@@ -66,7 +66,7 @@ final class Photos {
     #if targetEnvironment(simulator)
     /// Test: photos take the way of the camera pictures through recognition into the recorder.
     func record(_ list: [String], _ over: UIImage?, _ done: @escaping () -> Void) {
-        let e = Eyes(); var g = [CGImage](); let all = DispatchGroup()
+        let e = Eyes(); e.recording = true; var g = [CGImage](); let all = DispatchGroup()
         for s in list { guard let u = ok(s) else { continue }; all.enter(); net.dataTask(with: u) { d, _, _ in if let i = d.flatMap({ UIImage(data: $0)?.cgImage }) { DispatchQueue.main.async { g.append(i); all.leave() } } else { all.leave() } }.resume() }
         all.notify(queue: .main) {
             Log.add("recorder test with \(g.count) photos"); guard !g.isEmpty else { done(); return }

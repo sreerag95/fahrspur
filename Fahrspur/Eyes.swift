@@ -570,6 +570,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // MARK: photos for the practice drive
 
     private var levels = [Float]()
+    /// Only for the test: street photos go into the recorder like camera pictures.
+    var recording = false
     private var still = false, seq = "", tPhoto = 10.0
     private func load() {
         let c = MLModelConfiguration()
@@ -685,7 +687,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             s += " road [\(road)] things " + things.joined(separator: " ")
             for x in a { Keep.shared.moment(px, hidden, t, why: x.why, info: x.info, see: s, over: x.over, clip: x.clip) }
         }
-        if !hot || still { Keep.shared.feed(px, hidden, t) }
+        if still ? recording : !hot { Keep.shared.feed(px, hidden, t) }
         if t - tSend > 0.06 { tSend = t; send(w, h, f) }
     }
 
