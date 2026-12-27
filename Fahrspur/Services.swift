@@ -117,10 +117,17 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         }
         for g in sentences where !g.isEmpty {
             coming += 1
-            var got: [Data?] = []
+            var got: [Data?] = [], gave = false
+            // a sentence that comes late is worse than one in the plain voice
+            func late() {
+                guard self.turn == me, got.count < g.count, !gave else { return }
+                if self.clip != nil || self.opening || !self.clips.isEmpty || self.s.isSpeaking { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: late); return }
+                gave = true; self.coming -= 1; Log.add("own voice too slow, Apple's voice says it"); g.forEach { self.say($0.text, lang: $0.lang) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3, execute: late)
             for p in g {
-                natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me }) { [weak self] d in
-                    guard let self, self.turn == me else { return }
+                natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me && !gave }) { [weak self] d in
+                    guard let self, self.turn == me, !gave else { return }
                     got.append(d)
                     guard got.count == g.count else { return }
                     self.coming -= 1
@@ -132,7 +139,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         }
     }
     private func next() {
-        guard clip == nil, !opening else { return }
+        guard clip == nil, !opening, queue.isEmpty else { return }
         guard !clips.isEmpty else {
             if coming == 0, queue.isEmpty { close(); onQuiet?() }
             return
@@ -167,7 +174,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         DispatchQueue.main.async {
             guard self.queue.remove(ObjectIdentifier(u)) != nil else { return }
-            if self.queue.isEmpty { self.close(); self.onQuiet?() }
+            if self.queue.isEmpty { if !self.clips.isEmpty || self.coming > 0 { self.next() } else { self.close(); self.onQuiet?() } }
         }
     }
     func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { DispatchQueue.main.async { self.queue.remove(ObjectIdentifier(u)); self.close() } }

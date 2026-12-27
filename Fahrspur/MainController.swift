@@ -63,6 +63,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             self?.js("window.__geo&&__geo.fix(\(json));window.fsBg&&fsBg()")
         }
         place.onError = { [weak self] code in self?.js("window.__geo&&__geo.err(\(code))") }
+        eyes.onBump = { [weak self] p, r in self?.js(String(format: "window.fsBump&&fsBump(%.4f,%.4f)", p, r)) }
         place.onSpeed = { [weak self] v in self?.eyes.speed = v }
         ears.onText = { [weak self] text, done, words in
             let w = "[" + words.map { "[\(quote($0.0)),\($0.1)]" }.joined(separator: ",") + "]"

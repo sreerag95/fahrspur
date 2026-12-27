@@ -31,6 +31,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var showing = false, wantsClear = true
     // how the phone turns, and how it sits in the holder
     private let mq = OperationQueue(), lock = NSLock()
+    // is the phone fixed in the car, or does somebody hold it? Turning that a car cannot make tells it
+    private var leanX = 0.0, leanY = 0.0, leanZ = 0.0, shake = 0.0, looseAt = 0.0, loose = false, bump = 0.0, bumpR = 0.0, bumpSent = (0.0, 0.0), tBump = 0.0
+    /// 0: sees something, 1: black, 2: points away from the road
+    private var blind = 0, darkSince = 0.0, tBlind = 0.0, bonnet: Float = 1
+    /// Small movements of the phone between two looks of the networks, so that what is drawn stays on the road.
+    var onBump: ((Double, Double) -> Void)?
     private var turned = 0.0, rate = 0.0, rx = 0.0, ry = 0.0, tMove = 0.0
     private var ego = fs_ego_new(), aim = FSAim(), aimUsed = false, aimSaved: Int32 = 0
     private var env = "", warm = 1.0, looks = [0, 0, 0]
@@ -265,6 +271,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             var top = [Float](repeating: 1, count: 40)
             fs_road(p.baseAddress! + nw * nh, Int32(nw), Int32(nh), oy / Float(h), oh / Float(h), 40, &top)
             road = top.map { String(format: "%.3f", $0) }.joined(separator: ",")
+            // where the own bonnet begins: the lowest row of road in the middle
+            var low = 0; for y in stride(from: nh - 1, to: nh / 3, by: -1) { var n = 0; for x in stride(from: nw * 3 / 10, to: nw * 7 / 10, by: 4) where p[nw * nh + y * nw + x] > 0.5 { n += 1 }; if n > 30 { low = y; break } }
+            if low > 0 { let b = low > nh - 4 ? 1 : (oy + oh * Float(low) / Float(nh)) / Float(h); bonnet += (b - bonnet) * 0.06 }
             for y in 0..<bh {
                 let fy = (Float(y) + 0.5) * Float(h) / Float(bh)
                 guard fy >= oy, fy < oy + oh else { continue }
@@ -350,12 +359,27 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             case .landscapeLeft: self.rx = w.x; self.ry = w.y
             default: self.rx = -w.y; self.ry = w.x
             }
+            let up = self.ry
             self.lock.unlock()
             let all = w.x * w.x + w.y * w.y + w.z * w.z, side = (max(0, all - r * r)).squareRoot(), now = m.timestamp
-            if side > 1.0 || abs(r) > 1.35 { if !self.touching { self.touching = true; self.twist = 0 }; self.touchAt = now }
-            if self.touching { if abs(r) > 0.7 { self.twist += r * 0.02 }; if now - self.touchAt > 1.2, side < 0.35 { self.touching = false; let tw = self.twist; self.q.async { self.touched(d, tw) } } }
+            // sum up the leaning of the last three seconds. A car leans one or two degrees, a hand much more
+            let k = exp(-0.02 / 3)
+            self.leanX = (self.leanX + (w.x - r * d.x / len) * 0.02) * k; self.leanY = (self.leanY + (w.y - r * d.y / len) * 0.02) * k; self.leanZ = (self.leanZ + (w.z - r * d.z / len) * 0.02) * k
+            self.shake += (side - self.shake) * 0.02
+            let lean = (self.leanX * self.leanX + self.leanY * self.leanY + self.leanZ * self.leanZ).squareRoot()
+            if side > 1.0 || abs(r) > 1.35 || lean > 0.1 || self.shake > 0.3 {
+                self.looseAt = now
+                if !self.loose { self.loose = true; self.twist = 0; Log.add(String(format: "the phone moves by itself: lean %.1f, shake %.2f", lean * 57.3, self.shake)) }
+            }
+            if self.loose { if abs(r) > 0.7 { self.twist += r * 0.02 }
+                if now - self.looseAt > 4 { self.loose = false; self.leanX = 0; self.leanY = 0; self.leanZ = 0; let tw = self.twist; self.q.async { self.settled(d, tw) } } }
+            // bumps: only what is quicker than a second
+            let kb = exp(-0.02 / 0.9)
+            self.bump = (self.bump + up * 0.02) * kb
+            if self.showing, !self.loose, now - self.tBump > 0.04, abs(self.bump - self.bumpSent.0) > 0.0015 { self.tBump = now; self.bumpSent.0 = self.bump; self.onBump?(self.bump, 0) }
+            let a = m.userAcceleration, calmCar = abs(r) < 0.04 && a.x * a.x + a.y * a.y + a.z * a.z < 0.006
             n += 1
-            if n % 3 == 0 { self.q.async { self.tilt(d) } }
+            let lo = self.loose; if n % 3 == 0 { self.q.async { self.tilt(d, lo, calmCar) } }
         }
     }
     private func angles(_ g: CMAcceleration) -> (Float, Float) {
@@ -368,23 +392,24 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         return (Float(asin(max(-1, min(1, g.z)))), Float(atan2(-gx, gy)))
     }
     /// After a strong jerk: did the phone stay as it was? If not, start from the new tilt and measure again.
-    private func touched(_ g: CMAcceleration, _ tw: Double) {
+    private func settled(_ g: CMAcceleration, _ tw: Double) {
         guard gSet else { return }
         let (p, r) = angles(g), dp = p - gPitch, dr = r - gRoll
-        guard abs(dp) > 0.022 || abs(dr) > 0.022 || abs(tw) > 0.5 else { return }
-        let was = lane.pitch
+        guard abs(dp) > 0.022 || abs(dr) > 0.022 || abs(tw) > 0.35 else { Log.add("phone is still again, as it was before"); return }
         gPitch = p; gRoll = r; basePitch = p; baseRoll = r; moves += 1
-        fs_calib(ctx, abs(tw) > 0.5 ? p : was + dp, abs(tw) > 0.5 ? 0 : lane.yaw, 0); newAim()
-        Log.add(String(format: "phone touched: %.1f up, %.1f roll, turned %.0f. Measuring again", dp * 57.3, dr * 57.3, tw * 57.3))
+        fs_calib(ctx, p, 0, 0); newAim()
+        Log.add(String(format: "phone is still again: %.1f up, %.1f roll, turned %.0f. Measuring again", dp * 57.3, dr * 57.3, tw * 57.3))
     }
-    private func tilt(_ g: CMAcceleration) {
+    private func tilt(_ g: CMAcceleration, _ loose: Bool, _ calmCar: Bool) {
         do {
             let (p, r) = angles(g)
             if !self.gSet {
                 self.gSet = true; self.gPitch = p; self.gRoll = r; self.basePitch = p; self.baseRoll = r
                 fs_calib(self.ctx, p, 0, 0)
                 self.oldAim()
-            } else {
+            } else if loose { // nothing to rely on; `settled` compares with the tilt from before
+                return
+            } else if calmCar { // in bends and while braking the plumb line is wrong
                 self.gPitch += (p - self.gPitch) * 0.01; self.gRoll += (r - self.gRoll) * 0.01
                 if abs(self.gPitch - self.basePitch) > 0.09 || abs(self.gRoll - self.baseRoll) > 0.09 { // the holder was moved
                     self.basePitch = self.gPitch; self.baseRoll = self.gRoll; fs_calib(self.ctx, self.gPitch, 0, 0); self.newAim(); self.moves += 1; Log.add("the phone was moved in its holder")
@@ -460,6 +485,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self), let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return nil }
         let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
         if t - tExp > 0.7 { tExp = t; expose() }
+        guard blind == 0 else { if shown { shown = false; DispatchQueue.main.async { self.clear.isHidden = true } }; return nil }
         let ai = seen.fog > 0.35, show = showing && wantsClear && (seen.amount > (shown ? 0.18 : 0.3) || seen.dark > (shown ? 0.3 : 0.45) || night > (shown ? 0.4 : 0.6))
         if show != shown { shown = show; DispatchQueue.main.async { self.clear.isHidden = !(show && self.showing) } }
         guard ai || show else { return nil }
@@ -620,7 +646,16 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let y = CVPixelBufferGetBaseAddressOfPlane(px, 0)?.assumingMemoryBound(to: UInt8.self),
               let uv = CVPixelBufferGetBaseAddressOfPlane(px, 1)?.assumingMemoryBound(to: UInt8.self) else { return }
         let ys = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 0)), us = Int32(CVPixelBufferGetBytesPerRowOfPlane(px, 1))
-        if !still { measure(y, w, h, ys, f, t) }
+        if !still {
+            if sightless(y, Int(w), Int(h), Int(ys), t) {
+                if !snaps.isEmpty { let f = snaps; snaps = []; DispatchQueue.main.async { f.forEach { $0(nil) } } }
+                if !blurs.isEmpty { let f = blurs; blurs = []; DispatchQueue.main.async { f.forEach { $0(nil) } } }
+                wish = []
+                if t - tSend > 0.5 { tSend = t; send(w, h, f) }
+                return
+            }
+            if !loose { measure(y, w, h, ys, f, t) }
+        }
         let horizon = Float(h) / 2 + f * tan(lane.pitch)
         cq.async { self.horizonAt = horizon }
         let ax = better ?? px, bx = better ?? fine ?? px // bx: every pixel the camera gave, for signs, words and lights far away
@@ -701,11 +736,22 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if t - tSend > 0.06 { tSend = t; send(w, h, f) }
     }
 
+    /// Does the camera see anything at all? In a pocket, on the seat or behind a cover the networks only make the phone hot.
+    private func sightless(_ y: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ s: Int, _ t: Double) -> Bool {
+        var n = 0, all = 0
+        for j in stride(from: 0, to: h, by: 16) { let r = y + j * s; for i in stride(from: 0, to: w, by: 16) { all += 1; if r[i] > 28 { n += 1 } } }
+        let away = gSet && abs(gPitch) > 0.75
+        if Double(n) < Double(all) * 0.003 || away { if darkSince == 0 { darkSince = t } } else { darkSince = 0 }
+        let b = darkSince > 0 && t - darkSince > 2 ? (away ? 2 : 1) : 0
+        if b != blind { blind = b; Log.add(["the camera sees again", "the camera sees nothing, picture recognition rests", "the camera points away from the road, picture recognition rests"][b]); if b > 0 { objs = []; lane.on = 0; lane.conf = 0; road = "" } }
+        return b > 0
+    }
+
     private func send(_ w: Int32, _ h: Int32, _ f: Float) {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
         let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
-        let cal = "cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
+        let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink)}" }.joined(separator: ",")
         onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
         painted = ""
