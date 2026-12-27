@@ -1,0 +1,16 @@
+name: The ear and the place list
+on: { push: { paths: [.github/workflows/ear.yml, ci/places.mjs] }, workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  ear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: node ci/places.mjs && ls -la towns.txt && wc -l towns.txt
+      - run: |
+          curl -fsSL --retry 4 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12.tar.bz2 | tar xj
+          mv sherpa-onnx-omni*/model.int8.onnx ear.onnx; cp sherpa-onnx-omni*/LICENSE ear-LICENSE.txt; sha256sum ear.onnx; ls -la ear.onnx
+          gh release view ear >/dev/null 2>&1 || gh release create ear --target "$GITHUB_SHA" --latest=false --title "Speech model for the app" --notes "omniASR CTC 300M by Meta (Apache 2.0), converted by the sherpa-onnx project. The app loads it by itself. Place list: OpenStreetMap contributors (ODbL)."
+          for i in 1 2 3; do gh release upload ear ear.onnx ear-LICENSE.txt towns.txt --clobber && exit 0; sleep 15; done; exit 1
+        env: { GH_TOKEN: "${{ github.token }}" }
