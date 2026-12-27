@@ -225,7 +225,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
         case "earTest":
-            OwnEar.shared.test(URL(fileURLWithPath: (ProcessInfo.processInfo.environment["FS_OUT"] ?? "") + "/eartest.wav")) { [weak self] T, z, ms in Log.add("own ear test: \(T) steps, \(ms) ms"); self?.js("window.__eart&&__eart(\(T),'\(z)',\(ms))") }
+            OwnEar.shared.test(URL(fileURLWithPath: (ProcessInfo.processInfo.environment["FS_OUT"] ?? "") + "/eartest.wav")) { [weak self] T, z, ms, T2, z2 in Log.add("own ear test: \(T) and \(T2) steps, \(ms) ms"); self?.js("window.__eart&&__eart(\(T),'\(z)',\(ms),\(T2),'\(z2)')") }
         case "cloudTest":
             FakeGemini.test(cloud) { Log.add("gemini test: \($0)") }
             eyes.blurred { Log.add("gemini test: picture without camera \($0 == nil ? "none" : "some")") }
@@ -253,7 +253,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "ear":
             let id = b["id"] as? Int ?? 0
             if let k = b["keep"] as? String, !k.isEmpty { ears.keep(k) }
-            ears.own { [weak self] T, z, ms in self?.js("fsEar(\(id),\(T),'\(z)',\(ms))") }
+            ears.own { [weak self] T, z, ms, T2, z2 in self?.js("fsEar(\(id),\(T),'\(z)',\(ms),\(T2),'\(z2)')") }
         case "shareVoice":
             let L = OwnEar.recordings(); if L.isEmpty { share() } else { sheet(L) }
         case "cloud":
@@ -337,7 +337,7 @@ private final class Files: NSObject, WKURLSchemeHandler {
         let url = t.request.url!
         let name = url.lastPathComponent.isEmpty || url.lastPathComponent == "/" ? "index.html" : url.lastPathComponent
         let type = ["html": "text/html; charset=utf-8", "woff2": "font/woff2", "png": "image/png", "js": "text/javascript; charset=utf-8"][(name as NSString).pathExtension] ?? "application/octet-stream"
-        guard let f = Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "web"), let d = try? Data(contentsOf: f) else {
+        guard let f = name == "pieces.txt" ? OwnEar.file(name) : Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "web"), let d = try? Data(contentsOf: f) else {
             t.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
             t.didFinish(); return
         }

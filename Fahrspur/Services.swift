@@ -310,7 +310,7 @@ final class Ears {
     }
 
     /// The last recording as sounds.
-    func own(_ done: ((Int, String, Int) -> Void)?) { OwnEar.shared.hear(tape, turn: turn, done) }
+    func own(_ done: OwnEar.Heard?) { OwnEar.shared.hear(tape, turn: turn, done) }
     func keep(_ name: String) { OwnEar.keep(tape, name) }
     /// Plays the last recording, from a given second, to the German recogniser.
     func hearAgain(from: Double, names: [String]) {

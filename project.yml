@@ -5,7 +5,7 @@ options:
   createIntermediateGroups: true
 settings:
   SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "4.2"
+  MARKETING_VERSION: "4.3"
   CURRENT_PROJECT_VERSION: "1"
 targets:
   Fahrspur:
@@ -32,7 +32,7 @@ targets:
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       TARGETED_DEVICE_FAMILY: "1"
       GCC_OPTIMIZATION_LEVEL: "3"
-      OTHER_LDFLAGS: "$(inherited) -lc++ -framework CoreML"
+      OTHER_LDFLAGS: "$(inherited) -lc++ -lbz2 -framework CoreML"
       CODE_SIGNING_ALLOWED: "NO"
   FahrspurLive:
     type: app-extension

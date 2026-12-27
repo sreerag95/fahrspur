@@ -10,3 +10,14 @@ int ear_ready(void);
 int ear_hear(const float *x, int n, uint8_t **out);
 const char *ear_error(void);
 #endif
+
+#ifndef WORDEAR_H
+#define WORDEAR_H
+#define WORD_TOP 48
+/// The second ear writes English and German words. For every 80 ms the most likely pieces of words: number (2 bytes) and how unlikely (1 byte, 1/12 nats).
+int word_load(const char *model, int threads);
+int word_ready(void);
+int word_hear(const float *x, int n, uint8_t **out);
+/// Takes the model and its list of word pieces out of the publisher's archive (.tar.bz2).
+int word_unpack(const char *archive, const char *model, const char *pieces);
+#endif
