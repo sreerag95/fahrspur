@@ -12,5 +12,8 @@ print("map:", n, "roads,", c, "colours")
 at = last.get("at") or [0, 0, 0, 0]
 print("view:", at, "errors:", len(m.get("drawErr") or []))
 if at[2] < 15 or at[3] < 30 or m.get("drawErr"): sys.exit("The drive view does not follow the car, so this build is not published.")
+for k in ("at 31 s", "at 32 s"):
+    v = m.get(k) or {}
+    if not v.get("rich") or v.get("err") or v.get("bad"): sys.exit("The 3D view was gone " + k + ", so this build is not published.")
 if last.get("bad"): sys.exit("The new 3D view has an error, so this build is not published.")
 if n < 1 or c < 6: sys.exit("The map is empty, so this build is not published.")
