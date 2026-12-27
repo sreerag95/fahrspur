@@ -291,6 +291,8 @@ final class Ears {
         quiet?.invalidate()
         mic.stop()
         req?.endAudio()
+        // the own ear starts at once, while the other one still thinks
+        let me = turn; DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in if let self, self.turn == me, OwnEar.shared.state == "ready" { self.own(nil) } }
         quiet = Timer.scheduledTimer(withTimeInterval: text.isEmpty ? 0.3 : 0.8, repeats: false) { [weak self] _ in self?.done() }
     }
     private func done() {
@@ -307,6 +309,9 @@ final class Ears {
         Sound.shared.release()
     }
 
+    /// The last recording as sounds.
+    func own(_ done: ((Int, String, Int) -> Void)?) { OwnEar.shared.hear(tape, turn: turn, done) }
+    func keep(_ name: String) { OwnEar.keep(tape, name) }
     /// Plays the last recording, from a given second, to the German recogniser.
     func hearAgain(from: Double, names: [String]) {
         second?.cancel(); second = nil
@@ -416,7 +421,7 @@ final class Ears {
     var recording: Data? { Cloud.wav(tape) }
     static func called(_ t: String) -> Bool {
         if own.contains(where: { $0.count > 4 && t.contains($0) }) { return true }
-        return t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra|yara|yatara|jathra)\\b", options: .regularExpression) != nil
+        return t.range(of: "\\b(hey|hay|hi|he|hello|ok|okay) ?(navi|navy|nabi|navvy|navies|naavi|nav|nubby|yatra|yathra|yaatra|yatre|yatri|jatra|yatta|yachtra|yara|yatara|jathra|\\w?h?[aeiou]{1,2}t+h?[aeiou]?r+[aeiou]h?|chatra|yadra|yaathra)\\b", options: .regularExpression) != nil
     }
     /// The car was connected or left.
     func carChanged() {

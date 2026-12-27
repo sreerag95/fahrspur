@@ -5,7 +5,7 @@ say boot "$ID"; xcrun simctl list devices | grep "$ID"; T 120 xcrun simctl boot 
 APP=$(find sim/Build/Products -name Fahrspur.app -maxdepth 2 | head -1)
 codesign -s - -f "$APP" || true
 for i in 1 2 3; do T 200 xcrun simctl install "$ID" "$APP" && break; say again; sleep 10; done; say installed
-mkdir -p shots; T 60 xcrun simctl privacy "$ID" grant location app.fahrspur.nav || true
+mkdir -p shots; cp ci/eartest.wav shots/; T 60 xcrun simctl privacy "$ID" grant location app.fahrspur.nav || true
 SIMCTL_CHILD_FS_OUT="$PWD/shots" SIMCTL_CHILD_FS_PIC="$PWD/ci/road.png" SIMCTL_CHILD_FS_JS="$PWD/ci/test.js" T 120 xcrun simctl launch --stderr="$PWD/shots/err.txt" "$ID" app.fahrspur.nav
 say launched; sleep 25; T 60 xcrun simctl io "$ID" screenshot shots/home.png || true
 for i in $(seq 1 110); do test -f shots/page.txt && break; [ $((i%6)) = 3 ] && [ $i -lt 70 ] && perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png >/dev/null 2>&1 || true; [ $((i%4)) = 0 ] && { T 30 xcrun simctl spawn "$ID" launchctl list > ll.txt && ! grep -q fahrspur ll.txt && break; }; sleep 5; done; say page; ls -la shots; sleep 2

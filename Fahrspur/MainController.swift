@@ -224,6 +224,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "siren": ears.sirens(b["on"] as? Bool == true ? (b["car"] as? Bool == true ? 2 : 1) : 0)
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
+        case "earTest":
+            OwnEar.shared.test(URL(fileURLWithPath: (ProcessInfo.processInfo.environment["FS_OUT"] ?? "") + "/eartest.wav")) { [weak self] T, z, ms in Log.add("own ear test: \(T) steps, \(ms) ms"); self?.js("window.__eart&&__eart(\(T),'\(z)',\(ms))") }
         case "cloudTest":
             FakeGemini.test(cloud) { Log.add("gemini test: \($0)") }
             eyes.blurred { Log.add("gemini test: picture without camera \($0 == nil ? "none" : "some")") }
@@ -242,9 +244,18 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             voice.stop()
             ears.listen(b["names"] as? [String] ?? [])
         case "listenEnd": ears.finish()
-        case "gemKey": Cloud.save((b["v"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+        case "gemKey": Cloud.save((b["v"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)); UserDefaults.standard.removeObject(forKey: "gem.models"); cloud.warm()
         case "wakeWords": Ears.own = (b["l"] as? [String] ?? []).map { $0.lowercased() }
         case "warm": cloud.warm()
+        case "earGet":
+            OwnEar.shared.onState = { [weak self] s, p in self?.js("window.fsEarState&&fsEarState('\(s)',\(p))") }
+            OwnEar.shared.get(now: b["now"] as? Bool == true)
+        case "ear":
+            let id = b["id"] as? Int ?? 0
+            if let k = b["keep"] as? String, !k.isEmpty { ears.keep(k) }
+            ears.own { [weak self] T, z, ms in self?.js("fsEar(\(id),\(T),'\(z)',\(ms))") }
+        case "shareVoice":
+            let L = OwnEar.recordings(); if L.isEmpty { share() } else { sheet(L) }
         case "cloud":
             let id = b["id"] as? Int ?? 0, body = b["body"] as? String ?? "", wav = b["wav"] as? Bool == true ? ears.recording : nil
             let send = { [weak self] (p: Data?) in
@@ -296,7 +307,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=9;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=10;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
