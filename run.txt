@@ -1,0 +1,28 @@
+[18:40:11] boot CDF303BA-CCBD-4A0B-B61C-30FBBF502EE2
+    iPhone 17 Pro (CDF303BA-CCBD-4A0B-B61C-30FBBF502EE2) (Shutdown) 
+	Finished
+
+[18:44:52] booted
+[18:48:02] installed
+app.fahrspur.nav: 6317
+[18:48:13] launched
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: BA10396F-2167-415C-96F0-50A1BA8EAD41 (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/fahrspur/fahrspur/shots/home.png
+Child process terminated with signal 14: Alarm clock
+ci/sim.sh: line 2:  7532 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 11:  7780 Alarm clock: 14         perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png > /dev/null 2>&1
+ci/sim.sh: line 2:  7971 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 11:  8184 Alarm clock: 14         perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png > /dev/null 2>&1
+ci/sim.sh: line 2:  8265 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 2:  8373 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 11:  8439 Alarm clock: 14         perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png > /dev/null 2>&1
+ci/sim.sh: line 2:  8604 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 11:  8759 Alarm clock: 14         perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png > /dev/null 2>&1
+ci/sim.sh: line 2:  9005 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+Child process terminated with signal 14: Alarm clock
+ci/sim.sh: line 11: 10228 Alarm clock: 14         perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png > /dev/null 2>&1
+ci/sim.sh: line 2: 10577 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 11: 10921 Alarm clock: 14         perl -e "alarm 25; exec @ARGV" xcrun simctl io "$ID" screenshot shots/t$((10+i)).png > /dev/null 2>&1
+ci/sim.sh: line 2: 11616 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
+ci/sim.sh: line 2: 11804 Alarm clock: 14         perl -e "alarm shift; exec @ARGV" "$@"
