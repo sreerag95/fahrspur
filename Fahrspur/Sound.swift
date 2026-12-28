@@ -4,7 +4,7 @@ import AVFoundation
 /// so while driving it is set once and then left alone. Only if music plays, it changes to turn the music down.
 final class Sound {
     static let shared = Sound()
-    private struct Mode: Equatable { var record = false, duck = false }
+    private struct Mode: Equatable { var record = false, duck = false, way = 0 }
     private var now: Mode?
     private var closing: DispatchWorkItem?
     private var changes = 0
@@ -23,8 +23,11 @@ final class Sound {
     /// In a car, an open microphone turns the whole sound into telephone quality. So "Hey Navi" rests there unless wanted.
     var wakeInCar = false { didSet { if oldValue != wakeInCar { settle(); onCar?() } } }
     var onCar: (() -> Void)?
+    /// How the voice reaches the driver in a car. 0: over the car, which turns its own music or radio down. 1: the music of the car pauses. 2: the iPhone's own speaker.
+    var carWay = 0 { didSet { if oldValue != carWay { now = nil; Log.add("voice in the car: \(["car turns music down", "car pauses music", "iPhone speaker"][min(2, max(0, carWay))])") } } }
+    private var told = 0
     private var wasCar = false
-    static var car: Bool { AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio || $0.portType == .bluetoothHFP } }
+    static var car: Bool { let a = AVAudioSession.sharedInstance(); return a.currentRoute.outputs.contains { $0.portType == .carAudio || $0.portType == .bluetoothHFP } || a.availableInputs?.contains { $0.portType == .carAudio } == true }
     /// The siren listener keeps the microphone open too: 1 not with the car's sound, 2 always.
     var siren = 0 { didSet { if oldValue != siren { settle() } } }
     var wakeOK: Bool { wake && (wakeInCar || !Self.car) }
@@ -62,20 +65,29 @@ final class Sound {
         if now == m { return }
         let a = AVAudioSession.sharedInstance(), t = Date(), was = now
         do {
-            if m.record {
+            if m.way == 2 {
+                try a.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker])
+            } else if m.way == 1, !m.record {
+                do { try a.setCategory(.playback, mode: .voicePrompt, options: []); try a.setActive(true) } catch { // not allowed in the background: then beside the music
+                    Log.add("the car's music could not pause: \(error.localizedDescription)")
+                    try a.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+                }
+            } else if m.record {
                 try a.setCategory(.playAndRecord, mode: .default, options: [m.duck ? .duckOthers : .mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
             } else {
                 try a.setCategory(.playback, mode: .voicePrompt, options: m.duck ? [.duckOthers, .interruptSpokenAudioAndMixWithOthers] : [.mixWithOthers])
             }
             try a.setActive(true)
+            if m.way == 2 { try? a.overrideOutputAudioPort(.speaker) }
             now = m; changes += 1; blocked = false
         } catch { Log.add("sound could not switch: \(error)"); now = nil }
-        Log.add("sound mode \(changes): \(m.record ? "with" : "without") microphone\(m.duck ? ", music down" : ""), \(Int(Date().timeIntervalSince(t) * 1000)) ms\(was == nil ? ", new" : ""), \(Self.route)")
+        told += 1
+        if !Self.car || told < 8 || told % 10 == 0 { Log.add("sound mode \(changes): \(m.record ? "with" : "without") microphone\(m.duck ? ", music down" : ""), \(Int(Date().timeIntervalSince(t) * 1000)) ms\(was == nil ? ", new" : ""), \(Self.route), other sound of the iPhone \(a.isOtherAudioPlaying), volume \(Int(a.outputVolume * 100)) %") }
     }
     /// The quiet state between two announcements.
     private func settle() {
         guard !busy() else { return }
-        if hold || listening { set(Mode(record: listening, duck: false)) } else if now != nil { release() }
+        if listening || hold && !Self.car { set(Mode(record: listening, duck: false)) } else if now != nil { release() }
     }
     /// Calls back when sound can play without losing the first word. At once, if nothing has to change.
     func speak(_ go: @escaping () -> Void) {
@@ -85,14 +97,17 @@ final class Sound {
         var m = now ?? Mode(record: listening, duck: false)
         if !busyListening() { m.record = listening }
         if music { m.duck = true }
+        // The music of the car itself (radio, USB, another phone) is not visible from here. The car turns it down only
+        // if the sound asks for it, and only at the moment when it is switched on. So in a car: on for every sentence, off after it.
+        if Self.car, !busyListening() { m.duck = true; m.way = carWay } else if !busyListening() { m.way = 0 }
         if m == now { go(); return }
         set(m)
         // the new route needs a moment; a car or headset needs a longer one
-        DispatchQueue.main.asyncAfter(deadline: .now() + (Self.speaker ? 0.25 : 0.45), execute: go)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Self.speaker ? 0.25 : 0.55), execute: go)
     }
     func listen() {
         closing?.cancel(); closing = nil
-        set(Mode(record: true, duck: AVAudioSession.sharedInstance().isOtherAudioPlaying))
+        set(Mode(record: true, duck: Self.car || AVAudioSession.sharedInstance().isOtherAudioPlaying))
     }
     func wait() { if now?.record != true { set(Mode(record: true, duck: false)) } }
     /// Lets music come back after a pause, unless something else wants to speak.
@@ -100,15 +115,15 @@ final class Sound {
         closing?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self, !self.busy(), self.now != nil else { return }
-            if self.listening || self.hold {
-                if self.now?.duck == true || self.now?.record != self.listening { self.set(Mode(record: self.listening, duck: false)) }
+            if self.listening || self.hold && !Self.car {
+                if self.now?.duck == true || self.now?.way != 0 || self.now?.record != self.listening { self.set(Mode(record: self.listening, duck: false)) }
             } else {
                 self.now = nil
                 do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } catch { Log.add("sound close: \(error.localizedDescription)") }
             }
         }
         closing = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Self.car ? 0.7 : 3), execute: w)
     }
 }
 

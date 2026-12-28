@@ -279,6 +279,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "place":
             brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
+        case "carVoice": Sound.shared.carWay = b["way"] as? Int ?? 0
         case "wake": Sound.shared.wakeInCar = b["car"] as? Bool ?? false; ears.handsFree(b["on"] as? Bool ?? false)
         case "lookReady": js("window.fsLookReady&&fsLookReady(\(quote(Scene.state)))"); if Scene.ready { scene.warm() }
         case "look":

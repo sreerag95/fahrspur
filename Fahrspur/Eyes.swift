@@ -34,6 +34,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // is the phone fixed in the car, or does somebody hold it? Turning that a car cannot make tells it
     private var leanX = 0.0, leanY = 0.0, leanZ = 0.0, shake = 0.0, looseAt = 0.0, loose = false, bump = 0.0, bumpR = 0.0, bumpSent = (0.0, 0.0), tBump = 0.0
     /// 0: sees something, 1: black, 2: points away from the road
+    /// The tilt at this moment, also while a hand holds the phone. `gPitch` is the tilt in a holder.
+    private var livePitch: Float = 0, liveRoll: Float = 0
     private var blind = 0, darkSince = 0.0, tBlind = 0.0, bonnet: Float = 1
     /// Small movements of the phone between two looks of the networks, so that what is drawn stays on the road.
     var onBump: ((Double, Double) -> Void)?
@@ -403,11 +405,15 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func tilt(_ g: CMAcceleration, _ loose: Bool, _ calmCar: Bool) {
         do {
             let (p, r) = angles(g)
+            livePitch += (p - livePitch) * 0.35; liveRoll = r
             if !self.gSet {
                 self.gSet = true; self.gPitch = p; self.gRoll = r; self.basePitch = p; self.baseRoll = r
                 fs_calib(self.ctx, p, 0, 0)
                 self.oldAim()
             } else if loose { // nothing to rely on; `settled` compares with the tilt from before
+                return
+            } else if abs(p) > 0.75 || blind > 0 && abs(p - gPitch) < 0.3 { // lies on the seat, or sees nothing: nothing to measure
+                if abs(p - gPitch) > 0.3 { gPitch = p; gRoll = r; basePitch = p; baseRoll = r }
                 return
             } else if calmCar { // in bends and while braking the plumb line is wrong
                 self.gPitch += (p - self.gPitch) * 0.01; self.gRoll += (r - self.gRoll) * 0.01
@@ -656,7 +662,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             }
             if !loose { measure(y, w, h, ys, f, t) }
         }
-        let horizon = Float(h) / 2 + f * tan(lane.pitch)
+        let hand = loose && !still
+        let horizon = Float(h) / 2 + f * tan(hand ? livePitch : lane.pitch)
         cq.async { self.horizonAt = horizon }
         let ax = better ?? px, bx = better ?? fine ?? px // bx: every pixel the camera gave, for signs, words and lights far away
         if laneModel != nil {
@@ -668,7 +675,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             }
         } else { fs_lane(ctx, y, w, h, ys, f, height, gRoll, Float(speed), dt, &lane) }
 
-        if t - tSign > (hot ? 0.45 : 0.2 * warm) { tSign = t; readSigns(bx, w, h, f, horizon, t) }
+        if t - tSign > (hot ? 0.4 : (speed > 20 ? 0.13 : 0.18) * warm) { tSign = t; readSigns(bx, w, h, f, horizon, t) }
         if t - tNet > (hot ? 0.28 : 0.1 * warm), let model {
             tNet = t
             // full width, as high as the network's shape, centred on the horizon
@@ -740,9 +747,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func sightless(_ y: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ s: Int, _ t: Double) -> Bool {
         var n = 0, all = 0
         for j in stride(from: 0, to: h, by: 16) { let r = y + j * s; for i in stride(from: 0, to: w, by: 16) { all += 1; if r[i] > 28 { n += 1 } } }
-        let away = gSet && abs(gPitch) > 0.75
+        let away = gSet && abs(livePitch) > 0.75
         if Double(n) < Double(all) * 0.003 || away { if darkSince == 0 { darkSince = t } } else { darkSince = 0 }
-        let b = darkSince > 0 && t - darkSince > 2 ? (away ? 2 : 1) : 0
+        let b = darkSince > 0 && (t - darkSince > 2 || blind > 0) ? (away ? 2 : 1) : 0
         if b != blind { blind = b; Log.add(["the camera sees again", "the camera sees nothing, picture recognition rests", "the camera points away from the road, picture recognition rests"][b]); if b > 0 { objs = []; lane.on = 0; lane.conf = 0; road = "" } }
         return b > 0
     }
@@ -753,7 +760,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
         let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink)}" }.joined(separator: ",")
-        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
+        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
         painted = ""
     }
 
