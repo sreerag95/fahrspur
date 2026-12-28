@@ -4,8 +4,8 @@ options:
   deploymentTarget: { iOS: "16.4" }
   createIntermediateGroups: true
 settings:
-  SWIFT_VERSION: "5.0"
-  MARKETING_VERSION: "5.0"
+  SWIFT_VERSION: "5.1"
+  MARKETING_VERSION: "5.1"
   CURRENT_PROJECT_VERSION: "1"
 targets:
   Fahrspur:

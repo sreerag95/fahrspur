@@ -8,46 +8,48 @@ struct TripView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: small ? 3 : 8) {
-            HStack(spacing: small ? 7 : 14) {
+            HStack(spacing: small ? 6 : 12) {
                 if s.free {
                     VStack(spacing: -2) {
-                        Text(s.speed).font(.system(size: small ? 30 : 46, weight: .bold)).foregroundStyle(s.fast ? Color(red: 1, green: 0.45, blue: 0.4) : .white)
+                        Text(s.speed).font(.system(size: small ? 30 : 46, weight: .bold)).foregroundStyle(s.fast ? hot : .white)
                         Text("km/h").font(.system(size: small ? 10 : 14, weight: .semibold)).opacity(0.75)
                     }.fixedSize()
                 } else {
-                    Image(systemName: s.arrow).font(.system(size: small ? 30 : 48, weight: .bold)).frame(width: small ? 36 : 60)
+                    Image(systemName: s.arrow).font(.system(size: small ? 26 : 44, weight: .bold)).frame(width: small ? 30 : 52)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    if !s.free {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(s.dist).font(.system(size: small ? 24 : 34, weight: .bold)).lineLimit(1).fixedSize()
-                            if !s.lanes.isEmpty { lanes(small ? 13 : 20) }
-                        }
-                    }
+                VStack(alignment: .leading, spacing: small ? 0 : 2) {
+                    if !s.free { Text(s.dist).font(.system(size: small ? 22 : 34, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
                     Text(s.free ? (s.street.isEmpty ? "Free drive" : s.street) : (s.road.isEmpty ? s.what : s.road))
-                        .font(.system(size: small ? (s.free ? 17 : 13) : 19, weight: .semibold)).lineLimit(s.free ? 2 : 1).minimumScaleFactor(0.75)
+                        .font(.system(size: small ? (s.free ? 17 : 13) : 19, weight: .semibold)).lineLimit(s.free ? 2 : 1).minimumScaleFactor(0.7)
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 0)
-                if !s.light.isEmpty { lamp(small ? 15 : 22) }
-                if !s.limit.isEmpty { sign(small ? 36 : 54) }
+                if !s.lanes.isEmpty { lanes(small ? 12 : 20) }
+                if !s.light.isEmpty { lamp(small ? 13 : 21) }
+                if !s.limit.isEmpty { sign(small ? 32 : 50) }
             }
-            HStack(spacing: small ? 7 : 12) {
-                if !s.warn.isEmpty {
-                    Label(s.warn, systemImage: "exclamationmark.triangle.fill").labelStyle(Tight()).foregroundStyle(Color(red: 1, green: 0.8, blue: 0.15)).lineLimit(1).minimumScaleFactor(0.7)
-                } else if !s.next.isEmpty, let i = s.next.firstIndex(of: "|") {
-                    HStack(spacing: 3) { Text("then"); Image(systemName: String(s.next[..<i])).fontWeight(.bold); Text(String(s.next[s.next.index(after: i)...])) }.lineLimit(1).fixedSize()
-                } else if s.free { Text("Yatra is watching").lineLimit(1).opacity(0.8) }
-                Spacer(minLength: 0)
-                if !s.free {
-                    if !small || s.warn.isEmpty { Text(s.left).lineLimit(1).fixedSize() }
-                    Text(s.eta).bold().lineLimit(1).fixedSize()
-                    Text("\(s.speed) km/h").foregroundStyle(s.fast ? Color(red: 1, green: 0.45, blue: 0.4) : .white).lineLimit(1).fixedSize()
-                }
-            }
+            // as much as fits: the longest line that has room
+            ViewThatFits(in: .horizontal) { foot(3); foot(2); foot(1); foot(0) }
             .font(.system(size: small ? 11.5 : 16, weight: .medium))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, small ? 9 : 16).padding(.vertical, small ? 6 : 14)
+    }
+    private var hot: Color { Color(red: 1, green: 0.5, blue: 0.45) }
+    @ViewBuilder private func foot(_ n: Int) -> some View {
+        HStack(spacing: small ? 7 : 12) {
+            if !s.warn.isEmpty {
+                Label(s.warn, systemImage: "exclamationmark.triangle.fill").labelStyle(Tight()).foregroundStyle(Color(red: 1, green: 0.8, blue: 0.15)).lineLimit(1).fixedSize(horizontal: n > 0, vertical: false).minimumScaleFactor(0.7)
+            } else if !s.next.isEmpty, let i = s.next.firstIndex(of: "|") {
+                HStack(spacing: 3) { if n > 2 { Text("then") }; Image(systemName: String(s.next[..<i])).fontWeight(.bold); Text(String(s.next[s.next.index(after: i)...])) }.lineLimit(1).fixedSize()
+            } else if s.free { Text("Yatra is watching").lineLimit(1).opacity(0.8) }
+            Spacer(minLength: 0)
+            if !s.free {
+                if n > 1 { Text(s.left).lineLimit(1).fixedSize() }
+                if n > 0 { Text(s.eta).bold().lineLimit(1).fixedSize() }
+                Text("\(s.speed) km/h").foregroundStyle(s.fast ? hot : .white).lineLimit(1).fixedSize()
+            }
+        }
     }
     private struct Tight: LabelStyle { func makeBody(configuration c: Configuration) -> some View { HStack(spacing: 3) { c.icon; c.title } } }
 
