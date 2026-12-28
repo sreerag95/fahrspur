@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import MapKit
 import AVFoundation
 import Speech
 
@@ -157,6 +158,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let b = m.body as? [String: Any], let a = b["a"] as? String else { return }
         switch a {
+        case "maps": // Apple Maps guides in CarPlay, Yatra goes on beside it
+            guard let la = b["lat"] as? Double, let lo = b["lon"] as? Double else { break }
+            let m = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: la, longitude: lo)))
+            m.name = b["name"] as? String
+            Log.add("Apple Maps opened: \(m.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]))")
         case "drive":
             let on = b["on"] as? Bool ?? false
             if let h = b["hgt"] as? Double { eyes.height = Float(h) }
