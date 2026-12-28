@@ -17,7 +17,7 @@ final class Card {
             Task { await a?.end(nil, dismissalPolicy: .immediate) }
             return
         }
-        let s = ActivityContent(state: TripActivity.ContentState(arrow: t("arrow"), dist: t("dist"), what: t("what"), road: t("road"), eta: t("eta"), left: t("left"), limit: t("limit"), lanes: t("lanes"), works: b["works"] as? Bool ?? false), staleDate: Date().addingTimeInterval(180))
+        let s = ActivityContent(state: TripActivity.ContentState(arrow: t("arrow"), dist: t("dist"), what: t("what"), road: t("road"), eta: t("eta"), left: t("left"), limit: t("limit"), lanes: t("lanes"), works: b["works"] as? Bool ?? false, speed: t("speed"), street: t("street"), next: t("next"), warn: t("warn"), light: t("light"), fast: b["fast"] as? Bool ?? false, free: b["free"] as? Bool ?? false), staleDate: Date().addingTimeInterval(180))
         if let a = live as? Activity<TripActivity> { Task { await a.update(s) }; return }
         guard !asked else { return }
         asked = true

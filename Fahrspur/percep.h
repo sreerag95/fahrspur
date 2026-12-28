@@ -5,7 +5,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-// kinds: 0 person 1 bicycle 2 car 3 motorcycle 4 bus 5 truck 6 traffic light 7 stop sign 8 tram
+// kinds: 0 person 1 bicycle 2 car 3 motorcycle 4 bus 5 truck 6 traffic light 7 stop sign 8 tram 9 animal
 typedef struct { float x, y, w, h, p; int k; } FSDet;                       // pixels, centre and size
 typedef struct { int id, k, light, age; float x, z, w, h, vz, p, bx, by, bw, bh; int arrow, blink; } FSObj; // metres; light: 1 red 2 yellow 3 green
 typedef struct {
@@ -32,6 +32,8 @@ void fs_read(FSCtx *, int id, int st, float ps, int dir, float pd, double t);
 float fs_above(const FSLane *l, int which, const uint8_t *Y, int ys, int w, int h, float f, float cam, float roll, float z0, int rows, uint8_t *out);
 /// Eight metres of that, made even in brightness for the arrow reader.
 void fs_even(const uint8_t *in, float *out);
+int fs_tint(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h);
+void fs_lines(const FSLane *l, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, float *out);
 int fs_level(const FSDet *d, int n, int h, float f, float cam, float *pitch);
 void fs_lane(FSCtx *, const uint8_t *Y, int w, int h, int stride, float f, float cam, float roll, float speed, float dt, FSLane *out);
 int fs_high(const FSDet *d, int n, int w, int h, float f, float pitch, float *out, int max);

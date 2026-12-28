@@ -35,6 +35,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var leanX = 0.0, leanY = 0.0, leanZ = 0.0, shake = 0.0, looseAt = 0.0, loose = false, bump = 0.0, bumpR = 0.0, bumpSent = (0.0, 0.0), tBump = 0.0
     /// 0: sees something, 1: black, 2: points away from the road
     /// The tilt at this moment, also while a hand holds the phone. `gPitch` is the tilt in a holder.
+    /// Colours of the vehicles, and the lines of my lane: solid or broken, white or yellow. Both calmed over time.
+    private var tints = [Int32: (Float, Float, Float, Double)](), marks: [Float] = [-1, -1, -1, -1], tMarks = 0.0
     private var livePitch: Float = 0, liveRoll: Float = 0
     private var blind = 0, darkSince = 0.0, tBlind = 0.0, bonnet: Float = 1
     /// Small movements of the phone between two looks of the networks, so that what is drawn stays on the road.
@@ -715,8 +717,22 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, gRoll, t, &o, 48)
                 objs = Array(o.prefix(Int(m)))
+                if night < 0.55, seen.dark < 0.6 { // at night a colour would only be the colour of the lamps
+                    for q in objs where (q.k >= 2 && q.k <= 5 && q.k != 3) || q.k == 8 {
+                        var b = FSDet(x: q.bx, y: q.by, w: q.bw, h: q.bh, p: q.p, k: q.k)
+                        let c = fs_tint(&b, y, ys, uv, us, w, h); if c < 0 { continue }
+                        let n = (Float(c >> 16 & 255), Float(c >> 8 & 255), Float(c & 255)), e = tints[Int32(q.id)], a: Float = e == nil ? 1 : 0.12
+                        tints[Int32(q.id)] = ((e?.0 ?? 0) + (n.0 - (e?.0 ?? 0)) * a, (e?.1 ?? 0) + (n.1 - (e?.1 ?? 0)) * a, (e?.2 ?? 0) + (n.2 - (e?.2 ?? 0)) * a, t)
+                    }
+                }
+                if tints.count > 60 { tints = tints.filter { t - $0.value.3 < 3 } }
             }
         }
+        if !loose, lane.on == 1, lane.conf > 0.4, t - tMarks > 0.2 { tMarks = t
+            var v: [Float] = [-1, -1, -1, -1]; var l = lane
+            fs_lines(&l, y, ys, uv, us, w, h, f, height, gRoll, &v)
+            for i in 0..<4 where v[i] >= 0 { marks[i] = marks[i] < 0 ? v[i] : marks[i] + (v[i] - marks[i]) * 0.15 }
+        } else if lane.on != 1 { marks = [-1, -1, -1, -1] }
         if still || t - tLight > (hot ? 0.4 : 0.15 * warm) { tLight = t; readLights(fine ?? px, w, h, t) }
         if lane.on == 1, lane.conf > 0.35, still || (speed > 0.8 && t - tArrow > (hot ? 0.7 : 0.3 * warm)) { tArrow = t; readArrows(y, ys, w, h, f) }
         if wantsText, !hot, t - tText > 1.1 * warm { tText = t; readText(bx, horizon * Float(CVPixelBufferGetHeight(bx)) / Float(h)) }
@@ -754,13 +770,15 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         return b > 0
     }
 
+    private func tint(_ id: Int32) -> Int { guard let c = tints[id] else { return -1 }; return Int(c.0) << 16 | Int(c.1) << 8 | Int(c.2) }
+
     private func send(_ w: Int32, _ h: Int32, _ f: Float) {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
         let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
         let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
-        let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink)}" }.joined(separator: ",")
-        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr))},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
+        let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink),col:\(tint($0.id))}" }.joined(separator: ",")
+        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr)),ls:[\((marks + [l.l, l.r]).map { n($0) }.joined(separator: ","))]},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
         painted = ""
     }
 

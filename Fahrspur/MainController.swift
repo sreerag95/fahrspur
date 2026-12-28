@@ -117,6 +117,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     private func selfTest() {
         let e = ProcessInfo.processInfo.environment
         guard let out = e["FS_OUT"], let pic = e["FS_PIC"], let src = e["FS_JS"], let code = try? String(contentsOfFile: src, encoding: .utf8) else { return }
+        CardShots.make(out)
         DispatchQueue.global().async {
             let seen = Eyes().check(pic, pitch: 0.035)
             Log.add("test: eyes done"); try? seen.write(toFile: out + "/eyes.txt", atomically: true, encoding: .utf8)

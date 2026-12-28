@@ -41,8 +41,8 @@ int fs_decode(const float *o, int n, int kinds, int nw, int nh, float ox, float 
       for (int gx = 0; gx < nw / st; gx++, i++) {
         if (i >= n || m >= 400) continue;
         int k = 0; float p = 0;
-        for (int j = 0; j < kinds && j < 9; j++) if (o[(4 + j) * n + i] > p) { p = o[(4 + j) * n + i]; k = j; }
-        if (p < (k == 6 ? .30f : k == 8 ? .42f : .35f)) continue;
+        for (int j = 0; j < kinds && j < 13; j++) if (o[(4 + j) * n + i] > p) { p = o[(4 + j) * n + i]; k = j < 9 ? j : 9; } // 9: dog, horse, sheep, cow and what looks like them
+        if (p < (k == 6 ? .30f : k == 8 ? .42f : k == 9 ? .50f : .35f)) continue;
         FSDet q = { ox + (o[i] + gx) * st / nw * ow, oy + (o[n + i] + gy) * st / nh * oh,
                     expf(fminf(o[2 * n + i], 8)) * st / nw * ow, expf(fminf(o[3 * n + i], 8)) * st / nh * oh, p, k };
         c[m++] = q;
@@ -211,7 +211,7 @@ void fs_even(const uint8_t *in, float *out) {
 }
 
 int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, double t, FSObj *out, int max) {
-  static const float RW[9] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f, 2.6f }, RH[9] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f, 3.5f };
+  static const float RW[10] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f, 2.6f, .6f }, RH[10] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f, 3.5f, 1.0f };
   char used[256] = { 0 }; if (n > 256) n = 256;
   float cr = cosf(roll), sr = sinf(roll);
   for (int i = 0; i < c->nt; i++) c->t[i].miss++;
@@ -316,3 +316,23 @@ void fs_road(const float *p, int nw, int nh, float y0, float yh, int cols, float
     top[c] = seen > 3 ? y0 + yh * t / nh : 1;
   }
 }
+
+/* the colour of a vehicle, from its body between window and bumper. 0xRRGGBB, or -1 when it is too small or too dark to say */
+int fs_tint(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h) {
+  if (d->h < 26 || d->w < 26) return -1; int H[256] = { 0 }, n = 0;
+  int x0 = (int)(d->x - d->w * .33f), x1 = (int)(d->x + d->w * .33f), y0 = (int)(d->y + d->h * (d->k == 5 || d->k == 4 || d->k == 8 ? -.30f : .00f)), y1 = (int)(d->y + d->h * (d->k == 5 || d->k == 4 || d->k == 8 ? .10f : .22f));
+  if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > w) x1 = w; if (y1 > h) y1 = h; int st = (x1 - x0) / 40 + 1;
+  for (int y = y0; y < y1; y += st) for (int x = x0; x < x1; x += st) { H[Y[y * ys + x]]++; n++; }
+  if (n < 40) return -1; int a = 0, c = 0; while (c + H[a] < n * .35f) c += H[a++]; int b = a; while (c + H[b] < n * .75f) c += H[b++];
+  double sy = 0, su = 0, sv = 0; int m = 0; for (int y = y0; y < y1; y += st) for (int x = x0; x < x1; x += st) { int q = Y[y * ys + x]; if (q < a || q > b) continue; const uint8_t *p = UV + (y / 2) * us + (x / 2) * 2; sy += q; su += p[0]; sv += p[1]; m++; }
+  if (!m) return -1; float L = sy / m, U = su / m - 128, V = sv / m - 128; if (L < 22) return -1;
+  float R = L + 1.402f * V, G = L - .344f * U - .714f * V, B = L + 1.772f * U; int o = 0; float q[3] = { R, G, B }; for (int i = 0; i < 3; i++) { float e = q[i] < 0 ? 0 : q[i] > 255 ? 255 : q[i]; o = o << 8 | (int)e; } return o; }
+
+/* the two lines of my own lane: how much of the way is painted (solid near 1, broken near .4) and how yellow the paint is. out: left painted, left yellow, right painted, right yellow; -1 where nothing can be said */
+void fs_lines(const FSLane *l, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, float *out) {
+  float cp = cosf(l->pitch), sp = sinf(l->pitch), cr = cosf(roll), sr = sinf(roll);
+  for (int s = 0; s < 2; s++) { int n = 0, hit = 0; float yel = 0; out[s * 2] = out[s * 2 + 1] = -1;
+    for (float z = 7; z < 27; z += .25f) { float xm = (s ? l->r : l->l) + l->th * z + l->k * z * z / 2 - l->yaw * z, zc = z * cp - cam * sp, yc = f * (cam * cp + z * sp) / zc, best = 0, side = 0; int bx = 0, by = 0, c = 0;
+      for (int i = -16; i <= 16; i++) { float x = f * (xm + i * .04f) / zc; int xi = (int)(w / 2.f + x * cr - yc * sr), yi = (int)(h / 2.f + x * sr + yc * cr); if (xi < 1 || yi < 0 || xi >= w - 1 || yi >= h) continue; float q = Y[yi * ys + xi]; c++; side += q; if (q > best) { best = q; bx = xi; by = yi; } }
+      if (c < 24) continue; n++; side /= c; if (best < side + 14 + side * .10f) continue; hit++; const uint8_t *p = UV + (by / 2) * us + (bx / 2) * 2; yel += fmaxf(0, fminf(1, (120 - p[0]) / 14.f)) * fmaxf(0, fminf(1, (p[1] - 122) / 8.f)); }
+    if (n > 45) { out[s * 2] = hit / (float)n; out[s * 2 + 1] = hit > 8 ? yel / hit : -1; } } }
