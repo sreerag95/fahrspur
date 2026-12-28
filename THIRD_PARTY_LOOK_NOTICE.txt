@@ -1,0 +1,3 @@
+Materials (mat.jpg, mah.jpg): OSM2World default style, https://github.com/tordanik/OSM2World-default-style, mostly from ambientCG. CC0 1.0. Changed.
+Leaves, bark and tree shapes (leaf.jpg, lefa.png, trees in map4.js): ez-tree by Daniel Greenheck, MIT, see THIRD_PARTY_EZTREE_LICENSE.txt. Changed.
+3D buildings, loaded while the app runs: (c) basemap.de / BKG 2026, CC BY 4.0, https://basemap.de. Changed: facades and materials are drawn by the app and are not real.

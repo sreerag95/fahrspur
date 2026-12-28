@@ -6,7 +6,7 @@ n, c = last.get("roads", 0), (last.get("colours") or [0])[0]
 print("rich:", last.get("rich"), last.get("city"), last.get("bad"))
 import base64
 for k, v in m.items():
-    if k in ('at 31 s', 'at 32 s'): print(k, {a: b for a, b in v.items() if a != 'shot'})
+    if k in ('at 31 s', 'at 32 s', 'at 33 s'): print(k, {a: b for a, b in v.items() if a != 'shot'})
     if isinstance(v, dict) and v.get("shot"): open("shots/city-" + k.split()[1] + ".jpg", "wb").write(base64.b64decode(v["shot"].split(",")[1]))
 print("map:", n, "roads,", c, "colours")
 at = last.get("at") or [0, 0, 0, 0]
