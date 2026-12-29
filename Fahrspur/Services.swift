@@ -466,7 +466,15 @@ extension AVAudioPCMBuffer {
 
 /// Is there internet?
 enum Net {
-    private static let m: NWPathMonitor = { let m = NWPathMonitor(); m.start(queue: .global(qos: .utility)); return m }()
+    private static let m: NWPathMonitor = {
+        let m = NWPathMonitor()
+        m.pathUpdateHandler = { _ in DispatchQueue.main.async { Net.tell() } }
+        m.start(queue: .global(qos: .utility))
+        return m
+    }()
+    /// Internet there? Is it mobile data (or low data mode), which costs volume?
+    static var onChange: ((Bool, Bool) -> Void)?
+    static func tell() { let p = m.currentPath; onChange?(p.status == .satisfied, p.isExpensive || p.isConstrained) }
     static func start() { _ = m }
     static var up: Bool { m.currentPath.status == .satisfied }
 }

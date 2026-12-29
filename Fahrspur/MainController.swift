@@ -88,6 +88,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         NotificationCenter.default.addObserver(forName: Errand.note, object: nil, queue: .main) { [weak self] _ in self?.errands() }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.errands() }
         Net.start()
+        Net.onChange = { [weak self] up, dear in self?.js("window.fsNet&&fsNet(\(up),\(dear))") }
         NewEar.prepare()
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.voice.refresh() }
     }
@@ -260,6 +261,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             Remind.shared.set(b["id"] as? String ?? "x", b["at"] as? Double ?? 0, b["title"] as? String ?? "", b["text"] as? String ?? "", early: b["early"] as? Double ?? 15) { [weak self] ok in self?.js("window.fsReminded&&fsReminded(\(ok))") }
         case "parkCfg": Parked.shared.set(on: b["on"] as? Bool ?? true, quiet: b["quiet"] as? [[Double]] ?? [], ask: b["ask"] as? Bool ?? false)
         case "parkMid": Parked.shared.mid = b["on"] as? Bool ?? false
+        case "net": Net.tell()
+        case "awake": UIApplication.shared.isIdleTimerDisabled = b["on"] as? Bool ?? false
         case "parkAsked": Parked.shared.asked()
         case "shortcuts": if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
         #if targetEnvironment(simulator)
@@ -339,7 +342,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=12;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=13;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
