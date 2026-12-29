@@ -767,7 +767,30 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if Double(n) < Double(all) * 0.003 || away { if darkSince == 0 { darkSince = t } } else { darkSince = 0 }
         let b = darkSince > 0 && (t - darkSince > 2 || blind > 0) ? (away ? 2 : 1) : 0
         if b != blind { blind = b; Log.add(["the camera sees again", "the camera sees nothing, picture recognition rests", "the camera points away from the road, picture recognition rests"][b]); if b > 0 { objs = []; lane.on = 0; lane.conf = 0; road = "" } }
+        if b == 0 { covered(y, w, h, s, t) } else { cover = 0 }
         return b > 0
+    }
+
+    /// Does the holder or something else stand in front of one side of the lens? Such a thing is always blurred,
+    /// while the other side of the picture shows sharp edges again and again.
+    private var cover = 0, coverAt = 0.0, coverFrom = 0.0, alive = [Double](repeating: 0, count: 128)
+    private func covered(_ y: UnsafePointer<UInt8>, _ w: Int, _ h: Int, _ s: Int, _ t: Double) {
+        if t - coverAt < 0.35 { return }
+        if t - coverAt > 5 { coverFrom = t; alive = [Double](repeating: t, count: 128) }
+        coverAt = t
+        let cw = w / 16, y0 = h * 35 / 100, ch = h * 5 / 100, k = max(2, w * 3 / 1280)
+        for r in 0..<8 { for c in 0..<16 {
+            var n = 0
+            for j in stride(from: y0 + r * ch, to: min(h - 2, y0 + (r + 1) * ch), by: 4) {
+                let a = y + j * s, b = a + s
+                for i in stride(from: c * cw, to: min(w - k - 1, (c + 1) * cw), by: 1) where abs(Int(a[i]) + Int(b[i]) - Int(a[i + k]) - Int(b[i + k])) > 31 { n += 1 }
+            }
+            if n > 6 { alive[r * 16 + c] = t }
+        } }
+        guard t - coverFrom > 30 else { return }
+        func dead(_ c: ClosedRange<Int>) -> Double { var n = 0; for r in 0..<8 { for x in c where t - alive[r * 16 + x] > 25 { n += 1 } }; return Double(n) / Double(8 * c.count) }
+        let v = dead(12...15) > 0.9 && dead(0...8) < 0.3 ? 2 : dead(0...3) > 0.9 && dead(7...15) < 0.3 ? 1 : 0
+        if v != cover { cover = v; Log.add(["nothing stands in front of the camera any more", "something covers the left side of the camera", "something covers the right side of the camera"][v]) }
     }
 
     private func tint(_ id: Int32) -> Int { guard let c = tints[id] else { return -1 }; return Int(c.0) << 16 | Int(c.1) << 8 | Int(c.2) }
@@ -776,7 +799,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
         let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
-        let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
+        let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cov:\(cover),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink),col:\(tint($0.id))}" }.joined(separator: ",")
         onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],ag:\(n(Float(age))),w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr)),ls:[\((marks + [l.l, l.r]).map { n($0) }.joined(separator: ","))]},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
         painted = ""
