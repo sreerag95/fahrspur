@@ -5,24 +5,24 @@ permissions: { contents: write, actions: read }
 jobs:
   pack:
     runs-on: ubuntu-latest
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "52508473241", TEST: "52528795913", PAGE: "daa15bc9965eb13233a87b2c2988bc0d011ad0a1", SUM: "52676d1bdfa7012cd344cac9ec8e05e8a81c4b727af6413186c0d142598fbe34", VER: "6.3" }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "52599732197", TEST: "52599732197", PAGE: "348f8754b834e41d4cedc5ace0c6d75e7d3e0d32", SUM: "fa9847ce4ce6c1c5faac3c10a812759604238f59839b003d2bedac43b15bfa5d", SUM4: "d622e70f89c9db6e76ec41851ad6cc32aaa6eef8b000a954cf25de2dff708155", VER: "6.5" }
     steps:
       - run: |
-          for r in "$RUN" "$TEST"; do gh api "repos/$GH_REPO/actions/runs/$r/jobs" --jq '.jobs[]|select(.name|startswith("test"))|.conclusion' | grep -qx success; done
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[]|select(.name=="build")|.conclusion' | grep -qx success
+          gh api "repos/$GH_REPO/actions/runs/$TEST/jobs" --jq '.jobs[]|select(.name|startswith("test"))|.conclusion' | grep -qx success
           [ "$(gh api "repos/$GH_REPO/actions/runs/$TEST" --jq .head_sha)" = "$PAGE" ]
-          gh release download latest -p Yatra.ipa && mv Yatra.ipa Yatra-6.2.ipa
           gh run download "$RUN" -n Fahrspur
           mkdir -p Payload/Fahrspur.app/web
-          curl -fsSL "https://raw.githubusercontent.com/$GH_REPO/$PAGE/Fahrspur/web/index.html" -o Payload/Fahrspur.app/web/index.html
-          echo "$SUM  Payload/Fahrspur.app/web/index.html" | sha256sum -c
-          zip -q Fahrspur.ipa Payload/Fahrspur.app/web/index.html; zip -qd Fahrspur.ipa Payload/Fahrspur.app/web/dinish.woff2
+          for f in index.html map4.js; do curl -fsSL "https://raw.githubusercontent.com/$GH_REPO/$PAGE/Fahrspur/web/$f" -o Payload/Fahrspur.app/web/$f; done
+          echo "$SUM  Payload/Fahrspur.app/web/index.html" | sha256sum -c; echo "$SUM4  Payload/Fahrspur.app/web/map4.js" | sha256sum -c
+          zip -q Fahrspur.ipa Payload/Fahrspur.app/web/index.html Payload/Fahrspur.app/web/map4.js
           python3 - <<'P'
           import zipfile, plistlib, os, hashlib
-          for f, w in (("Fahrspur.ipa", os.environ["VER"]), ("Yatra-6.2.ipa", "6.2")):
+          for f, w in (("Fahrspur.ipa", os.environ["VER"]),):
               z = zipfile.ZipFile(f); v = plistlib.loads(z.read("Payload/Fahrspur.app/Info.plist"))["CFBundleShortVersionString"]; print(f, v, len(z.namelist())); assert v == w, v
           z = zipfile.ZipFile("Fahrspur.ipa"); n = z.namelist(); assert len(n) == len(set(n))
           assert hashlib.sha256(z.read("Payload/Fahrspur.app/web/index.html")).hexdigest() == os.environ["SUM"]
-          print(hashlib.sha256(z.read("Payload/Fahrspur.app/web/map4.js")).hexdigest() == "a0de3dbdfc0b0f17717f3f247f99da50a31496662a0065eafc5e3b01036bd289", oct(z.getinfo("Payload/Fahrspur.app/Fahrspur").external_attr >> 16))
+          print(hashlib.sha256(z.read("Payload/Fahrspur.app/web/map4.js")).hexdigest() == os.environ["SUM4"], oct(z.getinfo("Payload/Fahrspur.app/Fahrspur").external_attr >> 16))
           P
           unzip -tq Fahrspur.ipa; cp Fahrspur.ipa Yatra.ipa
-          for i in 1 2 3 4 5; do gh release upload latest Yatra-6.2.ipa Yatra.ipa Fahrspur.ipa --clobber && exit 0; sleep 20; done; exit 1
+          for i in 1 2 3 4 5; do gh release upload latest Yatra.ipa Fahrspur.ipa --clobber && exit 0; sleep 20; done; exit 1
