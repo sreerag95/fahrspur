@@ -3,7 +3,7 @@ import UIKit
 
 /// Street photos for the practice drive, from the open projects Panoramax and KartaView. Kept in memory only while practising.
 final class Photos {
-    private static let hosts = ["api.panoramax.xyz", "api.kartaview.org", "openstreetcam.org", "openstreetmap.fr", "ign.fr", "kartaview.org", "panoramax.xyz"]
+    private static let hosts = ["api.panoramax.xyz", "api.kartaview.org", "openstreetcam.org", "openstreetmap.fr", "ign.fr", "kartaview.org", "panoramax.xyz", "api.mobidata-bw.de", "api.parkendd.de"]
     /// The free aerial photos of the German states.
     private static let air = ["www.gds-srv.hessen.de", "geoservices.bayern.de", "owsproxy.lgl-bw.de", "www.wms.nrw.de", "geo4.service24.rlp.de", "geoportal.saarland.de", "geodienste.hamburg.de", "isk.geobasis-bb.de", "geodienste.sachsen.de", "www.geodatenportal.sachsen-anhalt.de", "www.geoproxy.geoportal-th.de", "opendata.lgln.niedersachsen.de", "www.geodaten-mv.de"]
     private var eyes: Eyes?

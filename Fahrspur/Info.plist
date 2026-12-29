@@ -27,5 +27,6 @@
 <key>NSLocationWhenInUseUsageDescription</key><string>Your position is needed to guide you along the route.</string>
 <key>NSMicrophoneUsageDescription</key><string>So that you can talk to the assistant and say your destination.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the assistant into text.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>To tell you when to leave for your next appointment. The calendar stays on this phone.</string>
 <key>NSMotionUsageDescription</key><string>Measures how the phone is tilted in its holder.</string>
 </dict></plist>

@@ -246,6 +246,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "apple": traffic.show(b)
         case "appleAt": traffic.follow(b)
         case "share": share()
+        case "remind":
+            Remind.shared.set(b["id"] as? String ?? "x", b["at"] as? Double ?? 0, b["title"] as? String ?? "", b["text"] as? String ?? "", early: b["early"] as? Double ?? 15) { [weak self] ok in self?.js("window.fsReminded&&fsReminded(\(ok))") }
+        case "remindOff": Remind.shared.clear(b["id"] as? String ?? "x")
+        case "agenda": Remind.shared.agenda { [weak self] t in self?.js("window.fsAgenda&&fsAgenda(\(t))") }
         case "hush": voice.stop()
         case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
         case "listen":
@@ -316,7 +320,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=10;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=11;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
