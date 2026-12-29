@@ -1,5 +1,5 @@
 /* ---------- the lead car ----------
- A yellow car drives ahead on my route, like the follow-me car at an airport. It shows lane, indicator and speed.
+ My own car, made of light, drives some seconds ahead on my route. It shows lane, indicator and speed.
  It never shows that the way is free: at lights, give way, stop, zebra and rail crossings and before turning left it waits at the line,
  and fades away when I come close. What happens there is my decision. Behind the line it goes on ahead of me. */
 const LC={R:null,s:0,v:0,a:0,x:0,o:null,hold:null,past:-1,bk:0,bl:0,blT:0},CL_=4.7;
@@ -40,14 +40,13 @@ function lcStep(R,s,dt,now){
  const c=LC.s-s-CL_,al=off?0:sm((c-1)/5)*(LC.s>=R.len-.5?0:1);LC.a+=Math.max(-dt*4,Math.min(dt*2.6,al-LC.a));
  let[b,why]=lcTurn(R,LC.s,Math.max(v,LC.v));if(b!==LC.bl){if(b||now-LC.blT>900){LC.bl=b;LC.blT=now;LC.why=why}else b=LC.bl}else if(b){LC.why=why}
  let x=R.lat(LC.s);if(laneOn()){const k=sm((LC.s-s-3)/34);x=A.base+(x-A.base)*k}LC.x+=(x-LC.x)*Math.min(1,dt*5);const x2=R.lat(Math.min(R.len,LC.s+6)),yaw=Math.atan2(x2-R.lat(LC.s),6);
- const rl=R.head(Math.min(R.len,LC.s+CL_)),bd=wait&&!green&&h.k!=='end'?h.k==='zebra'?'Look':h.k==='turn'?LC.bl<0?'\u2190 Wait':'Wait':'Wait':lim?String(lim):LC.bl?LC.bl<0?'\u2190':'\u2192':'\u2191';
- LC.o={s:LC.s,x:LC.x,yaw,h:rl,a:LC.a,brake:br,blink:LC.bl&&(now-LC.blT)%700<390?LC.bl:0,side:LC.bl,board:bd,wait,lim:!!lim&&!wait,hold:h&&room<60?h.s:null,k:h?.k,v:LC.v}}
+ const rl=R.head(Math.min(R.len,LC.s+CL_));
+ LC.o={s:LC.s,x:LC.x,yaw,h:rl,a:LC.a,brake:br,blink:LC.bl&&(now-LC.blT)%700<390?LC.bl:0,side:LC.bl,t0:LC.blT,wait,lim:!!lim&&!wait,hold:h&&room<60?h.s:null,k:h?.k,v:LC.v}}
 /* the same car in the live camera picture: photographed from the 3D model, 11 angles, with every state of its lamps */
 const LCI=new Image();LCI.src='lead.webp';const lcSeen=()=>CV()&&LC.o&&LC.o.a>.25&&LC.shown;
+/* a real person, bicycle or car in the same place of the picture always wins: the light car goes away */
+const LCF={a:1,t:0};function lcFree(p,u){const k=Math.max(W/A.w,H/A.h),now=performance.now(),x0=p[0]-u*1.6,x1=p[0]+u*1.6,y0=p[1]-u*1.7,y1=p[1]+u*.5;let hit=false;for(const q of A.obj.values()){if(q.a<.2||q.k===7)continue;const x=(q.bx-A.w/2)*k+W/2,y=(q.by-A.h/2)*k+H/2,w=q.bw*k/2+(q.k<2?u*.5:0),h=q.bh*k/2;if(x+w>x0&&x-w<x1&&y+h>y0&&y-h<y1){hit=true;break}}const dt=Math.min(.1,(now-LCF.t)/1000);LCF.t=now;LCF.a+=Math.max(-dt*5,Math.min(dt*1.4,(hit?0:1)-LCF.a));return LCF.a}
 function lcCam(R,s){const o=LC.o;LC.shown=false;if(!o||o.a<.03||o.s-s<8||!TRU.sure||!LCI.naturalWidth||!S.sim&&A.lead&&A.lead.z<o.s-s+2)return;const h=R.head(Math.min(R.len,o.s+2)),h0=R.head(o.s),X=R.at(o.s)[0]+Math.cos(h0)*o.x,Y=R.at(o.s)[1]-Math.sin(h0)*o.x,p=pj(X,Y,0),q=pj(X,Y,1);if(!p||!q)return;const u=p[1]-q[1];if(u<4||p[0]<-u*3||p[0]>W+u*3)return;LC.shown=true;
- const e=[X-E[0],Y-E[1]],a=-norm(h+o.yaw*.7-Math.atan2(e[0],e[1])),i=Math.max(0,Math.min(10,Math.round(a/(12*RAD))+5)),r=(o.brake?3:0)+(o.blink<0?1:o.blink>0?2:0),k=u/68.3,al=o.a;
- g.save();g.globalAlpha=al*.45;g.fillStyle='#000';g.beginPath();g.ellipse(p[0],p[1]-u*.03,u*1.12,u*.13,0,0,7);g.fill();g.globalAlpha=al;g.drawImage(LCI,i*372,r*130,372,130,p[0]-186*k,p[1]-121*k,372*k,130*k);
- /* the board on the roof: never too small to read */
- const bh=Math.max(26,u*.8),bw=bh*(o.wait&&o.board.length>4?3.1:2.3),bx=p[0]-bw/2,by=p[1]-u*1.55-bh;g.fillStyle='#0c0e10';g.beginPath();g.roundRect(bx,by,bw,bh,bh*.14);g.fill();g.fillRect(p[0]-bw*.3,by+bh,bh*.09,u*.14);g.fillRect(p[0]+bw*.3-bh*.09,by+bh,bh*.09,u*.14);g.strokeStyle='#ffffff50';g.lineWidth=1.5;g.beginPath();g.roundRect(bx,by,bw,bh,bh*.14);g.stroke();
- const cx1=p[0],cy1=by+bh/2;g.strokeStyle=g.fillStyle=o.wait?'#ff5a4a':'#ffc21a';if(/^[\u2190-\u2192]$/.test(o.board)){const d=o.board==='\u2190'?-1:o.board==='\u2192'?1:0,z=bh*.3;g.lineWidth=bh*.15;g.lineCap=g.lineJoin='round';g.beginPath();if(d){g.moveTo(cx1-d*z*1.7,cy1);g.lineTo(cx1+d*z*1.6,cy1);g.moveTo(cx1+d*z*.75,cy1-z);g.lineTo(cx1+d*z*1.7,cy1);g.lineTo(cx1+d*z*.75,cy1+z)}else{g.moveTo(cx1,cy1+z);g.lineTo(cx1,cy1-z);g.moveTo(cx1-z,cy1-z*.1);g.lineTo(cx1,cy1-z*1.05);g.lineTo(cx1+z,cy1-z*.1)}g.stroke()}
- else{if(o.lim){g.fillStyle='#fff';g.beginPath();g.arc(cx1,cy1,bh*.43,0,7);g.fill();g.strokeStyle='#e01b22';g.lineWidth=bh*.1;g.stroke();g.fillStyle='#111'}g.font=`700 ${bh*(o.lim?.42:.62)}px -apple-system,system-ui`;g.textAlign='center';g.textBaseline='middle';g.fillText(o.board,cx1,cy1+bh*.03)}g.restore()}
+ const e=[X-E[0],Y-E[1]],a=-norm(h+o.yaw*.7-Math.atan2(e[0],e[1])),i=Math.max(0,Math.min(10,Math.round(a/(12*RAD))+5)),r=(o.brake?3:0)+(o.blink<0?1:o.blink>0?2:0),k=u/90.4,al=o.a*lcFree(p,u),dx=246-Math.round(-2.02*Math.sin((i-5)*12*RAD)*172/1.9);
+ if(al<.03){LC.shown=false;return}g.save();g.globalAlpha=al*.45;g.fillStyle='#000';g.beginPath();g.ellipse(p[0],p[1]-u*.03,u*1.12,u*.13,0,0,7);g.fill();g.globalAlpha=al;g.drawImage(LCI,i*492,r*172,492,172,p[0]-dx*k,p[1]-160*k,492*k,172*k);
+ g.restore()}
