@@ -37,7 +37,7 @@ final class Cloud {
     /// Fast ones first, the strong ones behind them. Google renames them often, so the list is asked for once a day.
     private var models: [String] = UserDefaults.standard.stringArray(forKey: "gem.models") ?? ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-flash-latest"]
     /// A model that said "too many questions" or "overloaded" rests for a while.
-    private var rest = [String: Date](), form = [String: Int](), warmAt = Date.distantPast
+    private var rest = [String: Date](), form = (UserDefaults.standard.dictionary(forKey: "gem.form") as? [String: Int]) ?? [:], warmAt = Date.distantPast
     private let net: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 45; c.httpMaximumConnectionsPerHost = 6; c.waitsForConnectivity = false
         #if targetEnvironment(simulator)
         c.protocolClasses = [FakeGemini.self]
@@ -115,9 +115,9 @@ final class Cloud {
     }
     /// One question to one model, in simpler forms when Google refuses a part of it.
     private func go(_ m: String, _ j: [String: Any], _ key: String, _ quick: Bool, _ time: Double, _ end: @escaping (String?, String?) -> Void) {
-        let f = form[m] ?? 0 // 0: everything, 1: without "store", 2: other thinking word, 3: plain
+        let f = form[m] ?? 0 // 0: everything, 1: without "store", 2: other thinking word, 3: plain. Only the light models know "minimal"; what a model refused is remembered
         var b = j, g = j["generationConfig"] as? [String: Any] ?? [:]
-        if f < 3 { g["thinkingConfig"] = ["thinkingLevel": quick && f < 2 ? "minimal" : "low"]; b["generationConfig"] = g }
+        if f < 3 { g["thinkingConfig"] = ["thinkingLevel": quick && f < 2 && m.contains("lite") ? "minimal" : "low"]; b["generationConfig"] = g }
         if f == 0 { b["store"] = false } // Google should not keep the question
         var r = URLRequest(url: URL(string: "\(Self.host)/v1beta/models/\(m):generateContent")!)
         r.httpMethod = "POST"; r.timeoutInterval = time; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.setValue(key, forHTTPHeaderField: "x-goog-api-key")
@@ -134,7 +134,7 @@ final class Cloud {
                 let why = (o?["error"] as? [String: Any])?["message"] as? String ?? ""
                 Log.add("Gemini \(m): \(c) \(why.prefix(160))")
                 if c == 401 || c == 403 || why.lowercased().contains("api key") { end(nil, "key") }
-                else if c == 400, f < 3 { self.form[m] = f + 1; self.go(m, j, key, quick, time, end) }
+                else if c == 400, f < 3 { self.form[m] = f + 1; UserDefaults.standard.set(self.form, forKey: "gem.form"); self.go(m, j, key, quick, time, end) }
                 else if c == 429 {
                     // Google says which limit it was: the one per minute or the one per day
                     self.rest[m] = Date().addingTimeInterval(String(decoding: d, as: UTF8.self).contains("PerDay") ? 7200 : 65); end(nil, "limit")
