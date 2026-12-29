@@ -23,6 +23,7 @@
 <key>NSSupportsLiveActivities</key><true/>
 <key>NSSupportsLiveActivitiesFrequentUpdates</key><true/>
 <key>UIBackgroundModes</key><array><string>location</string><string>audio</string></array>
+<key>INAlternativeAppNames</key><array><dict><key>INAlternativeAppName</key><string>Jatra</string><key>INAlternativeAppNamePronunciationHint</key><string>yah tra</string></dict><dict><key>INAlternativeAppName</key><string>Yaatra</string><key>INAlternativeAppNamePronunciationHint</key><string>yaa tra</string></dict></array>
 <key>NSCameraUsageDescription</key><string>The camera finds your lane and the cars around you. Pictures stay on this phone, unless you connect Gemini: then one blurred picture goes along with each question. Moments of a drive are saved only for you, and only you can share them.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>Your position is needed to guide you along the route.</string>
 <key>NSMicrophoneUsageDescription</key><string>So that you can talk to the assistant and say your destination.</string>

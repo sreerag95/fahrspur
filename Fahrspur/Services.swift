@@ -14,6 +14,8 @@ final class Place: NSObject, CLLocationManagerDelegate {
     var onSpeed: ((Double) -> Void)?
     private let m = CLLocationManager()
     private var wanted = false
+    /// The last ten minutes, to know where the car was left.
+    static private(set) var track: [CLLocation] = []
 
     override init() {
         super.init()
@@ -41,6 +43,8 @@ final class Place: NSObject, CLLocationManagerDelegate {
     }
     func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) {
         guard let p = l.last, p.horizontalAccuracy >= 0 else { return }
+        Self.track.append(p); if Self.track.count > 700 { Self.track.removeFirst(100) }
+        Parked.shared.moving(p.speed)
         onSpeed?(max(0, p.speed))
         let v = p.speed >= 0 ? "\(p.speed)" : "null", h = p.course >= 0 ? "\(p.course)" : "null"
         onFix?("{latitude:\(p.coordinate.latitude),longitude:\(p.coordinate.longitude),accuracy:\(p.horizontalAccuracy),speed:\(v),heading:\(h),t:\(Int(p.timestamp.timeIntervalSince1970 * 1000))}")

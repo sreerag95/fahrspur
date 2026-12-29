@@ -84,6 +84,9 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.js("window.fsHeat&&fsHeat(\(ProcessInfo.processInfo.thermalState.rawValue))") }
         Sound.shared.onLost = { [weak self] in self?.voice.stop(); self?.ears.finish() }
         voice.natural.onWork = { [weak self] on in self?.eyes.calm = on }
+        Parked.shared.onLeft = { [weak self] j in guard let self, self.loaded else { return false }; _ = Parked.shared.take(); self.js("window.fsParked&&fsParked(\(j))"); return true }
+        NotificationCenter.default.addObserver(forName: Errand.note, object: nil, queue: .main) { [weak self] _ in self?.errands() }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.errands() }
         Net.start()
         NewEar.prepare()
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.voice.refresh() }
@@ -98,6 +101,12 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         if let o = view.window?.windowScene?.interfaceOrientation { eyes.turn(o) }
     }
 
+    /// What Siri, a notification or a shortcut wanted while the page was not there.
+    private func errands() {
+        guard loaded else { return }
+        if let j = Parked.shared.take() { js("window.fsParked&&fsParked(\(j),1)") }
+        if let e = Errand.take() { js("window.fsErrand&&fsErrand(\(e))") }
+    }
     private func js(_ s: String) {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.loaded else { return }
@@ -108,6 +117,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         loaded = true
         if back { back = false; js("window.fsResume&&fsResume()") } else if Log.shared.stopped { js("window.fsLast&&fsLast('')") }
+        errands()
         #if targetEnvironment(simulator)
         selfTest()
         #endif
@@ -248,6 +258,15 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "share": share()
         case "remind":
             Remind.shared.set(b["id"] as? String ?? "x", b["at"] as? Double ?? 0, b["title"] as? String ?? "", b["text"] as? String ?? "", early: b["early"] as? Double ?? 15) { [weak self] ok in self?.js("window.fsReminded&&fsReminded(\(ok))") }
+        case "parkCfg": Parked.shared.set(on: b["on"] as? Bool ?? true, quiet: b["quiet"] as? [[Double]] ?? [], ask: b["ask"] as? Bool ?? false)
+        case "parkMid": Parked.shared.mid = b["on"] as? Bool ?? false
+        case "parkAsked": Parked.shared.asked()
+        case "shortcuts": if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
+        #if targetEnvironment(simulator)
+        case "simPark": Parked.shared.left(after: 0.2, tries: 0)
+        case "simSiri": Task { _ = try? await TakeMeHome().perform() }
+        case "simSave": Task { let r = try? await SaveParkedCar().perform(); Log.add("shortcut save: \(r != nil)") }
+        #endif
         case "remindOff": Remind.shared.clear(b["id"] as? String ?? "x")
         case "agenda": Remind.shared.agenda { [weak self] t in self?.js("window.fsAgenda&&fsAgenda(\(t))") }
         case "hush": voice.stop()
@@ -320,7 +339,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=11;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=12;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};
@@ -349,7 +368,7 @@ private final class Files: NSObject, WKURLSchemeHandler {
     func webView(_ w: WKWebView, start t: WKURLSchemeTask) {
         let url = t.request.url!
         let name = url.lastPathComponent.isEmpty || url.lastPathComponent == "/" ? "index.html" : url.lastPathComponent
-        let type = ["html": "text/html; charset=utf-8", "woff2": "font/woff2", "png": "image/png", "jpg": "image/jpeg", "js": "text/javascript; charset=utf-8"][(name as NSString).pathExtension] ?? "application/octet-stream"
+        let type = ["html": "text/html; charset=utf-8", "woff2": "font/woff2", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "js": "text/javascript; charset=utf-8"][(name as NSString).pathExtension] ?? "application/octet-stream"
         guard let f = name == "pieces.txt" ? OwnEar.file(name) : Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "web"), let d = try? Data(contentsOf: f) else {
             t.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!)
             t.didFinish(); return

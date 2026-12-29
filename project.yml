@@ -5,7 +5,7 @@ options:
   createIntermediateGroups: true
 settings:
   SWIFT_VERSION: "5.1"
-  MARKETING_VERSION: "6.3"
+  MARKETING_VERSION: "6.4"
   CURRENT_PROJECT_VERSION: "1"
 targets:
   Fahrspur:
@@ -23,6 +23,7 @@ targets:
         buildPhase: resources
     dependencies:
       - target: FahrspurLive
+      - sdk: AppIntents.framework
       - { framework: Vendor/build-ios/sherpa-onnx.xcframework, embed: false }
       - { framework: Vendor/build-ios/ios-onnxruntime/1.27.0/onnxruntime.xcframework, embed: false }
     settings:
