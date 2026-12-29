@@ -659,7 +659,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 if !snaps.isEmpty { let f = snaps; snaps = []; DispatchQueue.main.async { f.forEach { $0(nil) } } }
                 if !blurs.isEmpty { let f = blurs; blurs = []; DispatchQueue.main.async { f.forEach { $0(nil) } } }
                 wish = []
-                if t - tSend > 0.5 { tSend = t; send(w, h, f) }
+                if t - tSend > 0.5 { tSend = t; send(w, h, f, CACurrentMediaTime() - t) }
                 return
             }
             if !loose { measure(y, w, h, ys, f, t) }
@@ -756,7 +756,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             for x in a { Keep.shared.moment(px, hidden, t, why: x.why, info: x.info, see: s, over: x.over, clip: x.clip) }
         }
         if still ? recording : !hot { Keep.shared.feed(px, hidden, t) }
-        if t - tSend > 0.06 { tSend = t; send(w, h, f) }
+        if t - tSend > 0.06 { tSend = t; send(w, h, f, CACurrentMediaTime() - t) }
     }
 
     /// Does the camera see anything at all? In a pocket, on the seat or behind a cover the networks only make the phone hot.
@@ -772,13 +772,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     private func tint(_ id: Int32) -> Int { guard let c = tints[id] else { return -1 }; return Int(c.0) << 16 | Int(c.1) << 8 | Int(c.2) }
 
-    private func send(_ w: Int32, _ h: Int32, _ f: Float) {
+    private func send(_ w: Int32, _ h: Int32, _ f: Float, _ age: Double) {
         func n(_ v: Float) -> String { v.isFinite ? String(format: "%.4f", v) : "0" }
         let l = lane
         let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
         let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
         let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink),col:\(tint($0.id))}" }.joined(separator: ",")
-        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr)),ls:[\((marks + [l.l, l.r]).map { n($0) }.joined(separator: ","))]},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
+        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],ag:\(n(Float(age))),w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(gRoll)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr)),ls:[\((marks + [l.l, l.r]).map { n($0) }.joined(separator: ","))]},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
         painted = ""
     }
 
