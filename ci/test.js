@@ -1,6 +1,6 @@
 webkit.messageHandlers.fs.postMessage({a:'cloudTest'});__fs.cfg.sharp='';const R={origin:location.origin,secure:isSecureContext},t=async(n,f)=>{const a=performance.now();try{R[n]=[await f(),Math.round(performance.now()-a)+" ms"]}catch(e){R[n]="FAILED "+e}};
 const a=[9.0640,50.0880],b=[8.9180,50.1330];let route;
-await t("font",async()=>(await document.fonts.load("600 20px 'Barlow Semi Condensed'")).length);
+await t("font",async()=>(await document.fonts.load("600 20px Dinish")).length);
 await t("search",async()=>(await(await fetch("https://nominatim.openstreetmap.org/search?q=Hanau&format=jsonv2&limit=1")).json())[0].display_name);
 await t("route",async()=>{const j=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a};${b}?steps=true&overview=false&geometries=polyline&alternatives=2`)).json();route=new __fs.Route({routes:[j.routes[0]]},"Hanau",b);return [Math.round(route.len),route.man.length,route.man.filter(m=>m.lanes).length+" with lanes"]});
 let P;await t("offline map",async()=>{let n=0;P=await __fs.tilePack(route,(i,k)=>n=k);route.attach(P);return [n+" tiles",P.W.length+" roads",P.W.filter(w=>w.nm).length+" named",P.W.filter(w=>w.rb).length+" roundabouts",route.side.length+" side roads"]});
