@@ -9,14 +9,15 @@ function lcHolds(R){const k=(R.jx||[]).length+'|'+R.man.length+'|'+(R.trm||[]).l
  l.push({s:R.len,k:'end'});l.sort((a,b)=>a.s-b.s);R._lc={k,l};return l}
 /* the speed a careful driver has at this point: bends and turns by their radius, and the limit */
 function lcV(R,s){const h=Math.abs(norm(R.head(Math.min(R.len,s+8))-R.head(Math.max(0,s-8))))/16;return Math.max(3.5,Math.sqrt(3/Math.max(h,.0012)))}
-function lcTurn(R,s,v){let b=0,why='';const mw=R.base(s).mw,m=R.man.find(m=>m.d>s-7&&!/^(depart|arrive|new name|notification)$/.test(m.type));
+function lcTurn(R,s,v){let b=0,why='';const mw=R.base(s).mw,m=R.man.find(m=>m.d>s-(/^(turn|end of road)$/.test(m.type)?13:7)&&!/^(depart|arrive|new name|notification)$/.test(m.type));
  if(m){const d=m.d-s,md=m.mod||'',L=/left|uturn/.test(md)?-1:/right/.test(md)?1:0,sl=/slight/.test(md);
   if(/^(turn|end of road)$/.test(m.type)||m.type==='continue'&&!sl){if(L&&d<Math.max(42,v*4.5)){b=L;why='turn'}}
   else if(/ramp/.test(m.type)){if(L&&d<(mw?320:Math.max(60,v*5))){b=L;why='exit'}}
   else if(m.type==='merge'){if(L&&d<170){b=L;why='join'}}
   else if(/^(exit roundabout|rb exit)$/.test(m.type)){const e=(R.rbs||[]).find(e=>m.d>e.a&&m.d<=e.b+12);if(d<22&&(!e||s>e.a+4)){b=1;why='out'}}}
  if(!b){const e=(R.rbs||[]).find(e=>s>e.a+6&&s<e.b+3);if(e&&e.b-s<Math.max(16,v*2.2)){b=1;why='out'}else if(e)return[0,'']}
- if(!b)for(const z of[8,20,Math.max(30,v*2.6)]){const dx=R.lat(Math.min(R.len,s+z))-R.lat(s);if(Math.abs(dx)>.55){b=Math.sign(dx);why='lane';break}}
+ /* only a real change into the lane for the next turn. Behind a turn the line drifts back to the middle: that is no signal */
+ const o=R.lm().find(o=>s>=o.a-Math.max(30,v*2.6)&&s<o.d-4);if(!b&&o&&!(R.lm().some(q=>q!==o&&s>=q.d-4&&s<q.d+62)))for(const z of[8,20,Math.max(30,v*2.6)]){const dx=R.lat(Math.min(o.d-5,s+z))-R.lat(s);if(Math.abs(dx)>.55){b=Math.sign(dx);why='lane';break}}
  return[b,why]}
 function lcStep(R,s,dt,now){
  const off=cfg.lead===''||R.free||S.offR||!S.sim&&(S.acc>45||now-(S.lastFix||0)>5000)||R.len<60,v=S.sim?S.v:Math.max(0,S.v||0);
@@ -34,7 +35,7 @@ function lcStep(R,s,dt,now){
  if(h&&h.k!=='end'&&stop-s<Math.min(95,gap*2.3))gap=Math.max(gap,Math.min(95,gap*2.3));
  if(LC.new){LC.new=false;LC.s=Math.max(s,Math.min(s+gap,stop,R.len-.6));LC.v=v;LC.x=R.lat(LC.s)}const room=stop-LC.s;let want=v+(s+gap-LC.s)*.75;want=Math.max(0,Math.min(want,v+(now-(LC.go||-1e9)<3000?16:12)));if(room<120)want=Math.min(want,Math.sqrt(Math.max(0,2*4.5*room)));
  LC.v+=Math.max(-9*dt,Math.min((now-(LC.go||-1e9)<3000?16:7)*dt,want-LC.v));if(room<=.15&&room>-3)LC.v=0;LC.s=Math.min(R.len,LC.s+LC.v*dt);if(room>0&&LC.s>stop)LC.s=stop;if(LC.s<s)LC.s=s;
- const wait=!!h&&room<Math.max(3,LC.v*LC.v/5.2+4),pk=CO.pick?.t,green=wait&&h.k==='sig'&&pk&&pk.light===3&&Math.abs(s+pk.z-h.s)<20;
+ const wv=Math.min(LC.v,v+3),wait=!!h&&room<Math.max(3,wv*wv/5.2+4),pk=CO.pick?.t,green=wait&&h.k==='sig'&&pk&&pk.light===3&&Math.abs(s+pk.z-h.s)<20;
  let br=wait&&!green||slow&&v>3||v<.4;if(br)LC.bk=now;else if(now-LC.bk<450)br=true;
  const c=LC.s-s-CL_,al=off?0:sm((c-1)/5)*(LC.s>=R.len-.5?0:1);LC.a+=Math.max(-dt*4,Math.min(dt*2.6,al-LC.a));
  let[b,why]=lcTurn(R,LC.s,Math.max(v,LC.v));if(b!==LC.bl){if(b||now-LC.blT>900){LC.bl=b;LC.blT=now;LC.why=why}else b=LC.bl}else if(b){LC.why=why}
