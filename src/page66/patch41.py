@@ -67,6 +67,7 @@ SAYH='<div class="sayh"><h2>What you can say</h2>'+''.join('<h3>'+h+'</h3><p>'+'
 r('<option value="2">Also in the car, phone-like sound</option></select></label></div></section>','<option value="2">Also in the car, phone-like sound</option></select></label></div>'+SAYH+'</section>')
 r("You can also say: navigate to a place, take me home, find a petrol station, how much time is left,","You can also say: Chinese restaurant near me, petrol station on the way, take me home, which lane, how much time is left,")
 r("if(lcSeen()||dm>170||dm<3||","/* no board in the picture any more: the band, the white arrow and the light car show the place */if(MP()||lcSeen()||dm>170||dm<3||")
+r("A.bd=ttc<2.3&&L.z<70&&L.age>5&&ok?(A.bd||0)+dt:0;bad=A.bd>.16}","{const b=ttc<2.3&&L.z<70&&L.age>5&&ok;/* four looks in a row have to say it, so that a phone that stutters does not cry wolf */if(!b)A.bn=0;else if(A.t!==A.bt){A.bn=now-(A.bs||0)<450?(A.bn||0)+1:1;A.bs=now}A.bt=A.t;A.bd=b?(A.bd||0)+Math.min(dt,.06):0;bad=A.bd>.16&&A.bn>3}}")
 r("window.__fs={","window.__fs={lanePl,loudAgain,tip,abox,vsSound,vsFuzzy,earH:()=>EAR.cur,VS,vsParse,vsFind,vsPick,vsRun,vsGet,vsShow,vsName,vsBest,ohNow,answer,CAT,")
 r("M3.drive({pilot:mini?null:LC.o,","M3.drive({pilot:mini?null:LC.o,off:R.free||S.offR?0:Math.max(-7.5,Math.min(7.5,(A.y||0)-R.lat(s))),")
 s=s.replace("Yatra version 6.5","Yatra version 6.6")
