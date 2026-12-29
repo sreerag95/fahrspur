@@ -56,6 +56,16 @@ r("window.fsEar=(id,T,b,ms,T2,b2)=>{","/* the second ear listens twice: once aft
 r("if(T2&&EPC?.length)H.y=etext(eb64(b2),T2);logx('own ear',ms+' ms:',H.txt,'|',H.y?.t||'');","if(T2&&EPC?.length)H.y=etext(eb64(b2),T2);if(T3&&EPC?.length)H.r=etext(eb64(b3),T3);H.db=db||0;logx('own ear',ms+' ms:',H.txt,'|',H.y?.t||'',H.r?'| '+H.r.t:'',db?'voice '+db+' dB above the noise':'');")
 r("const a=NAT?await think(x):null;if(!a)return reply('Sorry, I did not understand that. Say help, to hear what I can do.');","const a=NAT?await think(x):null;if(!a)return await loudAgain()||reply('Sorry, I did not understand that. Say help, to hear what I can do.');")
 r("function offerPlace(L,i,stop){","function offerPlace(L,i,stop){if(!i&&!stop&&!L.loud&&spot()&&L[0].ll&&km(spot(),L[0].ll)>6e4){L.loud=1;return void loudAgain().then(q=>q||offerPlace(L,i,stop))}")
+r("if(!wrong&&Math.abs(x)<wd*.4)continue;const K=kinds(ind);","if(Math.abs(x)<wd*.4)continue;const K=kinds(ind);")
+r("const sure=i>=0&&now-JV.it>1200,","const sure=i>=0&&now-JV.it>1200;/* the lines on both sides tell which lane it is: that beats counting lane changes */if(sure){const q=R.lm().find(q=>q.m===m);if(q&&s>=q.a-40&&q.c+(A.shift||0)!==i){logx('my lane by the lines',i+1,'of',N,'was',q.c+(A.shift||0)+1);A.shift=i-q.c}}const ")
+SAYH='<div class="sayh"><h2>What you can say</h2>'+''.join('<h3>'+h+'</h3><p>'+'<br>'.join(l)+'</p>' for h,l in [
+ ('Find a place',['Chinese restaurant near me','Petrol station on the way','Supermarket that is open now','Pharmacy in Hanau','Nearest Lidl']),
+ ('When the list is open',['Number two','The first one','Show me more','Which one is open?']),
+ ('Drive somewhere',['Take me home','Drive me to Hanau Hauptbahnhof']),
+ ('On the road',['What should I do here?','Which lane?','What does this sign mean?','How much time is left?']),
+ ('Screen and sound',['Satellite view','Dark mode','Show the camera','Be quiet'])])+'</div>'
+r('<option value="2">Also in the car, phone-like sound</option></select></label></div></section>','<option value="2">Also in the car, phone-like sound</option></select></label></div>'+SAYH+'</section>')
+r("You can also say: navigate to a place, take me home, find a petrol station, how much time is left,","You can also say: Chinese restaurant near me, petrol station on the way, take me home, which lane, how much time is left,")
 r("window.__fs={","window.__fs={lanePl,loudAgain,tip,abox,vsSound,vsFuzzy,earH:()=>EAR.cur,VS,vsParse,vsFind,vsPick,vsRun,vsGet,vsShow,vsName,vsBest,ohNow,answer,CAT,")
 r("M3.drive({pilot:mini?null:LC.o,","M3.drive({pilot:mini?null:LC.o,off:R.free||S.offR?0:Math.max(-7.5,Math.min(7.5,(A.y||0)-R.lat(s))),")
 s=s.replace("Yatra version 6.5","Yatra version 6.6")

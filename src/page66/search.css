@@ -21,3 +21,5 @@ body:has(#vsl:not([hidden])) :is(#aib,#tip,#offer,#simbar){visibility:hidden}
 }
 #vsl button small:first-of-type:not(:last-of-type){display:none}
 @media(orientation:portrait){body:has(:is(#tip,#offer,#aib,#vsl,#hlp):not([hidden])) .ctl{visibility:hidden}}
+.sayh{padding:6px 0 26px}.sayh h2{font-size:22px;font-weight:700;margin:26px 0 2px;letter-spacing:-.01em}.sayh h3{font-size:15px;font-weight:600;color:var(--mut);margin:16px 0 4px}.sayh p{margin:0;font-size:18px;line-height:1.62;color:var(--ink)}
+@media(orientation:landscape){.sayh{columns:2;column-gap:34px}.sayh h2{column-span:all}.sayh h3{break-after:avoid}.sayh p{break-inside:avoid}}
