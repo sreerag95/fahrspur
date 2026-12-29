@@ -18,6 +18,8 @@ const char *ear_error(void);
 int word_load(const char *model, int threads);
 int word_ready(void);
 int word_hear(const float *x, int n, uint8_t **out);
+/// Takes the steady noise of the car out of 16 kHz sound; `y` has room for n values. Returns how far the voice stands above the noise, in dB.
+float sound_clean(const float *x, int n, float *y);
 /// Takes the model and its list of word pieces out of the publisher's archive (.tar.bz2).
 int word_unpack(const char *archive, const char *model, const char *pieces);
 #endif

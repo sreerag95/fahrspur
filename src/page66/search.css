@@ -10,3 +10,14 @@
 body:has(#vsl:not([hidden])) :is(#aib,#tip,#offer,#simbar){visibility:hidden}
 .list .vs button{grid-template-columns:34px minmax(0,1fr) auto;column-gap:14px;padding:11px 0;font-weight:400}.list .vs button::after{display:none}.list .vs small{grid-column:auto}.list .vs em{grid-column:auto;grid-row:auto;font-weight:600;font-size:19px}.list .vs .mr{display:block;font-weight:600}
 .list .vs header{display:block;padding:12px 0 10px}.list .vs header b,.list .vs header small{display:block}
+
+/* cards while driving, phone sideways: one low bar beside the speed, so that my car and the way stay free */
+@media(orientation:landscape){
+ #hud #tip,#hud #offer{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:8px 8px 8px 16px;border-radius:14px}#hud #tip[hidden],#hud #offer[hidden],#hud #aib[hidden]{display:none}
+ #hud #tip b,#hud #offer b{grid-column:1;font-size:17px;line-height:1.18;font-weight:650;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#hud #tip p{grid-column:1;margin:1px 0 0;font-size:14px;line-height:1.2;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hud #tip>div,#hud #offer>div{grid-column:2;grid-row:1/span 2;margin:0;gap:8px}
+ #hud #tip button,#hud #offer button{flex:none;height:44px;min-height:44px;padding:0 15px;font-size:16px;border-radius:10px}
+ #hud #aib{padding:8px 16px 8px 10px;grid-template-columns:36px 1fr;gap:10px;border-radius:14px;font-size:17px;line-height:1.22;min-height:62px}body:not(.still) #hud #aib b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#hud #aib small{font-size:13.500px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #vsl{right:auto;top:auto}#vsl button:not(.rx):not(.mr){min-height:50px;padding:5px 0}#vsl header{min-height:38px}#vsl header span{padding:2px 0}#vsl header b{font-size:18px}#vsl header small{font-size:13px}#vsl button small:first-of-type:not(:last-of-type){display:none}#vsl .mr{min-height:42px}#vsl em{font-size:17px}#vsl b{font-size:17px}#vsl i{width:30px;height:30px;font-size:16px}
+}
+#vsl button small:first-of-type:not(:last-of-type){display:none}
+@media(orientation:portrait){body:has(:is(#tip,#offer,#aib,#vsl,#hlp):not([hidden])) .ctl{visibility:hidden}}

@@ -249,7 +249,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
         case "earTest":
-            OwnEar.shared.test(URL(fileURLWithPath: (ProcessInfo.processInfo.environment["FS_OUT"] ?? "") + "/eartest.wav")) { [weak self] T, z, ms, T2, z2 in Log.add("own ear test: \(T) and \(T2) steps, \(ms) ms"); self?.js("window.__eart&&__eart(\(T),'\(z)',\(ms),\(T2),'\(z2)')") }
+            OwnEar.shared.test(URL(fileURLWithPath: (ProcessInfo.processInfo.environment["FS_OUT"] ?? "") + "/eartest.wav")) { [weak self] r in Log.add("own ear test: \(r.T), \(r.T2) and \(r.T3) steps, \(r.ms) ms, voice \(r.db) dB above the noise"); self?.js("window.__eart&&__eart(\(r.js))") }
         case "cloudTest":
             FakeGemini.test(cloud) { Log.add("gemini test: \($0)") }
             eyes.blurred { Log.add("gemini test: picture without camera \($0 == nil ? "none" : "some")") }
@@ -292,7 +292,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "ear":
             let id = b["id"] as? Int ?? 0
             if let k = b["keep"] as? String, !k.isEmpty { ears.keep(k) }
-            ears.own { [weak self] T, z, ms, T2, z2 in self?.js("fsEar(\(id),\(T),'\(z)',\(ms),\(T2),'\(z2)')") }
+            ears.own { [weak self] r in self?.js("fsEar(\(id),\(r.js))") }
         case "shareVoice":
             let L = OwnEar.recordings(); if L.isEmpty { share() } else { sheet(L) }
         case "cloud":

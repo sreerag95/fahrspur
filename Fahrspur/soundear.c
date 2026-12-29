@@ -217,3 +217,47 @@ int word_unpack(const char *archive, const char *model, const char *pieces) {
     if (found != 2) snprintf(why, sizeof why, "archive: %d parts, state %d", found, e);
     return found == 2;
 }
+
+/// Takes the steady noise of the driving car out of a recording. The whole recording is there already, so the noise in every
+/// tone is simply what is left in its quietest moments. Gentle on purpose: the ears hear worse when too much is taken away.
+static int byv(const void *a, const void *b) { float d = *(const float *)a - *(const float *)b; return d < 0 ? -1 : d > 0; }
+float sound_clean(const float *x, int n, float *y) {
+    enum { HOP = 128, K = NF / 2 + 1 };
+    int len = n + NF * 3, T = (len - NF) / HOP;
+    float win[NF], *z = calloc((size_t)len, 4), *o = calloc((size_t)len, 4), *R = malloc((size_t)T * K * 4), *I = malloc((size_t)T * K * 4), *S = malloc((size_t)T * K * 4), *q = malloc((size_t)T * 4);
+    memcpy(y, x, sizeof(float) * (size_t)n);
+    if (!z || !o || !R || !I || !S || !q || n < 4000) { free(z); free(o); free(R); free(I); free(S); free(q); return 0; }
+    memcpy(z + NF, x, sizeof(float) * (size_t)n);
+    for (int i = 0; i < NF; i++) win[i] = (float)sqrt(.5 - .5 * cos(2 * M_PI * i / NF));
+    float re[NF], im[NF], s[K];
+    for (int t = 0; t < T; t++) {
+        for (int i = 0; i < NF; i++) { re[i] = z[t * HOP + i] * win[i]; im[i] = 0; }
+        fft(re, im);
+        memcpy(R + t * K, re, sizeof(float) * K); memcpy(I + t * K, im, sizeof(float) * K);
+    }
+    for (int k = 0; k < K; k++) { int a = (T > 4 ? 4 : 0) * K + k; s[k] = R[a] * R[a] + I[a] * I[a]; }
+    for (int t = 0; t < T; t++) for (int k = 0; k < K; k++) { int a = t * K + k; s[k] = .75f * s[k] + .25f * (R[a] * R[a] + I[a] * I[a] + 1e-12f); S[a] = s[k]; }
+    int t0 = T > 40 ? 8 : 0, t1 = T > 40 ? T - 12 : T, m = t1 - t0;
+    double voice = 0, noise = 0;
+    for (int k = 0; k < K; k++) {
+        for (int t = 0; t < m; t++) { float *p = S + (t + t0) * K; q[t] = (p[k ? k - 1 : 0] + 2 * p[k] + p[k < K - 1 ? k + 1 : k]) / 4; }
+        qsort(q, (size_t)m, 4, byv);
+        float N = q[m * 18 / 100] + 1e-12f, pre = 0, hz = k * 16000.f / NF, low = hz < 90 ? 0 : hz > 160 ? 1 : (hz - 90) / 70;
+        if (hz > 200 && hz < 4000) { voice += q[m * 9 / 10]; noise += N; }
+        for (int t = 0; t < T; t++) {
+            int a = t * K + k; float P = R[a] * R[a] + I[a] * I[a] + 1e-12f, r = P / N - 1;
+            float xi = .95f * pre / N + .05f * (r > 0 ? r : 0); if (xi < .003f) xi = .003f;
+            float w = xi / (1 + xi), u = (w > .35f ? w : .35f) * low; pre = w * w * P; R[a] *= u; I[a] *= u;
+        }
+    }
+    for (int t = 0; t < T; t++) {
+        // back to sound: the same transform with the sign of the second part turned
+        for (int k = 0; k < K; k++) { re[k] = R[t * K + k]; im[k] = -I[t * K + k]; }
+        for (int k = K; k < NF; k++) { re[k] = re[NF - k]; im[k] = -im[NF - k]; }
+        fft(re, im);
+        for (int i = 0; i < NF; i++) o[t * HOP + i] += re[i] / NF * win[i] / 2;
+    }
+    memcpy(y, o + NF, sizeof(float) * (size_t)n);
+    free(z); free(o); free(R); free(I); free(S); free(q);
+    return (float)(10 * log10((voice + 1e-9) / (noise + 1e-9)));
+}

@@ -19,8 +19,11 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
     private(set) var state = "" { didSet { if state != oldValue { Log.add("own ear: \(state)") } } }
     private let q = DispatchQueue(label: "own.ear", qos: .userInitiated)
     private var task: URLSessionDownloadTask?, part: Data?, told = 0.0, tries = 0, net: URLSession?
-    typealias Heard = (_ T: Int, _ sounds: String, _ ms: Int, _ T2: Int, _ words: String) -> Void
-    private var cache: (Int, Int, String, Int, Int, String)?, busy = false, waiting: [Heard] = []
+    struct Said { var T = 0, sounds = "", ms = 0, T2 = 0, words = "", T3 = 0, plain = "", db: Float = 0
+        /// as arguments for the page
+        var js: String { "\(T),'\(sounds)',\(ms),\(T2),'\(words)',\(T3),'\(plain)',\(Int(db.rounded()))" } }
+    typealias Heard = (Said) -> Void
+    private var cache: (Int, Said)?, busy = false, waiting: [Heard] = []
 
     static func file(_ n: String) -> URL {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -100,29 +103,35 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
 
     /// 16 kHz sound from the recording. `turn` tells the recordings apart, so that the answer can be prepared before the page asks for it.
     func hear(_ tape: [AVAudioPCMBuffer], turn: Int, _ done: Heard?) {
-        if let c = cache, c.0 == turn { done?(c.1, c.2, c.3, c.4, c.5); return }
+        if let c = cache, c.0 == turn { done?(c.1); return }
         if let done { waiting.append(done) }
         if busy { return }
-        guard state == "ready", let w = Cloud.wav(tape) else { flush((0, "", 0, 0, "")); return }
+        guard state == "ready", let w = Cloud.wav(tape) else { flush(Said()); return }
         busy = true
         q.async {
             let t0 = Date(), n = (w.count - 44) / 2
             var x = [Float](repeating: 0, count: n)
             w.withUnsafeBytes { p in for i in 0..<n { x[i] = Float(Int16(littleEndian: p.loadUnaligned(fromByteOffset: 44 + i * 2, as: Int16.self))) / 32768 } }
+            // the steady noise of the car goes out first; the second ear listens to both, because the cleaning also takes a little of the voice
+            var y = x, r = Said()
+            r.db = sound_clean(x, Int32(n), &y)
+            func words(_ s: [Float]) -> (Int, String) {
+                var o: UnsafeMutablePointer<UInt8>?; defer { free(o) }
+                let T = Int(word_hear(s, Int32(n), &o))
+                return T > 0 && o != nil ? (T, Data(bytes: o!, count: T * Int(WORD_TOP) * 3).base64EncodedString()) : (0, "")
+            }
             var out: UnsafeMutablePointer<UInt8>?
-            let T = Int(ear_hear(x, Int32(n), &out))
-            let b = T > 0 && out != nil ? Data(bytes: out!, count: T * Int(EAR_SOUNDS)).base64EncodedString() : ""
+            r.T = max(0, Int(ear_hear(y, Int32(n), &out)))
+            if r.T > 0, let o = out { r.sounds = Data(bytes: o, count: r.T * Int(EAR_SOUNDS)).base64EncodedString() } else { Log.add("own ear: \(String(cString: ear_error()))") }
             free(out)
-            if T <= 0 { Log.add("own ear: \(String(cString: ear_error()))") }
-            var out2: UnsafeMutablePointer<UInt8>?
-            let T2 = Int(word_hear(x, Int32(n), &out2))
-            let b2 = T2 > 0 && out2 != nil ? Data(bytes: out2!, count: T2 * Int(WORD_TOP) * 3).base64EncodedString() : ""
-            free(out2)
-            let ms = Int(Date().timeIntervalSince(t0) * 1000)
-            DispatchQueue.main.async { self.busy = false; self.cache = (turn, max(0, T), b, ms, max(0, T2), b2); self.flush((max(0, T), b, ms, max(0, T2), b2)) }
+            (r.T2, r.words) = words(y)
+            if r.db < 24 { (r.T3, r.plain) = words(x) }
+            r.ms = Int(Date().timeIntervalSince(t0) * 1000)
+            let a = r
+            DispatchQueue.main.async { self.busy = false; self.cache = (turn, a); self.flush(a) }
         }
     }
-    private func flush(_ r: (Int, String, Int, Int, String)) { let w = waiting; waiting = []; w.forEach { $0(r.0, r.1, r.2, r.3, r.4) } }
+    private func flush(_ r: Said) { let w = waiting; waiting = []; w.forEach { $0(r) } }
 
     // MARK: the recordings of the voice lesson stay on the phone until the driver sends them
 
@@ -139,7 +148,7 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
     #if targetEnvironment(simulator)
     /// Plays a file to the ear, as if it had just been spoken.
     func test(_ u: URL, _ done: @escaping Heard) {
-        guard let f = try? AVAudioFile(forReading: u), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { done(-1, "no file", 0, 0, ""); return }
+        guard let f = try? AVAudioFile(forReading: u), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { done(Said(T: -1, sounds: "no file")); return }
         hear([b], turn: -7, done)
     }
     #endif
