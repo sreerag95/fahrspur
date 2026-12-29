@@ -66,6 +66,7 @@ SAYH='<div class="sayh"><h2>What you can say</h2>'+''.join('<h3>'+h+'</h3><p>'+'
  ('Screen and sound',['Satellite view','Dark mode','Show the camera','Be quiet'])])+'</div>'
 r('<option value="2">Also in the car, phone-like sound</option></select></label></div></section>','<option value="2">Also in the car, phone-like sound</option></select></label></div>'+SAYH+'</section>')
 r("You can also say: navigate to a place, take me home, find a petrol station, how much time is left,","You can also say: Chinese restaurant near me, petrol station on the way, take me home, which lane, how much time is left,")
+r("if(lcSeen()||dm>170||dm<3||","/* no board in the picture any more: the band, the white arrow and the light car show the place */if(MP()||lcSeen()||dm>170||dm<3||")
 r("window.__fs={","window.__fs={lanePl,loudAgain,tip,abox,vsSound,vsFuzzy,earH:()=>EAR.cur,VS,vsParse,vsFind,vsPick,vsRun,vsGet,vsShow,vsName,vsBest,ohNow,answer,CAT,")
 r("M3.drive({pilot:mini?null:LC.o,","M3.drive({pilot:mini?null:LC.o,off:R.free||S.offR?0:Math.max(-7.5,Math.min(7.5,(A.y||0)-R.lat(s))),")
 s=s.replace("Yatra version 6.5","Yatra version 6.6")
