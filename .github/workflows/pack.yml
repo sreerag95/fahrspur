@@ -15,6 +15,6 @@ jobs:
           v = plistlib.loads(zipfile.ZipFile("Yatra-5.1.ipa").read("Payload/Fahrspur.app/Info.plist"))["CFBundleShortVersionString"]
           assert v == "5.1", v
           P
-          python3 ci/repack.py Yatra-5.1.ipa Yatra.ipa 6.0 Fahrspur/web
+          python3 ci/repack.py Yatra-5.1.ipa Yatra.ipa 6.1 Fahrspur/web
           unzip -tq Yatra.ipa; cp Yatra.ipa Fahrspur.ipa
           for i in 1 2 3 4 5; do gh release upload latest Yatra-5.1.ipa Yatra.ipa Fahrspur.ipa --clobber && exit 0; sleep 20; done; exit 1
