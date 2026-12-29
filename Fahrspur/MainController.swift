@@ -180,6 +180,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             if let h = b["hgt"] as? Double { eyes.height = Float(h) }
             UIApplication.shared.isIdleTimerDisabled = on
             place.driving(on)
+            if on {
+                UIDevice.current.isBatteryMonitoringEnabled = true
+                let d = UIDevice.current, low = ProcessInfo.processInfo.isLowPowerModeEnabled, full = d.batteryState == .charging || d.batteryState == .full
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.js("window.fsPower&&fsPower(\(low),\(Int(d.batteryLevel * 100)),\(full))") }
+            }
             if on, b["keep"] as? Bool == true { Keep.shared.begin() } else if !on { Keep.shared.end() }
             if on {
                 eyes.start { [weak self] ok in self?.eyes.preview.isHidden = !ok }
