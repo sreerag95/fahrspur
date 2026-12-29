@@ -28,7 +28,7 @@ final class Remind {
 
     /// The appointments of the next 20 hours that have a place.
     func agenda(_ done: @escaping (String) -> Void) {
-        store.requestFullAccessToEvents { [store] ok, _ in
+        let read = { [store] (ok: Bool, _: Error?) in
             var out = [[String: Any]]()
             if ok {
                 let p = store.predicateForEvents(withStart: Date(), end: Date().addingTimeInterval(72000), calendars: nil)
@@ -42,5 +42,6 @@ final class Remind {
             let t = (try? JSONSerialization.data(withJSONObject: ["ok": ok, "l": out])).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
             DispatchQueue.main.async { done(t) }
         }
+        if #available(iOS 17.0, *) { store.requestFullAccessToEvents(completion: read) } else { store.requestAccess(to: .event, completion: read) }
     }
 }
