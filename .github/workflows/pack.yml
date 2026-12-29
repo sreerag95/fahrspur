@@ -1,20 +1,28 @@
 name: Publish the tested app of one build
-# the file of a build whose test passed, exactly as it was tested
+# the app of a build whose test passed, with the page that passed the same test in the second run
 on: { push: { branches: [pack] } }
 permissions: { contents: write, actions: read }
 jobs:
   pack:
     runs-on: ubuntu-latest
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "52487446378", VER: "6.2" }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "52508473241", TEST: "52528795913", PAGE: "daa15bc9965eb13233a87b2c2988bc0d011ad0a1", SUM: "52676d1bdfa7012cd344cac9ec8e05e8a81c4b727af6413186c0d142598fbe34", VER: "6.3" }
     steps:
       - run: |
-          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[]|select(.name=="test")|.conclusion' | grep -qx success
-          gh release download latest -p Yatra.ipa && mv Yatra.ipa Yatra-6.1.ipa
+          for r in "$RUN" "$TEST"; do gh api "repos/$GH_REPO/actions/runs/$r/jobs" --jq '.jobs[]|select(.name|startswith("test"))|.conclusion' | grep -qx success; done
+          [ "$(gh api "repos/$GH_REPO/actions/runs/$TEST" --jq .head_sha)" = "$PAGE" ]
+          gh release download latest -p Yatra.ipa && mv Yatra.ipa Yatra-6.2.ipa
           gh run download "$RUN" -n Fahrspur
+          mkdir -p Payload/Fahrspur.app/web
+          curl -fsSL "https://raw.githubusercontent.com/$GH_REPO/$PAGE/Fahrspur/web/index.html" -o Payload/Fahrspur.app/web/index.html
+          echo "$SUM  Payload/Fahrspur.app/web/index.html" | sha256sum -c
+          zip -q Fahrspur.ipa Payload/Fahrspur.app/web/index.html; zip -qd Fahrspur.ipa Payload/Fahrspur.app/web/dinish.woff2
           python3 - <<'P'
-          import zipfile, plistlib, os
-          for f, w in (("Fahrspur.ipa", os.environ["VER"]), ("Yatra-6.1.ipa", "6.1")):
-              v = plistlib.loads(zipfile.ZipFile(f).read("Payload/Fahrspur.app/Info.plist"))["CFBundleShortVersionString"]; print(f, v); assert v == w, v
+          import zipfile, plistlib, os, hashlib
+          for f, w in (("Fahrspur.ipa", os.environ["VER"]), ("Yatra-6.2.ipa", "6.2")):
+              z = zipfile.ZipFile(f); v = plistlib.loads(z.read("Payload/Fahrspur.app/Info.plist"))["CFBundleShortVersionString"]; print(f, v, len(z.namelist())); assert v == w, v
+          z = zipfile.ZipFile("Fahrspur.ipa"); n = z.namelist(); assert len(n) == len(set(n))
+          assert hashlib.sha256(z.read("Payload/Fahrspur.app/web/index.html")).hexdigest() == os.environ["SUM"]
+          print(hashlib.sha256(z.read("Payload/Fahrspur.app/web/map4.js")).hexdigest() == "a0de3dbdfc0b0f17717f3f247f99da50a31496662a0065eafc5e3b01036bd289", oct(z.getinfo("Payload/Fahrspur.app/Fahrspur").external_attr >> 16))
           P
           unzip -tq Fahrspur.ipa; cp Fahrspur.ipa Yatra.ipa
-          for i in 1 2 3 4 5; do gh release upload latest Yatra-6.1.ipa Yatra.ipa Fahrspur.ipa --clobber && exit 0; sleep 20; done; exit 1
+          for i in 1 2 3 4 5; do gh release upload latest Yatra-6.2.ipa Yatra.ipa Fahrspur.ipa --clobber && exit 0; sleep 20; done; exit 1
