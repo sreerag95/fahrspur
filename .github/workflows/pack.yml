@@ -5,7 +5,7 @@ permissions: { contents: write, actions: read }
 jobs:
   pack:
     runs-on: ubuntu-latest
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "52599732197", TEST: "52599732197", PAGE: "348f8754b834e41d4cedc5ace0c6d75e7d3e0d32", SUM: "fa9847ce4ce6c1c5faac3c10a812759604238f59839b003d2bedac43b15bfa5d", SUM4: "d622e70f89c9db6e76ec41851ad6cc32aaa6eef8b000a954cf25de2dff708155", VER: "6.5" }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", RUN: "52630851736", TEST: "52639980416", PAGE: "6c27c9066afb2c5362aa33c9ed9acdca79abbad8", SUM: "4de61fbf8d21d12f8c5098f9dc28a5e0416de3187cb11794c1a1497c6a755801", SUM4: "d9f153dee4caf4abf7004f51894741467d92224848a55275c7389f44364b7164", VER: "6.6" }
     steps:
       - run: |
           gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" --jq '.jobs[]|select(.name=="build")|.conclusion' | grep -qx success
