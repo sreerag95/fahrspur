@@ -1,0 +1,5 @@
+#prio{position:fixed;z-index:6;left:calc(var(--g) + var(--l));bottom:calc(98px + max(var(--b) - 6px,8px));display:flex;align-items:center;gap:10px;background:#10161ef5;color:#fff;border-radius:18px;padding:5px 18px 5px 8px;box-shadow:0 8px 28px #0007;border-left:6px solid #8b98a8}
+#prio[hidden]{display:none}#prio svg{width:56px;height:56px;flex:none}#prio b{display:block;font-size:19px;line-height:1.15;font-weight:680}#prio small{font-size:15px;color:#c5ced9;font-weight:560}
+#prio.red{border-color:#ff4a3d}#prio.ok{border-color:#2fc46b}
+@media(orientation:landscape){#prio{bottom:calc(76px + max(var(--b) - 6px,8px))}}
+@media(orientation:portrait){body.prion:not(.camv) #one{bottom:calc(174px + max(var(--b) - 6px,8px))!important}}
