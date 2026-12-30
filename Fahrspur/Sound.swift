@@ -1,8 +1,9 @@
 import AVFoundation
+import CallKit
 
 /// One place for the phone's sound. Changing the sound mode takes half a second and cuts words,
 /// so while driving it is set once and then left alone. Only if music plays, it changes to turn the music down.
-final class Sound {
+final class Sound: NSObject, CXCallObserverDelegate {
     static let shared = Sound()
     private struct Mode: Equatable { var record = false, duck = false, way = 0 }
     private var now: Mode?
@@ -34,13 +35,51 @@ final class Sound {
     var sirenOK: Bool { siren == 2 || siren == 1 && !Self.car }
     var listening: Bool { wakeOK || sirenOK }
 
-    private init() {
+    // MARK: phone calls
+    private let calls = CXCallObserver()
+    /// A phone call is on.
+    private(set) var inCall = false
+    var onCall: ((Bool) -> Void)?
+    private var refusals = 0, blockedAt = Date.distantPast
+    func callObserver(_ o: CXCallObserver, callChanged c: CXCall) {
+        let on = o.calls.contains { !$0.hasEnded && ($0.hasConnected || $0.isOutgoing) }
+        guard on != inCall else { return }
+        inCall = on; refusals = 0
+        Log.add("phone call \(on ? "begins" : "over")")
+        onCall?(on)
+        // iOS does not always say that the sound is free again
+        if !on { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.free() } }
+    }
+    private func free() {
+        guard blocked, !inCall else { return }
+        Log.add("sound taken back after the call")
+        now = nil; blocked = false; settle(); let m = missed; missed = false; onBack?(m)
+    }
+    /// While a call has the sound: a guiding app may speak beside it if it does not record and does not turn the call down.
+    func beside() -> Bool {
+        if !inCall, blocked, Date().timeIntervalSince(blockedAt) > 20 { free(); return true }
+        guard inCall else { return false }
+        do {
+            let a = AVAudioSession.sharedInstance()
+            try a.setCategory(.playback, mode: .voicePrompt, options: [.mixWithOthers])
+            try a.setActive(true)
+            if refusals != -1 { refusals = -1; Log.add("speaks beside the call, \(Self.route)") }
+            return true
+        } catch {
+            if refusals < 3 { refusals = max(0, refusals) + 1; Log.add("cannot speak beside the call: \((error as NSError).code)") }
+            return false
+        }
+    }
+
+    private override init() {
+        super.init()
+        calls.setDelegate(self, queue: .main)
         let n = NotificationCenter.default
         n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] m in
             let began = (m.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             Log.add("sound \(began ? "interrupted" : "given back")")
             guard let self else { return }
-            self.now = nil; self.blocked = began
+            self.now = nil; self.blocked = began; if began { self.blockedAt = Date() }
             if began { self.onLost?() } else { self.settle(); let m = self.missed; self.missed = false; self.onBack?(m) }
         }
         n.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] m in

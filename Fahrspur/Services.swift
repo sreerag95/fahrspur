@@ -67,7 +67,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     /// True while the assistant is listening: then the microphone must not be disturbed.
     var hearing: () -> Bool = { false }
 
-    private func open(_ go: @escaping () -> Void) { if hearing() { go() } else { Sound.shared.speak(go) } }
+    private func open(_ go: @escaping () -> Void) { if hearing() || Sound.shared.blocked { go() } else { Sound.shared.speak(go) } }
     var active: Bool { opening || s.isSpeaking || !queue.isEmpty || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty }
     private func close() { if !active && !hearing() { Sound.shared.release() } }
     /// Only if the own voice cannot run on this phone at all: then always the same woman, the best one installed.
@@ -111,7 +111,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     /// Speaks. Each part is one sentence, said in one breath. There is only this one voice: if it needs a moment longer,
     /// the sentence comes a moment later. No other voice ever takes over.
     func talk(_ parts: [Part], voice: Int) {
-        if Sound.shared.blocked { Sound.shared.missed = true; Log.add("not said, a call has the sound"); return }
+        if Sound.shared.blocked, !Sound.shared.beside() { Sound.shared.missed = true; Log.add("not said, a call has the sound"); return }
         guard natural.usable else {
             if !told { told = true; Log.add("the own voice cannot run here, Apple's voice speaks") }
             parts.forEach { say($0.text, lang: $0.lang) }; return
@@ -158,6 +158,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         DispatchQueue.main.async { if p === self.clip { self.clip = nil; self.next() } }
     }
     func beep(_ f: Double, _ n: Int) {
+        if Sound.shared.blocked, !Sound.shared.beside() { return }
         player = try? AVAudioPlayer(data: Self.tone(f, max(1, min(8, n))))
         open { [weak self] in self?.player?.play() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2 * Double(n) + 0.3) { [weak self] in self?.close() }

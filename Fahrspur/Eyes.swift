@@ -633,12 +633,13 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     // MARK: how far everything is, also what has no name
 
+    private var nearer = 0
     private var depthModel: VNCoreMLModel?, depthTried = false, tDepth = 0.0, depthMs = 0.0, depthN = 0, tilts = [Float](), rolls = [Float](), near = [Int32: Float](), blocks = "", depthMoves = 0
     /// The tilt against the road, measured by the depth network itself. Known after a second or two, without driving first.
     private var roadPitch: Float?
     /// Depth Anything V2 Small, on the phone: nearness of every point. The road in front gives the scale.
     private func depthLook(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ t: Double, _ gap: Double) {
-        guard t - tDepth > gap, w > h else { return }
+        guard t - tDepth > gap else { return }
         tDepth = t
         if !depthTried {
             depthTried = true
@@ -651,7 +652,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             depthModel = Self.net("DepthSee", c); Log.add("depth vision \(depthModel == nil ? "missing" : "ready")")
         }
         guard let depthModel else { return }
-        let t0 = CACurrentMediaTime(), dw = 518, dh = 294, fw = Float(w), fh = Float(h), oh = min(fh, fw * Float(dh) / Float(dw)), oy = (fh - oh) / 2
+        let t0 = CACurrentMediaTime(), dw = 518, dh = 294, fw = Float(w), fh = Float(h), oh = min(fh, fw * Float(dh) / Float(dw)), oy = w > h ? (fh - oh) / 2 : max(0, min(fh - oh, fh / 2 + f * tan(lane.pitch) - oh * 0.45)) // upright phone: the strip around the horizon
         let r = VNCoreMLRequest(model: depthModel); r.imageCropAndScaleOption = .scaleFill
         r.regionOfInterest = Self.inside(CGRect(x: 0, y: CGFloat(oy / fh), width: 1, height: CGFloat(oh / fh)))
         try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
@@ -756,9 +757,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             let ow = Float(w), oh = min(Float(h), ow / 1.75)
             if let first = roadUsers(model, ax, w, h, 0, ow, horizon + oh * 0.08) {
                 var det = first.d, k = first.n
-                // in town a closer look at the left and right half as well: small people, bicycles and trams
-                if w > h, still || (speed < 17 && !hot && warm < 1.2) {
-                    let cw = ow * 0.54, parts: [Float] = still ? [0, ow - cw] : [flip ? 0 : ow - cw]
+                // a closer look as well: in town at the left or the right half (people, bicycles, trams), on a fast road at the middle, where the cars are small. A hot phone does it every second time
+                nearer += 1
+                if w > h, still || !hot || nearer % 2 == 0 {
+                    let cw = ow * 0.54, town = speed < 17, parts: [Float] = still ? [0, ow - cw] : town ? [flip ? 0 : ow - cw] : [(ow - cw) / 2]
                     flip.toggle()
                     for x in parts {
                         if let c = roadUsers(model, ax, w, h, x, cw, horizon + cw / 1.75 * 0.05) { k = fs_join(&det, k, c.d, c.n, x, x + cw, ow, 140) }

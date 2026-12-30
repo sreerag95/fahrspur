@@ -81,6 +81,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         Sound.shared.busy = { [weak self] in (self?.voice.active ?? false) || (self?.ears.active ?? false) }
         Sound.shared.busyListening = { [weak self] in self?.ears.active ?? false }
         Sound.shared.onBack = { [weak self] m in self?.js("window.fsBack&&fsBack(\(m))") }
+        Sound.shared.onCall = { [weak self] on in self?.js("window.fsCall&&fsCall(\(on))") }
         Sound.shared.onCar = { [weak self] in self?.ears.carChanged() }
         NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.js("window.fsHeat&&fsHeat(\(ProcessInfo.processInfo.thermalState.rawValue))") }
         Sound.shared.onLost = { [weak self] in self?.voice.stop(); self?.ears.finish() }
