@@ -1,0 +1,356 @@
+12-30 01:08:46.625 ======== start, version 6.6, arm64, iOS 26.2
+12-30 01:08:47.721 in foreground
+12-30 01:08:51.077 made 0.5 s of speech in 2.19 s, 8 steps
+12-30 01:08:56.768 new ear de-DE: loading
+12-30 01:09:16.657 memory 227 MB, heat 0, battery -100%
+12-30 01:09:19.469 test: card pictures made
+12-30 01:09:20.506 own ear: wait
+12-30 01:09:20.523 page: map is late 
+12-30 01:09:21.090 page: place list 45867
+12-30 01:09:21.090 page: map starts before all pieces are there
+12-30 01:09:21.090 page: map ready
+12-30 01:09:22.307 test: models ready
+12-30 01:09:25.213 made 0.9 s of speech in 4.47 s, 8 steps, ahead
+12-30 01:09:26.615 page: offline map 100 km, from 0
+12-30 01:09:27.448 own ear: loading
+12-30 01:09:27.585 page: places around 96
+12-30 01:09:29.206 made 0.9 s of speech in 3.99 s, 8 steps, ahead
+12-30 01:09:29.289 cars around say 2.7 up, gravity 0.0
+12-30 01:09:30.931 test: road done
+12-30 01:09:34.004 page: streets and addresses around 3755
+12-30 01:09:35.888 night vision ready
+12-30 01:09:36.699 made 0.8 s of speech in 7.49 s, 8 steps, ahead
+12-30 01:09:37.682 test: fog done
+12-30 01:09:37.851 test: new models ready
+12-30 01:09:39.336 made 1.0 s of speech in 2.63 s, 8 steps, ahead
+12-30 01:09:43.879 made 0.4 s of speech in 4.54 s, 8 steps, ahead
+12-30 01:09:46.671 memory 310 MB, heat 0, battery -100%
+12-30 01:09:48.775 made 1.0 s of speech in 4.89 s, 8 steps, ahead
+12-30 01:09:52.623 made 0.9 s of speech in 3.85 s, 8 steps, ahead
+12-30 01:09:56.239 page: places around 1544 in 25320 ms
+12-30 01:09:57.878 page: places around 442 in 2073 ms
+12-30 01:10:05.009 made 0.8 s of speech in 12.38 s, 8 steps, ahead
+12-30 01:10:07.200 own ear: opening
+12-30 01:10:08.924 made 0.6 s of speech in 3.91 s, 8 steps, ahead
+12-30 01:10:15.252 own ear: open after 8052 ms, second ear true
+12-30 01:10:15.254 own ear: ready
+12-30 01:10:16.690 memory 808 MB, heat 0, battery -100%
+12-30 01:10:22.961 test: words no answer in 45 s
+12-30 01:10:23.355 new ear de-DE: ready
+12-30 01:10:23.636 test: arrows [] in 96 ms
+LIGHTS 53 40 00 42 10 10 42 52 52 00 41 00 12 40 52 10
+ARROWS 3 1 5 2 3 0 2 4 0 6 3 2 3 5 2 0 0 2 2 1 0 6 0 2 5 5 3
+12-30 01:10:23.636 test: eyes done
+12-30 01:10:31.107 made 3.5 s of speech in 6.80 s, 6 steps
+12-30 01:10:33.770 made 1.0 s of speech in 2.66 s, 6 steps
+12-30 01:10:36.660 made 0.7 s of speech in 2.88 s, 6 steps
+12-30 01:10:40.703 made 1.3 s of speech in 4.04 s, 6 steps
+12-30 01:10:46.700 memory 813 MB, heat 0, battery -100%
+12-30 01:10:50.329 made 4.3 s of speech in 9.62 s, 6 steps
+12-30 01:10:50.832 siren heard 63
+12-30 01:10:51.658 test: speech done
+12-30 01:10:51.739 keychain refused the key: -34018, using a protected file
+12-30 01:10:51.751 plan test: no model here
+12-30 01:10:51.758 gemini test: picture without camera none
+12-30 01:10:51.760 Gemini gemini-3.5-flash-lite: 400 Unknown name store
+12-30 01:10:51.770 Gemini gemini-3.5-flash-lite answered after 19 ms
+12-30 01:10:51.773 gemini test: {"heard":"test","actions":[],"say":"text 5, image/jpeg 4 255.216.255.9, image/jpeg 7 255.216.255.224, audio/wav 63482 82.73.70.70, key test-key, thinking true"}  20 ms, key gone true
+12-30 01:10:57.639 page: settings {"view":"road","look":"","scr":"dark","air":"1","mute":false,"hgt":1.25}
+12-30 01:10:57.642 page: drive starts (simulated) 17 km
+12-30 01:10:57.722 page: scene model needs iOS 27
+12-30 01:10:58.863 sound mode 1: without microphone, 533 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+12-30 01:10:59.362 card: shown
+12-30 01:11:09.279 page: preview lane 180 m 0 wrong ones before
+12-30 01:11:10.129 page: speed limits from the map 85 % 12303 ms
+12-30 01:11:11.943 page: map with lanes and limits taken while driving
+12-30 01:11:16.716 memory 810 MB, heat 0, battery -100%
+12-30 01:11:29.200 new ear en-IN: loading
+12-30 01:11:34.858 page: graphics rich 46 ms {"roads":46,"houses":312,"trees":5512,"bushes":1,"lamps":0,"real":0} longest steps {"town":130,"things":7696,"bake":180,"around":3,"photo":289,"mirror":1612,"ground":5837,"list":145,"leaves":3,"shape":0}
+12-30 01:11:44.572 page: says: In 210 metres, at the roundabout, take the second exit onto Nürnberger Straße
+12-30 01:11:45.896 own voice too slow, Apple's voice says it
+12-30 01:11:46.741 memory 820 MB, heat 0, battery -100%
+12-30 01:11:51.240 page: parking 183 on the map 0 live 8 shown
+12-30 01:11:51.241 page: says: Parking is 100 metres from your destination. Tap to go there.
+12-30 01:11:51.796 page: too fast 85 in 50 map
+12-30 01:11:52.177 page: says: Much too fast. The limit is 50.
+12-30 01:11:52.581 made 4.3 s of speech in 7.98 s, 6 steps
+12-30 01:11:58.088 made 2.6 s of speech in 5.51 s, 6 steps
+12-30 01:12:00.832 page: preview roundabout 123 m 0 wrong ones before
+12-30 01:12:02.420 made 0.7 s of speech in 4.33 s, 6 steps
+12-30 01:12:02.925 page: say now 12
+12-30 01:12:02.925 page: says: Keep right towards Hanau-Stadtmitte, Hanau-Nord
+12-30 01:12:04.239 own voice too slow, Apple's voice says it
+12-30 01:12:06.602 made 1.7 s of speech in 4.18 s, 6 steps
+12-30 01:12:12.550 page: 30 pictures a second for a while 218 of 240 were late
+12-30 01:12:16.745 memory 823 MB, heat 0, battery -100%
+12-30 01:12:18.492 made 4.5 s of speech in 11.89 s, 8 steps, ahead
+12-30 01:12:21.650 made 1.1 s of speech in 3.15 s, 8 steps, ahead
+12-30 01:12:25.776 made 2.2 s of speech in 4.12 s, 8 steps, ahead
+12-30 01:12:27.100 page: says: In 90 metres, at the roundabout, take the second exit
+12-30 01:12:27.101 page: preview roundabout 94 m 0 wrong ones before
+12-30 01:12:31.080 made 2.9 s of speech in 5.30 s, 8 steps, ahead
+12-30 01:12:37.827 page: graphics rich 61 ms {"roads":116,"houses":50616,"trees":807,"bushes":280,"lamps":59,"real":665} longest steps {"town":1164,"bake":139,"around":385,"photo":45,"mirror":1,"ground":895,"things":5253,"shape":1,"list":1,"leaves":0}
+12-30 01:12:41.485 made 3.4 s of speech in 10.35 s, 6 steps
+12-30 01:12:42.436 own voice too slow, Apple's voice says it
+12-30 01:12:46.762 memory 826 MB, heat 0, battery -100%
+12-30 01:12:53.317 made 1.3 s of speech in 10.85 s, 8 steps, ahead
+12-30 01:12:56.045 made 0.8 s of speech in 2.73 s, 8 steps, ahead
+12-30 01:13:00.672 made 0.8 s of speech in 4.63 s, 8 steps, ahead
+12-30 01:13:05.209 made 0.6 s of speech in 4.54 s, 8 steps, ahead
+12-30 01:13:12.153 made 1.4 s of speech in 6.94 s, 8 steps, ahead
+12-30 01:13:13.198 page: say now 47
+12-30 01:13:13.198 page: says: At the roundabout, take the second exit
+12-30 01:13:14.339 page: heard: what is next
+12-30 01:13:14.382 page: answer: In 40 metres, at the roundabout, take the second exit.
+12-30 01:13:14.382 page: says: In 40 metres, at the roundabout, take the second exit.
+12-30 01:13:14.382 page: answered by phone, at once 21 ms
+12-30 01:13:15.746 own voice too slow, Apple's voice says it
+12-30 01:13:16.506 page: heard: how much time is left
+12-30 01:13:16.526 page: answer: 14 minutes left. You will arrive at 1:27 AM.
+12-30 01:13:16.526 page: says: 14 minutes left. You will arrive at 1:27 AM.
+12-30 01:13:16.547 page: answered by phone, at once 13 ms
+12-30 01:13:16.776 memory 825 MB, heat 0, battery -100%
+12-30 01:13:17.857 own voice too slow, Apple's voice says it
+12-30 01:13:17.863 own voice too slow, Apple's voice says it
+12-30 01:13:18.530 page: heard: where am i
+12-30 01:13:18.824 page: answer: You are on Hanauer Straße, in Alzenau.
+12-30 01:13:18.824 page: says: You are on Hanauer Straße, in Alzenau.
+12-30 01:13:18.830 page: answered by phone 309 ms
+12-30 01:13:20.027 page: preview roundabout 45 m 0 wrong ones before
+12-30 01:13:20.158 own voice too slow, Apple's voice says it
+12-30 01:13:20.673 page: heard: find a petrol pump
+12-30 01:13:21.180 page: heard again  | English 
+12-30 01:13:24.313 page: places around 2021 in 3368 ms
+12-30 01:13:25.196 page: says: Take this exit
+12-30 01:13:26.506 own voice too slow, Apple's voice says it
+12-30 01:13:27.043 page: satellite map kept 179 of 179
+12-30 01:13:27.336 page: heard as a petrol pump
+12-30 01:13:27.337 page: found 
+12-30 01:13:27.337 page: answer: I could not find a petrol pump. Please say the street and the town.
+12-30 01:13:27.337 page: says: I could not find a petrol pump. Please say the street and the town.
+12-30 01:13:27.338 page: answered by phone 6679 ms
+12-30 01:13:27.639 page: heard: find a charging station
+12-30 01:13:27.868 page: search charging station  119 found, store Stadtwerke Hanau GmbH 10012 m open | Stadtwerke Hanau 10375 m open | Stadtwerke Hanau 10545 m open | Stadtwerke Hanau GmbH 10468 m open
+12-30 01:13:27.873 page: answer: The best one is Stadtwerke Hanau GmbH in Hanau, 15.1 kilometres ahead, open day and night. Shall we go there? The others are on the screen.
+12-30 01:13:27.873 page: says: The best one is Stadtwerke Hanau GmbH in Hanau, 15.1 kilometres ahead, open day and night. Shall we go there? The others are on the screen.
+12-30 01:13:27.875 page: answered by phone 239 ms
+12-30 01:13:29.237 own voice too slow, Apple's voice says it
+12-30 01:13:29.241 own voice too slow, Apple's voice says it
+12-30 01:13:29.242 own voice too slow, Apple's voice says it
+12-30 01:13:29.684 page: heard: any Indian restaurant nearby
+12-30 01:13:29.784 page: search Indian restaurant  11 found, store Soul Tikka 10868 m | Curry & Co. 3803 m | Maya Indian House 11105 m closed | Curry N Tikka 9197 m open
+12-30 01:13:29.788 page: answer: The best one is Soul Tikka in Hanau, 16.3 kilometres ahead, with 850 metres extra. Shall we go there? The others are on the screen.
+12-30 01:13:29.788 page: says: The best one is Soul Tikka in Hanau, 16.3 kilometres ahead, with 850 metres extra. Shall we go there? The others are on the screen.
+12-30 01:13:29.790 page: answered by phone 107 ms
+12-30 01:13:30.012 made 4.4 s of speech in 17.86 s, 8 steps, ahead
+12-30 01:13:31.154 own voice too slow, Apple's voice says it
+12-30 01:13:31.160 own voice too slow, Apple's voice says it
+12-30 01:13:31.161 own voice too slow, Apple's voice says it
+12-30 01:13:31.692 page: heard: how is the weather
+12-30 01:13:32.016 page: answer: It is 8 degrees, cloudy. The chance of rain in the next hours is 25 percent.
+12-30 01:13:32.016 page: says: It is 8 degrees, cloudy. The chance of rain in the next hours is 25 percent.
+12-30 01:13:32.018 page: answered by phone 322 ms
+12-30 01:13:33.249 made 0.7 s of speech in 3.23 s, 6 steps
+12-30 01:13:33.378 own voice too slow, Apple's voice says it
+12-30 01:13:33.383 own voice too slow, Apple's voice says it
+12-30 01:13:33.847 page: heard: navigate to Hanover railway station
+12-30 01:13:33.934 page: heard again  | English 
+12-30 01:13:37.035 made 1.3 s of speech in 3.78 s, 6 steps
+12-30 01:13:37.768 page: heard as Hanover Bahnhof
+12-30 01:13:37.768 page: found Hannover Hauptbahnhof, Niki-de-Saint-Phalle-Promenade 30161 Hannover 1.00 258 km
+12-30 01:13:37.768 page: answered by phone 3917 ms
+12-30 01:13:37.768 page: answer: Do you mean Hannover Hauptbahnhof, 258 kilometres away?
+12-30 01:13:37.768 page: says: Do you mean Hannover Hauptbahnhof, 258 kilometres away?
+12-30 01:13:39.130 own voice too slow, Apple's voice says it
+12-30 01:13:40.093 made 1.9 s of speech in 3.06 s, 8 steps, ahead
+12-30 01:13:40.374 new ear en-IN: ready
+12-30 01:13:41.484 page: graphics rich 61 ms {"roads":85,"houses":23729,"trees":1243,"bushes":299,"lamps":32,"real":285} longest steps {"town":70,"bake":297,"around":17,"photo":37,"mirror":1,"ground":20,"things":345}
+12-30 01:13:42.681 page: heard again  | English 
+12-30 01:13:43.279 page: heard as Dettingen Bahnhof
+12-30 01:13:43.280 page: found Bahnhof, Bahnhofstraße 63791 Dettingen 0.99 5 km | Parkplatz am Bahnhof Dettingen am Main, 63791 Dettingen 0.64 5 km | Bahnhofstraße, 63791 Dettingen 0.50 5 km | Dettingen (Main), Auwanne 63791 Dettingen 0.40 5 km
+12-30 01:13:44.484 page: heard again  | English 
+12-30 01:13:46.809 memory 918 MB, heat 0, battery -100%
+12-30 01:13:47.297 page: heard as Hanover Bahnhof
+12-30 01:13:47.297 page: found Hannover Hauptbahnhof, Niki-de-Saint-Phalle-Promenade 30161 Hannover 1.00 258 km
+12-30 01:13:48.512 page: heard again  | English 
+12-30 01:13:49.259 page: heard as Kahl Bahnhof / Kahl am Main Bahnhof
+12-30 01:13:49.259 page: found Kahl (KVG), 63796 Kahl am Main 0.99 3 km | Kahl (Main), 63796 Kahl am Main 0.99 3 km | Bahnhof, Bahnhofstraße 63796 Kahl am Main 0.99 3 km | Bahnhofstraße, 63796 Kahl am Main 0.44 3 km
+12-30 01:13:50.468 page: heard again  | English 
+12-30 01:13:52.135 page: heard as Aschaffenburg Hauptbahnhof
+12-30 01:13:52.135 page: found Parkhaus Am Hauptbahnhof, 63739 Aschaffenburg 0.65 14 km
+12-30 01:13:53.583 page: preview roundabout 60 m 0 wrong ones before
+12-30 01:13:53.630 page: preview roundabout 60 m 0 wrong ones before
+12-30 01:13:53.746 page: preview roundabout 60 m 0 wrong ones before
+12-30 01:13:53.862 page: preview off ramp 250 m 0 wrong ones before
+12-30 01:13:54.069 page: preview fork 60 m 0 wrong ones before
+12-30 01:13:54.139 page: preview off ramp 250 m 0 wrong ones before
+12-30 01:13:54.210 page: preview fork 60 m 0 wrong ones before
+12-30 01:13:54.300 page: preview fork 60 m 0 wrong ones before
+12-30 01:13:54.383 page: preview off ramp 250 m 0 wrong ones before
+12-30 01:13:54.452 page: preview roundabout 60 m 0 wrong ones before
+12-30 01:13:54.529 page: preview end of road 60 m 1 wrong ones before
+12-30 01:13:54.646 page: preview turn 60 m 0 wrong ones before
+12-30 01:14:11.571 page: drive ends
+12-30 01:14:12.827 page: offline map 9 km, from 0
+12-30 01:14:15.942 page: streets and addresses around 6629
+12-30 01:14:16.807 memory 924 MB, heat 0, battery -100%
+12-30 01:14:19.459 page: offline map 9 km, from 154
+12-30 01:14:46.826 memory 924 MB, heat 0, battery -100%
+12-30 01:15:16.840 memory 924 MB, heat 0, battery -100%
+12-30 01:15:46.851 memory 924 MB, heat 0, battery -100%
+12-30 01:16:16.870 memory 922 MB, heat 0, battery -100%
+12-30 01:16:46.880 memory 922 MB, heat 0, battery -100%
+12-30 01:17:16.878 memory 922 MB, heat 0, battery -100%
+12-30 01:17:42.457 page: way from the saved map 4844 46 1
+12-30 01:17:46.879 memory 922 MB, heat 0, battery -100%
+12-30 01:17:49.872 page: places around 1400 in 1415 ms
+12-30 01:17:50.773 page: places around 2980 in 783 ms
+12-30 01:17:50.786 page: drive ends
+12-30 01:17:51.699 errand: home
+12-30 01:17:51.713 page: errand home
+12-30 01:17:54.867 page: settings {"view":"road","look":"day","scr":"dark","air":"1","mute":false,"hgt":1.25}
+12-30 01:17:54.915 page: drive starts  18 km
+12-30 01:17:54.928 keeping moments of this drive
+12-30 01:17:54.937 page: says: Going home. 17.7 kilometres, 16 minutes.
+12-30 01:17:55.050 page: scene model needs iOS 27
+12-30 01:17:56.300 own voice too slow, Apple's voice says it
+12-30 01:17:56.332 sound mode 2: without microphone, 29 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+12-30 01:17:56.333 own voice too slow, Apple's voice says it
+12-30 01:17:56.985 card: shown
+12-30 01:17:56.988 page: say now 22
+12-30 01:17:56.988 page: says: Turn right onto Hanauer Straße
+12-30 01:17:57.002 page: preview turn 22 m 0 wrong ones before
+12-30 01:17:58.107 page: no street picture 17670|22
+12-30 01:17:58.306 own voice too slow, Apple's voice says it
+12-30 01:17:58.856 page: speed limits from the map 86 % 1751 ms
+12-30 01:18:01.325 page: battery -100 %  
+12-30 01:18:01.539 car saved
+12-30 01:18:01.557 page: car saved by itself in the middle of a trip 
+12-30 01:18:01.625 page: graphics rich 68 ms {"roads":56,"houses":9397,"trees":2063,"bushes":214,"lamps":12,"real":114} longest steps {"town":139,"bake":458,"around":37,"photo":72,"mirror":1,"ground":58,"things":27,"list":4,"leaves":2,"shape":0}
+12-30 01:18:02.084 made 0.5 s of speech in 7.14 s, 6 steps
+12-30 01:18:03.987 page: says: Follow the blue light car on the screen. It is your own car, some seconds ahead. It shows you the lane and when to signal. It never shows that the way is free. You always look yourself.
+12-30 01:18:05.320 own voice too slow, Apple's voice says it
+12-30 01:18:05.322 own voice too slow, Apple's voice says it
+12-30 01:18:05.323 own voice too slow, Apple's voice says it
+12-30 01:18:05.323 own voice too slow, Apple's voice says it
+12-30 01:18:05.323 own voice too slow, Apple's voice says it
+12-30 01:18:06.253 page: map with lanes and limits taken while driving
+12-30 01:18:13.412 made 2.5 s of speech in 11.33 s, 8 steps, ahead
+12-30 01:18:15.476 page: drive ends
+12-30 01:18:15.478 kept 0 moments, 0 clips, 0 kB
+12-30 01:18:16.106 made 0.8 s of speech in 2.69 s, 8 steps, ahead
+12-30 01:18:16.501 car saved
+12-30 01:18:16.523 page: car saved by itself  
+12-30 01:18:16.879 memory 928 MB, heat 0, battery -100%
+12-30 01:18:16.957 page: parking 54 on the map 0 live 8 shown
+12-30 01:18:17.487 page: satellite map kept 194 of 194
+12-30 01:18:19.314 made 0.8 s of speech in 3.20 s, 8 steps, ahead
+12-30 01:18:22.473 page: houses kept 81
+12-30 01:18:30.375 car saved
+12-30 01:18:30.386 shortcut save: true
+12-30 01:18:30.426 page: car saved by itself  
+12-30 01:18:46.877 memory 929 MB, heat 0, battery -100%
+12-30 01:18:46.961 own ear test: 136, 35 and 0 steps, 2636 ms, voice 31.405424 dB above the noise
+12-30 01:18:48.487 page: drive ends
+12-30 01:18:50.997 page: settings {"view":"camera","look":"day","scr":"dark","air":"1","mute":false,"hgt":1.25}
+12-30 01:18:50.998 page: drive starts (simulated) 1 km
+12-30 01:18:51.037 page: practice drive from 0
+12-30 01:18:51.068 page: scene model needs iOS 27
+12-30 01:18:51.297 sound mode 3: without microphone, 138 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+12-30 01:18:51.349 card: shown
+12-30 01:18:51.416 page: the map on the screen looks empty 2 238,240,238,255 simple 
+12-30 01:18:52.159 page: parking 95 on the map 0 live 8 shown
+12-30 01:18:52.159 page: says: Parking is 200 metres from your destination. Tap to go there.
+12-30 01:18:52.171 page: speed limits from the map 79 % 730 ms
+12-30 01:18:52.763 page: photos 0 to 440 40 found 34 used
+12-30 01:18:53.460 own voice too slow, Apple's voice says it
+12-30 01:18:53.470 own voice too slow, Apple's voice says it
+12-30 01:18:53.756 page: photos 440 to 656 7 found 6 used
+12-30 01:19:03.021 made 2.5 s of speech in 10.86 s, 6 steps
+12-30 01:19:09.552 page: graphics rich 84 ms {"roads":354,"houses":25766,"trees":95,"bushes":39,"lamps":110,"real":0} longest steps {"town":1177,"bake":323,"around":3,"photo":79,"mirror":1,"ground":18,"things":24,"list":242,"leaves":19,"shape":0}
+12-30 01:19:13.171 page: aerial photo Hessen 236 KB
+12-30 01:19:13.621 page: aerial photo Hessen 207 KB
+12-30 01:19:16.879 memory 976 MB, heat 0, battery -100%
+12-30 01:19:26.238 page: 30 pictures a second for a while 240 of 240 were late
+12-30 01:19:46.879 memory 1022 MB, heat 0, battery -100%
+12-30 01:20:16.880 memory 1064 MB, heat 0, battery -100%
+12-30 01:20:44.755 recorder test with 5 photos
+12-30 01:20:44.757 keeping moments of this drive
+12-30 01:20:46.878 memory 1113 MB, heat 0, battery -100%
+12-30 01:20:58.410 recorder: 932.1 ms for a picture
+12-30 01:21:16.879 memory 958 MB, heat 0, battery -100%
+12-30 01:21:28.792 recorder: 683.9 ms for a picture
+12-30 01:21:46.877 memory 952 MB, heat 0, battery -100%
+12-30 01:22:16.883 memory 951 MB, heat 0, battery -100%
+12-30 01:22:36.986 page: 30 pictures a second for a while 240 of 240 were late
+12-30 01:22:46.880 memory 1000 MB, heat 0, battery -100%
+12-30 01:23:16.884 memory 948 MB, heat 0, battery -100%
+12-30 01:23:46.432 kept 5 moments, 1 clips, 1883 kB
+12-30 01:23:46.876 memory 942 MB, heat 0, battery -100%
+12-30 01:23:56.157 page: sign 237 Cycle path 6 m 2 looks  3.9
+12-30 01:23:56.157 page: sign 274-40 Limit 40 23 m 2 looks  2.4
+12-30 01:23:58.074 page: sign 274-40 Limit 40 6 m 2 looks  3.6
+12-30 01:23:59.622 page: sign 306 Priority road 11 m 2 looks  4.8
+12-30 01:24:01.641 page: sign 274-40 Limit 40 30 m 2 looks  6.9
+12-30 01:24:03.110 page: sign 274-40 Limit 40 20 m 2 looks  6.2
+12-30 01:24:03.166 page: says: Level crossing ahead. Slow down, and stop if a light is red.
+12-30 01:24:04.550 own voice too slow, Apple's voice says it
+12-30 01:24:04.630 own voice too slow, Apple's voice says it
+12-30 01:24:04.802 page: sign 274-40 Limit 40 10 m 2 looks  5.8
+12-30 01:24:07.159 made 1.0 s of speech in 3.97 s, 6 steps
+12-30 01:24:10.844 page: preview lane 88 m 0 wrong ones before
+12-30 01:24:16.882 memory 943 MB, heat 0, battery -100%
+12-30 01:24:24.732 page: sign 209-30 Straight on only 33 m 2 looks  4.5
+12-30 01:24:24.733 page: sign udetour Diversion route 12 m 2 looks  -7.8
+12-30 01:24:26.821 page: sign 209-30 Straight on only 24 m 2 looks  5.7
+12-30 01:24:28.758 page: sign 209-30 Straight on only 12 m 2 looks  6.4
+12-30 01:24:30.905 page: sign 274-40 Limit 40 16 m 2 looks  -7.7
+12-30 01:24:37.121 page: preview lane 87 m 0 wrong ones before
+12-30 01:24:38.909 page: sign 224 Bus stop 10 m 2 looks  6.7
+12-30 01:24:38.909 page: sign 306 Priority road 29 m 2 looks  2.6
+12-30 01:24:38.909 page: sign 214 Straight on or right 33 m 2 looks  3.0
+12-30 01:24:41.009 page: sign 306 Priority road 17 m 2 looks  2.6
+12-30 01:24:41.009 page: sign 214 Straight on or right 24 m 2 looks  3.8
+12-30 01:24:42.929 page: sign 306 Priority road 10 m 2 looks  3.0
+12-30 01:24:42.932 page: sign 214 Straight on or right 13 m 2 looks  3.9
+12-30 01:24:46.880 memory 943 MB, heat 0, battery -100%
+12-30 01:24:47.435 page: sign 250 Closed to all vehicles 13 m 2 looks for another street 6.3
+12-30 01:24:49.465 page: sign 274-60 Limit 60 16 m 2 looks  4.6
+12-30 01:24:59.060 page: preview lane 88 m 0 wrong ones before
+12-30 01:25:03.388 page: sign 214-10 Straight on or left 21 m 2 looks  -8.9
+12-30 01:25:09.284 page: sign 274-60 Limit 60 29 m 2 looks  -5.1
+12-30 01:25:11.067 page: roadworks begin, sign
+12-30 01:25:11.073 page: sign 123 Roadworks 25 m 2 looks  8.1
+12-30 01:25:12.477 page: says: In 60 metres, turn right onto Neue Schlesingergasse
+12-30 01:25:12.486 page: preview turn 64 m 0 wrong ones before
+12-30 01:25:13.208 page: sign 274-40 Limit 40 10 m 2 looks  -2.7
+12-30 01:25:13.208 page: sign 123 Roadworks 13 m 2 looks  7.9
+12-30 01:25:13.849 own voice too slow, Apple's voice says it
+12-30 01:25:15.463 page: co-driver pa13
+12-30 01:25:15.463 page: says: This lane only goes straight. Move one lane to the right when it is free.
+12-30 01:25:16.735 page: sign 306 Priority road 16 m 2 looks  9.5
+12-30 01:25:16.788 page: say now 36
+12-30 01:25:16.788 page: says: Turn right onto Neue Schlesingergasse. Then turn left
+12-30 01:25:16.881 memory 943 MB, heat 0, battery -100%
+12-30 01:25:18.149 own voice too slow, Apple's voice says it
+12-30 01:25:22.011 made 1.7 s of speech in 9.52 s, 6 steps
+12-30 01:25:27.187 page: says: In 100 metres, turn left
+12-30 01:25:27.285 made 1.2 s of speech in 5.27 s, 8 steps, ahead
+12-30 01:25:28.549 own voice too slow, Apple's voice says it
+12-30 01:25:31.911 page: preview turn 75 m 0 wrong ones before
+12-30 01:25:35.454 made 1.4 s of speech in 8.16 s, 6 steps
+12-30 01:25:40.101 made 0.8 s of speech in 4.65 s, 8 steps, ahead
+12-30 01:25:42.021 page: graphics rich 90 ms {"roads":354,"houses":25766,"trees":90,"bushes":40,"lamps":110,"real":0} longest steps {"town":138,"bake":204,"around":8,"photo":53,"mirror":0,"ground":1210,"things":79,"shape":0}
+12-30 01:25:45.476 made 2.3 s of speech in 5.37 s, 8 steps, ahead
+12-30 01:25:45.811 page: say now 28
+12-30 01:25:45.811 page: says: Turn left
+12-30 01:25:46.880 memory 944 MB, heat 0, battery -100%
+12-30 01:25:47.184 own voice too slow, Apple's voice says it
+12-30 01:25:49.851 made 0.5 s of speech in 4.37 s, 8 steps, ahead
+12-30 01:25:54.204 page: say now 6
+12-30 01:25:54.204 page: says: You have arrived
+12-30 01:25:55.568 own voice too slow, Apple's voice says it
+12-30 01:25:56.570 made 0.9 s of speech in 2.36 s, 6 steps
+12-30 01:26:00.250 page: drive ends
+12-30 01:26:05.215 made 3.7 s of speech in 8.64 s, 8 steps, ahead
+12-30 01:26:16.878 memory 941 MB, heat 0, battery -100%
