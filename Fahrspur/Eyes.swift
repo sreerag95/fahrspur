@@ -634,6 +634,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // MARK: how far everything is, also what has no name
 
     private var nearer = 0
+    #if targetEnvironment(simulator)
+    private var depthTest = "nothing"
+    #endif
     private var depthModel: VNCoreMLModel?, depthTried = false, tDepth = 0.0, depthMs = 0.0, depthN = 0, tilts = [Float](), rolls = [Float](), near = [Int32: Float](), blocks = "", depthMoves = 0
     /// The tilt against the road, measured by the depth network itself. Known after a second or two, without driving first.
     private var roadPitch: Float?
@@ -662,6 +665,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let things = objs.filter { $0.k != 6 && $0.k != 7 }, box = things.flatMap { [$0.bx, $0.by, $0.bw, $0.bh] } + [Float](repeating: 0, count: 4)
         var zd = [Float](repeating: 0, count: max(1, things.count)), o = FSDepth()
         guard fs_depth(v, Int32(dw), Int32(dh), 0, oy, fw, oh, w, h, f, height, lane.pitch, lane.yaw, 0, [Float](repeating: 0, count: 4), box, Int32(things.count), &zd, &o) == 1 else { near = [:]; blocks = ",blk2:[]"; return }
+        #if targetEnvironment(simulator)
+        depthTest = String(format: "horizon %.0f, roll %.3f, road fits %.2f, ", o.mid, o.roll, o.share) + zip(things, zd).map { String(format: "%.0f,%.0f is %.1f m", $0.bx, $0.by, $1) }.joined(separator: "; ")
+        #endif
         near = [:]; for (q, z) in zip(things, zd) where z > 0 { near[Int32(q.id)] = z }
         let b = withUnsafeBytes(of: o.b) { Array($0.bindMemory(to: FSBlock.self)) }.prefix(Int(o.n))
         blocks = ",blk2:[" + b.map { String(format: "[%.2f,%.1f,%.2f,%.2f,%.2f]", $0.x, $0.z, $0.w, $0.h, $0.area) }.joined(separator: ",") + "]"
@@ -907,7 +913,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         var last = ""
         onSee = { last = $0 }
         for i in 1...16 { tNet = 0; tSeg = 0; look(px, 1150, Double(i) * 0.1, 0.1, false) }
-        Log.add("test: road done"); var signs = ""
+        Log.add("test: road done, depth: \(depthTest)"); var signs = ""
         onSigns = { signs = $0 }
         if let i2 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "sign.png"))?.cgImage {
             CIContext().render(CIImage(cgImage: i2), to: px)
