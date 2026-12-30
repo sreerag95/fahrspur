@@ -11,16 +11,17 @@ struct TripView: View {
             HStack(spacing: small ? 6 : 12) {
                 if s.free {
                     VStack(spacing: -2) {
-                        Text(s.speed).font(.system(size: small ? 30 : 46, weight: .bold)).foregroundStyle(s.fast ? hot : .white)
+                        Text(s.speed).font(.system(size: small ? 30 : 46, weight: .semibold)).foregroundStyle(s.fast ? hot : .white)
                         Text("km/h").font(.system(size: small ? 10 : 14, weight: .semibold)).opacity(0.75)
                     }.fixedSize()
                 } else {
-                    Image(systemName: s.arrow).font(.system(size: small ? 26 : 44, weight: .bold)).frame(width: small ? 30 : 52)
+                    Image(systemName: s.arrow).font(.system(size: small ? 20 : 33, weight: .bold)).frame(width: small ? 34 : 58, height: small ? 34 : 58)
+                        .background(Color(red: 0.12, green: 0.39, blue: 0.81), in: RoundedRectangle(cornerRadius: small ? 9 : 15, style: .continuous))
                 }
                 VStack(alignment: .leading, spacing: small ? 0 : 2) {
-                    if !s.free { Text(s.dist).font(.system(size: small ? 22 : 34, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                    if !s.free { Text(s.dist).font(.system(size: small ? 22 : 34, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7) }
                     Text(s.free ? (s.street.isEmpty ? "Free drive" : s.street) : (s.road.isEmpty ? s.what : s.road))
-                        .font(.system(size: small ? (s.free ? 17 : 13) : 19, weight: .semibold)).lineLimit(s.free ? 2 : 1).minimumScaleFactor(0.7)
+                        .font(.system(size: small ? (s.free ? 17 : 13) : 19, weight: .medium)).lineLimit(s.free ? 2 : 1).minimumScaleFactor(0.7)
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -67,7 +68,7 @@ struct TripView: View {
             ForEach(["red", "yellow", "green"], id: \.self) { c in
                 Circle().fill(s.light == c ? (c == "red" ? Color.red : c == "yellow" ? .yellow : .green) : Color.white.opacity(0.18)).frame(width: d * 0.62, height: d * 0.62)
             }
-        }.padding(d * 0.2).background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: d * 0.35))
+        }.padding(d * 0.2).background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: d * 0.4))
     }
     private func sign(_ d: CGFloat) -> some View {
         ZStack {

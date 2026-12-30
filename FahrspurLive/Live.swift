@@ -6,7 +6,7 @@ import WidgetKit
 struct LiveBundle: WidgetBundle { var body: some Widget { TripCard() } }
 
 struct TripCard: Widget {
-    private let blue = Color(red: 0.04, green: 0.30, blue: 0.64)
+    private let blue = Color(red: 0.063, green: 0.078, blue: 0.086)
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TripActivity.self) { c in
             Card(s: c.state, goal: c.attributes.goal)
