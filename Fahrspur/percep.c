@@ -42,7 +42,7 @@ int fs_decode(const float *o, int n, int kinds, int nw, int nh, float ox, float 
         if (i >= n || m >= 400) continue;
         int k = 0; float p = 0;
         for (int j = 0; j < kinds && j < 13; j++) if (o[(4 + j) * n + i] > p) { p = o[(4 + j) * n + i]; k = j < 9 ? j : 9; } // 9: dog, horse, sheep, cow and what looks like them
-        if (p < (k == 6 ? .30f : k == 8 ? .42f : k == 9 ? .50f : .35f)) continue;
+        if (p < (k == 6 ? .45f : k == 8 ? .42f : k == 9 ? .50f : k == 0 || k == 1 ? .35f : .40f)) continue; // measured on night drives with the network of 7.0
         FSDet q = { ox + (o[i] + gx) * st / nw * ow, oy + (o[n + i] + gy) * st / nh * oh,
                     expf(fminf(o[2 * n + i], 8)) * st / nw * ow, expf(fminf(o[3 * n + i], 8)) * st / nh * oh, p, k };
         c[m++] = q;

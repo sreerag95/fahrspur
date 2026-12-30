@@ -759,8 +759,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 var det = first.d, k = first.n
                 // a closer look as well: in town at the left or the right half (people, bicycles, trams), on a fast road at the middle, where the cars are small. A hot phone does it every second time
                 nearer += 1
-                if w > h, still || !hot || nearer % 2 == 0 {
-                    let cw = ow * 0.54, town = speed < 17, parts: [Float] = still ? [0, ow - cw] : town ? [flip ? 0 : ow - cw] : [(ow - cw) / 2]
+                if w > h || !still, still || !hot || nearer % 2 == 0 {
+                    let cw = ow * 0.54, town = speed < 17 && w > h, parts: [Float] = still ? [0, ow - cw] : town ? [flip ? 0 : ow - cw] : [(ow - cw) / 2]
                     flip.toggle()
                     for x in parts {
                         if let c = roadUsers(model, ax, w, h, x, cw, horizon + cw / 1.75 * 0.05) { k = fs_join(&det, k, c.d, c.n, x, x + cw, ow, 140) }
