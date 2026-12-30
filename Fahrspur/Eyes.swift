@@ -658,9 +658,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == dw * dh else { return }
         let v = MLShapedArray<Float>(converting: a).scalars
         if depthMoves != moves { depthMoves = moves; tilts = []; rolls = []; roadPitch = nil }
-        let things = objs.filter { $0.k != 6 && $0.k != 7 }, box = things.flatMap { [$0.bx, $0.by, $0.bw, $0.bh] } + [0, 0, 0, 0]
+        let things = objs.filter { $0.k != 6 && $0.k != 7 }, box = things.flatMap { [$0.bx, $0.by, $0.bw, $0.bh] } + [Float](repeating: 0, count: 4)
         var zd = [Float](repeating: 0, count: max(1, things.count)), o = FSDepth()
-        guard fs_depth(v, Int32(dw), Int32(dh), 0, oy, fw, oh, w, h, f, height, lane.pitch, lane.yaw, 0, [0, 0, 0, 0], box, Int32(things.count), &zd, &o) == 1 else { near = [:]; blocks = ",blk2:[]"; return }
+        guard fs_depth(v, Int32(dw), Int32(dh), 0, oy, fw, oh, w, h, f, height, lane.pitch, lane.yaw, 0, [Float](repeating: 0, count: 4), box, Int32(things.count), &zd, &o) == 1 else { near = [:]; blocks = ",blk2:[]"; return }
         near = [:]; for (q, z) in zip(things, zd) where z > 0 { near[Int32(q.id)] = z }
         let b = withUnsafeBytes(of: o.b) { Array($0.bindMemory(to: FSBlock.self)) }.prefix(Int(o.n))
         blocks = ",blk2:[" + b.map { String(format: "[%.2f,%.1f,%.2f,%.2f,%.2f]", $0.x, $0.z, $0.w, $0.h, $0.area) }.joined(separator: ",") + "]"
