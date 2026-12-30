@@ -5,7 +5,7 @@ options:
   createIntermediateGroups: true
 settings:
   SWIFT_VERSION: "5.1"
-  MARKETING_VERSION: "6.6"
+  MARKETING_VERSION: "6.7"
   CURRENT_PROJECT_VERSION: "1"
 targets:
   Fahrspur:
@@ -13,12 +13,15 @@ targets:
     platform: iOS
     sources:
       - path: Fahrspur
-        excludes: [web, Speech, Info.plist]
+        excludes: [web, Speech, Said, Info.plist]
       - path: Shared
       - path: Fahrspur/web
         type: folder
         buildPhase: resources
       - path: Fahrspur/Speech
+        type: folder
+        buildPhase: resources
+      - path: Fahrspur/Said
         type: folder
         buildPhase: resources
     dependencies:

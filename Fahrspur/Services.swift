@@ -70,10 +70,11 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     private func open(_ go: @escaping () -> Void) { if hearing() { go() } else { Sound.shared.speak(go) } }
     var active: Bool { opening || s.isSpeaking || !queue.isEmpty || player?.isPlaying == true || clip != nil || coming > 0 || !clips.isEmpty }
     private func close() { if !active && !hearing() { Sound.shared.release() } }
-    /// The best installed voice: premium, then enhanced, then the built-in one.
+    /// Only if the own voice cannot run on this phone at all: then always the same woman, the best one installed.
     static func pick(_ lang: String) -> AVSpeechSynthesisVoice? {
         let all = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == lang && !$0.identifier.contains("eloquence") && !$0.identifier.contains("speech.synthesis.voice") }
-        return all.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: lang)
+        let women = all.filter { $0.gender == .female }
+        return (women.isEmpty ? all : women).max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: lang)
     }
     func refresh() { best = [:] }
     /// Pieces of one sentence arrive one after the other, each in its own language, and are queued.
@@ -107,41 +108,27 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     private var asked: Date?
     private var dog: Timer?
     private var opening = false
-    /// Speaks. Each part has its language; the same voice says all of them.
-    /// All parts of one sentence are joined into one piece of sound before it starts, so nothing can tear it apart.
+    /// Speaks. Each part is one sentence, said in one breath. There is only this one voice: if it needs a moment longer,
+    /// the sentence comes a moment later. No other voice ever takes over.
     func talk(_ parts: [Part], voice: Int) {
         if Sound.shared.blocked { Sound.shared.missed = true; Log.add("not said, a call has the sound"); return }
-        guard voice >= 0, natural.usable else { parts.forEach { say($0.text, lang: $0.lang) }; return }
+        guard natural.usable else {
+            if !told { told = true; Log.add("the own voice cannot run here, Apple's voice speaks") }
+            parts.forEach { say($0.text, lang: $0.lang) }; return
+        }
         let me = turn
         if !active { asked = Date() }
-        var sentences: [[Part]] = [[]]
         for p in parts {
-            sentences[sentences.count - 1].append(p)
-            if let e = p.words.trimmingCharacters(in: .whitespaces).last, ".?!".contains(e) { sentences.append([]) }
-        }
-        for g in sentences where !g.isEmpty {
             coming += 1
-            var got: [Data?] = [], gave = false
-            // a sentence that comes late is worse than one in the plain voice
-            func late() {
-                guard self.turn == me, got.count < g.count, !gave else { return }
-                if self.clip != nil || self.opening || !self.clips.isEmpty || self.s.isSpeaking { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: late); return }
-                gave = true; self.coming -= 1; Log.add("own voice too slow, Apple's voice says it"); g.forEach { self.say($0.text, lang: $0.lang) }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.3, execute: late)
-            for p in g {
-                natural.make(p.words, p.accent, voice, wanted: { [weak self] in self?.turn == me && !gave }) { [weak self] d in
-                    guard let self, self.turn == me, !gave else { return }
-                    got.append(d)
-                    guard got.count == g.count else { return }
-                    self.coming -= 1
-                    let all = got.compactMap { $0 }
-                    if all.count == g.count { self.clips.append(Natural.join(all)) } else { g.forEach { self.say($0.text, lang: $0.lang) } }
-                    self.next()
-                }
+            natural.make(p.words, p.accent, max(0, voice), wanted: { [weak self] in self?.turn == me }) { [weak self] d in
+                guard let self, self.turn == me else { return }
+                self.coming -= 1
+                if let d { self.clips.append(d) } else { Log.add("not said, no sound was made: \(p.words.prefix(60))") }
+                self.next()
             }
         }
     }
+    private var told = false
     private func next() {
         guard clip == nil, !opening, queue.isEmpty else { return }
         guard !clips.isEmpty else {

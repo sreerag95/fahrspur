@@ -216,10 +216,10 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "say": voice.say(b["text"] as? String ?? "", lang: b["lang"] as? String ?? "en-GB")
         case "talk":
             let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
-            voice.talk(p.map { Voice.Part(lang: $0[0], text: $0[1], words: $0[2], accent: $0[3]) }, voice: b["sid"] as? Int ?? 1)
+            voice.talk(p.map { Voice.Part(lang: $0[0], text: $0[1], words: $0[2], accent: $0[3]) }, voice: b["sid"] as? Int ?? 0)
         case "prep":
             let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
-            voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 1)
+            voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 0, later: b["later"] as? Bool ?? false)
         case "log": Log.add("page: " + (b["t"] as? String ?? ""))
         case "live": Sound.shared.hold = b["on"] as? Bool ?? false; card.show(b)
         case "cam": eyes.showing = b["on"] as? Bool ?? false; eyes.wantsClear = b["clear"] as? Bool ?? true; if !eyes.showing { eyes.clear.isHidden = true }
