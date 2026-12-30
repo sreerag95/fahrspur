@@ -5,3 +5,5 @@
 #include "clear.h"
 #include "soundear.h"
 #include "ego.h"
+
+#include "depth.h"

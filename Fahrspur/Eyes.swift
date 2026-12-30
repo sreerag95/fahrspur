@@ -256,9 +256,32 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             guard let b = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue else { continue }
             let p = MLShapedArray<Float>(converting: b).scalars
             guard let i = p.indices.max(by: { p[$0] < p[$1] }) else { continue }
+            if i == p.count - 1, p[i] > 0.4, s.h > 11 { plate(px, s, fw, fh, t) }
             out.append("{x:\(s4(s.x)),y:\(s4(s.y)),w:\(s4(s.w)),h:\(s4(s.h)),p:\(s4(s.p)),k:\(i),q:\(s4(p[i]))}")
         }
         onSigns?("{w:\(w),h:\(h),f:\(s4(f)),s:[\(out.joined(separator: ","))]}")
+    }
+
+    private var tPlate = 0.0, plating = false
+    var onPlate: ((String) -> Void)?
+    /// Reads the words on the small white plate below a sign, on the phone. One plate at a time.
+    private func plate(_ px: CVPixelBuffer, _ s: FSDet, _ fw: Float, _ fh: Float, _ t: Double) {
+        guard !plating, t - tPlate > 0.45 else { return }
+        plating = true; tPlate = t
+        let x0 = max(0, (s.x - s.w * 0.62) / fw), x1 = min(1, (s.x + s.w * 0.62) / fw), y0 = max(0, (s.y - s.h * 0.7) / fh), y1 = min(1, (s.y + s.h * 0.7) / fh)
+        let box = CGRect(x: CGFloat(x0), y: CGFloat(1 - y1), width: CGFloat(x1 - x0), height: CGFloat(y1 - y0))
+        // small letters are read much better when they are enlarged first
+        let i = CIImage(cvPixelBuffer: px), e = i.extent, c = CGRect(x: box.minX * e.width, y: box.minY * e.height, width: box.width * e.width, height: box.height * e.height).integral, k = min(6, max(1, 220 / max(8, c.height)))
+        let g = Self.ci.createCGImage(i.cropped(to: c).applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": k, "inputAspectRatio": 1]), from: CGRect(x: c.minX * k, y: c.minY * k, width: c.width * k, height: c.height * k).integral)
+        tq.async {
+            defer { self.q.async { self.plating = false } }
+            guard let g else { return }
+            let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = ["de-DE"]; r.usesLanguageCorrection = false
+            r.customWords = ["Anlieger", "frei", "Anwohner", "Bewohner", "werktags", "Mo-Fr", "bei", "Nässe", "Schule", "Lkw", "Busse", "Linienverkehr", "Radfahrer", "Lieferverkehr", "Land- u. forstw. Verkehr", "Uhr", "km", "Staugefahr", "Straßenschäden", "Rollsplitt", "Lärmschutz", "Kinder", "Seitenstreifen", "Baustelle", "Ausfahrt"]
+            try? VNImageRequestHandler(cgImage: g, options: [:]).perform([r])
+            let w = (r.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }.compactMap { o -> String? in guard let c = o.topCandidates(1).first, c.confidence > 0.28 else { return nil }; return c.string }
+            if !w.isEmpty { self.onPlate?("{x:\(Int(s.x)),y:\(Int(s.y)),w:\(Int(s.w)),h:\(Int(s.h)),t:\(quote(w.joined(separator: " ")))}") }
+        }
     }
 
     /// Lane lines as the network sees them, drawn into a 640 pixel wide grey picture of the whole camera view.
@@ -589,7 +612,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         // believed only if gravity agrees roughly; hills and springs stay below this
         guard abs(aim.pitch - gPitch) < 0.12 else { return }
         if !aimUsed { aimUsed = true; Log.add(String(format: "angle found: %.1f up, %.1f sideways, gravity says %.1f up", aim.pitch * 57.3, aim.yaw * 57.3, gPitch * 57.3)) }
-        fs_aim(ctx, aim.pitch, aim.yaw)
+        fs_aim(ctx, roadPitch ?? aim.pitch, aim.yaw)
         if aim.n > 60, aim.n - aimSaved > 150 { aimSaved = aim.n; UserDefaults.standard.set([Double(aim.pitch), Double(aim.yaw), Double(gPitch), Double(gRoll)], forKey: place) }
     }
 
@@ -606,6 +629,52 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         var d = [FSDet](repeating: FSDet(), count: 140)
         let n = v.withUnsafeBufferPointer { fs_decode($0.baseAddress, a.shape[2].int32Value, a.shape[1].int32Value - 4, Self.nw, Self.nh, x0, oy, cw, ch, &d, 100) }
         return (d, n)
+    }
+
+    // MARK: how far everything is, also what has no name
+
+    private var depthModel: VNCoreMLModel?, depthTried = false, tDepth = 0.0, depthMs = 0.0, depthN = 0, tilts = [Float](), rolls = [Float](), near = [Int32: Float](), blocks = "", depthMoves = 0
+    /// The tilt against the road, measured by the depth network itself. Known after a second or two, without driving first.
+    private var roadPitch: Float?
+    /// Depth Anything V2 Small, on the phone: nearness of every point. The road in front gives the scale.
+    private func depthLook(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ t: Double, _ gap: Double) {
+        guard t - tDepth > gap, w > h else { return }
+        tDepth = t
+        if !depthTried {
+            depthTried = true
+            let c = MLModelConfiguration()
+            #if targetEnvironment(simulator)
+            c.computeUnits = .cpuOnly
+            #else
+            c.computeUnits = .cpuAndNeuralEngine
+            #endif
+            depthModel = Self.net("DepthSee", c); Log.add("depth vision \(depthModel == nil ? "missing" : "ready")")
+        }
+        guard let depthModel else { return }
+        let t0 = CACurrentMediaTime(), dw = 518, dh = 294, fw = Float(w), fh = Float(h), oh = min(fh, fw * Float(dh) / Float(dw)), oy = (fh - oh) / 2
+        let r = VNCoreMLRequest(model: depthModel); r.imageCropAndScaleOption = .scaleFill
+        r.regionOfInterest = Self.inside(CGRect(x: 0, y: CGFloat(oy / fh), width: 1, height: CGFloat(oh / fh)))
+        try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
+        guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == dw * dh else { return }
+        let v = MLShapedArray<Float>(converting: a).scalars
+        if depthMoves != moves { depthMoves = moves; tilts = []; rolls = []; roadPitch = nil }
+        let things = objs.filter { $0.k != 6 && $0.k != 7 }, box = things.flatMap { [$0.bx, $0.by, $0.bw, $0.bh] } + [0, 0, 0, 0]
+        var zd = [Float](repeating: 0, count: max(1, things.count)), o = FSDepth()
+        guard fs_depth(v, Int32(dw), Int32(dh), 0, oy, fw, oh, w, h, f, height, lane.pitch, lane.yaw, 0, [0, 0, 0, 0], box, Int32(things.count), &zd, &o) == 1 else { near = [:]; blocks = ",blk2:[]"; return }
+        near = [:]; for (q, z) in zip(things, zd) where z > 0 { near[Int32(q.id)] = z }
+        let b = withUnsafeBytes(of: o.b) { Array($0.bindMemory(to: FSBlock.self)) }.prefix(Int(o.n))
+        blocks = ",blk2:[" + b.map { String(format: "[%.2f,%.1f,%.2f,%.2f,%.2f]", $0.x, $0.z, $0.w, $0.h, $0.area) }.joined(separator: ",") + "]"
+        // the horizon and the tilt of the phone against the road
+        let p = atan((o.mid - fh / 2) / f)
+        if o.share > 0.8, abs(p - gPitch) < 0.14, abs(o.roll) < 0.12 {
+            tilts.append(p); rolls.append(o.roll); if tilts.count > 21 { tilts.removeFirst(); rolls.removeFirst() }
+            if tilts.count >= 5 { let a = tilts.sorted(), b = rolls.sorted(), first = roadPitch == nil
+                roadPitch = a[a.count / 2]; seat = b[b.count / 2]; seatN = 1600
+                if first { Log.add(String(format: "tilt from the depth network: %.1f up, %.1f to the side; gravity says %.1f", (roadPitch ?? 0) * 57.3, seat * 57.3, gPitch * 57.3)) }
+                if aimUsed { fs_aim(ctx, roadPitch!, lane.yaw) } else { fs_prior(ctx, roadPitch!) } }
+        }
+        depthMs += (CACurrentMediaTime() - t0) * 1000; depthN += 1
+        if depthN == 40 { Log.add(String(format: "depth vision: %.0f ms for a look", depthMs / 40)); depthN = 0; depthMs = 0 }
     }
 
     // MARK: photos for the practice drive
@@ -720,6 +789,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, seat, t, &o, 48)
                 objs = Array(o.prefix(Int(m)))
+                if !still, !loose { depthLook(ax, w, h, f, t, hot ? 1.2 : (speed > 22 ? 0.8 : 0.4) * warm) }
                 if night < 0.55, seen.dark < 0.6 { // at night a colour would only be the colour of the lamps
                     for q in objs where (q.k >= 2 && q.k <= 5 && q.k != 3) || q.k == 8 {
                         var b = FSDet(x: q.bx, y: q.by, w: q.bw, h: q.bh, p: q.p, k: q.k)
@@ -803,9 +873,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let l = lane
         let st = still || aim.n >= 120 ? 3 : aimUsed ? 2 : carPitch != nil ? 1 : 0
         let cal = "hand:\(loose && !still ? 1 : 0),blk:\(still ? 0 : blind),bon:\(n(bonnet)),cov:\(cover),cal:\(st),calp:\(st == 3 ? 100 : st == 2 ? 20 + Int(aim.n) * 80 / 120 : st == 1 ? 12 : 4),mv:\(moves)"
-        let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink),col:\(tint($0.id))}" }.joined(separator: ",")
-        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],ag:\(n(Float(age))),w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(seat)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr)),ls:[\((marks + [l.l, l.r]).map { n($0) }.joined(separator: ","))]},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)}")
-        painted = ""
+        let o = objs.map { "{id:\($0.id),k:\($0.k),light:\($0.light),age:\($0.age),x:\(n($0.x)),z:\(n($0.z)),vz:\(n($0.vz)),p:\(n($0.p)),bx:\(n($0.bx)),by:\(n($0.by)),bw:\(n($0.bw)),bh:\(n($0.bh)),ar:\($0.arrow),bl:\($0.blink),col:\(tint($0.id))\(near[Int32($0.id)].map { ",zd:\(n($0))" } ?? "")}" }.joined(separator: ",")
+        onSee?("{env:{\(env.isEmpty ? "" : env + ",")\(cal)},road:[\(road)],ag:\(n(Float(age))),w:\(w),h:\(h),f:\(n(f)),pitch:\(n(loose && !still ? livePitch : l.pitch)),yaw:\(n(l.yaw)),roll:\(n(seat)),lane:{on:\(l.on),l:\(n(l.l)),r:\(n(l.r)),th:\(n(l.th)),k:\(n(l.k)),conf:\(n(l.conf)),nl:\(n(l.nl)),nr:\(n(l.nr)),ls:[\((marks + [l.l, l.r]).map { n($0) }.joined(separator: ","))]},obj:[\(o)]\(painted.isEmpty ? "" : ",arr:" + painted)\(blocks)}")
+        painted = ""; near = [:]; blocks = ""
     }
 
     #if targetEnvironment(simulator)

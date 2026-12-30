@@ -56,6 +56,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         web.load(URLRequest(url: URL(string: "fahrspur://app/index.html")!))
 
         eyes.onSee = { [weak self] json in self?.js("window.fsSee&&fsSee(\(json))") }
+        eyes.onPlate = { [weak self] t in self?.js("window.fsPlate&&fsPlate(\(t))") }
         eyes.onHeight = { [weak self] h in self?.js("window.fsHeight&&fsHeight(\(h))") }
         eyes.onSigns = { [weak self] json in self?.js("window.fsSigns&&fsSigns(\(json))") }
         eyes.onText = { [weak self] json in self?.js("window.fsText&&fsText(\(json))") }
