@@ -12,6 +12,7 @@ typedef struct {
   float pitch, yaw;                 // camera angles against the road, radians, learned while driving
   int on; float l, r, th, k, conf;  // lane: line offsets (m, right is +), heading, curvature
   float nl, nr;                      // further lanes seen to the left and right, smoothed
+  float wl, wr, wth, wk, wq; int wm; // no painted lane: the road between its two edges (wm 1), or only the line on my left (wm 2)
 } FSLane;
 typedef struct FSCtx FSCtx;
 FSCtx *fs_new(void);

@@ -13,6 +13,7 @@ typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4];
 struct FSCtx {
   float pitch, yaw, prior, cand; int known, streak; float weak; int aimed;
   int on; float l, r, th, k, conf, nl, nr; int lost;
+  float wl, wr, wth, wk, wq; int wm, wn;
   Trk t[NT]; int nt, next;
 };
 FSCtx *fs_new(void) { FSCtx *c = calloc(1, sizeof *c); c->next = 1; return c; }
@@ -91,6 +92,31 @@ static float at(const float *r, float x) { float q = (x - X0) / XS; int i = (int
 // share of the strip rows that a line hits, far rows count too because rows are even in 1/z
 static float hit(const float *R, float x0, float th, float k) { float s = 0; for (int i = 0; i < NZ; i++) { float z = rowz[i]; s += at(R + i * NX, x0 + th * z + k * z * z / 2); } return s / NZ; }
 
+// Streets in town often have no line in the middle, but their two edges are plain to see. Then the road itself is the measure.
+// And a country road may show only the line on my left. Nothing here is a painted lane: the caller has to know that (wm).
+static void wide(FSCtx *c, const float *R, float dt) {
+  float bs = 0, L = 0, Q = 0, T = 0, K = 0; int M = 0;
+  for (float th = -.09f; th <= .0901f; th += .01f) for (float k = -.004f; k <= .00401f; k += .002f) {
+    float H[126]; for (int j = 0; j < 126; j++) H[j] = hit(R, -8 + j * .1f, th, k);
+    for (int a = 0; a <= 61; a++) { if (H[a] < .26f) continue;                       // left edge 8 .. 1.9 m to the left
+      for (int b = a + 47 > 88 ? a + 47 : 88; b < 126 && b <= a + 100; b++) { if (H[b] < .26f) continue; // right edge .8 .. 4.5 m to the right, 4.7 .. 10 m of road
+        float s = sqrtf(H[a] * H[b]) - fabsf(th) * .5f - fabsf(k) * 10, mid = 0;
+        for (int j = a + 20; j <= b - 20; j++) mid = fmaxf(mid, H[j]);
+        s -= mid * .35f; if (s > bs) { bs = s; L = -8 + a * .1f; Q = -8 + b * .1f; T = th; K = k; M = 1; } } }
+  }
+  if (bs < .27f) { bs = 0; M = 0;
+    for (float th = -.07f; th <= .0701f; th += .01f) for (float k = -.004f; k <= .00401f; k += .002f) for (int j = 0; j <= 20; j++) {
+      float x = -2.8f + j * .1f, h = hit(R, x, th, k), s = h - fabsf(th) * .5f - fabsf(k) * 10 - fabsf(x + 1.7f) * .05f;
+      if (s > bs) { bs = s; L = x; Q = x + 3.2f; T = th; K = k; M = 2; } }
+    if (bs < .52f) M = 0; }
+  if (!M) { c->wq *= fmaxf(0, 1 - dt * 2.2f); if (c->wq < .12f) { c->wq = 0; c->wm = 0; c->wn = 0; } return; }
+  if (c->wm != M || fabsf(L - c->wl) > .9f || M == 1 && fabsf(Q - c->wr) > .9f) { // something else: first see it a few times
+    if (c->wn > 0 && c->wq > .3f) { c->wq *= fmaxf(0, 1 - dt * 3); if (c->wq > .3f) return; }
+    c->wm = M; c->wl = L; c->wr = Q; c->wth = T; c->wk = K; c->wn = 1; c->wq = .1f; return; }
+  float a = fminf(1, dt * 4); c->wn++; c->wl += (L - c->wl) * a; c->wr += (Q - c->wr) * a; c->wth += (T - c->wth) * a; c->wk += (K - c->wk) * a * .6f;
+  c->wq += (fminf(1, bs * 1.6f) - c->wq) * fminf(1, dt * 2);
+}
+
 void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float cam, float roll, float v, float dt, FSLane *o) {
   static float R[NZ * NX]; rows();
   float best = 0, bp = c->pitch, bl = 0, br = 0, bt = 0, bk = 0;
@@ -130,10 +156,13 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
     c->conf += (fminf(1, (best - .25f) / .5f) - c->conf) * (c->on ? fminf(1, dt * 4) : 1); c->on = 1; c->lost = 0;
     if (v > 8) { c->pitch += (bp - c->pitch) * fminf(.05f, dt * .25f);
       if (0) {} } // straight on average: the rest is how the phone sits
-  } else { c->conf *= fmaxf(0, 1 - dt * 2); if (++c->lost > (int)(1.2f / fmaxf(dt, .02f))) { c->on = 0; c->conf = 0; } }
+    c->wq = 0; c->wm = 0; c->wn = 0;
+  } else { if (c->known && !c->on) { top(Y, w, h, st, f, cam, c->pitch, c->yaw, roll, R); wide(c, R, dt); }
+    c->conf *= fmaxf(0, 1 - dt * 2); if (++c->lost > (int)(1.2f / fmaxf(dt, .02f))) { c->on = 0; c->conf = 0; } }
   if (c->pitch > .5f) c->pitch = .5f; if (c->pitch < -.5f) c->pitch = -.5f;
   if (c->yaw > .3f) c->yaw = .3f; if (c->yaw < -.3f) c->yaw = -.3f;
   o->pitch = c->pitch; o->yaw = c->yaw; o->on = c->on; o->l = c->l; o->r = c->r; o->th = c->th; o->k = c->k; o->conf = c->conf; o->nl = c->nl; o->nr = c->nr;
+  o->wm = c->wn > 3 && c->wq > .3f && !c->on ? c->wm : 0; o->wl = c->wl; o->wr = c->wr; o->wth = c->wth; o->wk = c->wk; o->wq = c->wq;
 }
 
 // ---- which lamp is lit
