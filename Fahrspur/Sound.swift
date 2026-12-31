@@ -21,18 +21,17 @@ final class Sound: NSObject, CXCallObserverDelegate {
     private(set) var blocked = false
     var missed = false
     var onBack: ((Bool) -> Void)?
-    /// In a car, an open microphone turns the whole sound into telephone quality. So "Hey Navi" rests there unless wanted.
-    var wakeInCar = false { didSet { if oldValue != wakeInCar { settle(); onCar?() } } }
     var onCar: (() -> Void)?
     /// How the voice reaches the driver in a car. 0: over the car, which turns its own music or radio down. 1: the music of the car pauses. 2: the iPhone's own speaker.
     var carWay = 0 { didSet { if oldValue != carWay { now = nil; Log.add("voice in the car: \(["car turns music down", "car pauses music", "iPhone speaker"][min(2, max(0, carWay))])") } } }
     private var told = 0
     private var wasCar = false
     static var car: Bool { let a = AVAudioSession.sharedInstance(); return a.currentRoute.outputs.contains { $0.portType == .carAudio || $0.portType == .bluetoothHFP } || a.availableInputs?.contains { $0.portType == .carAudio } == true }
-    /// The siren listener keeps the microphone open too: 1 not with the car's sound, 2 always.
+    /// In a car, an open microphone stops the music and turns the whole sound into a phone call. So neither the wake word nor
+    /// the siren listener ever keeps it open there, whatever is set: it opens only while the driver has tapped the microphone.
     var siren = 0 { didSet { if oldValue != siren { settle() } } }
-    var wakeOK: Bool { wake && (wakeInCar || !Self.car) }
-    var sirenOK: Bool { siren == 2 || siren == 1 && !Self.car }
+    var wakeOK: Bool { wake && !Self.car }
+    var sirenOK: Bool { siren > 0 && !Self.car }
     var listening: Bool { wakeOK || sirenOK }
 
     // MARK: phone calls

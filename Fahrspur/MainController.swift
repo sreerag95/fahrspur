@@ -170,6 +170,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         return nil
     }
 
+    /// The pieces of each sentence, one list for one part.
+    static func pieces(_ x: Any?, _ n: Int) -> [[[String]]] {
+        let a = (x as? [[[String]]] ?? []).map { $0.allSatisfy { $0.count > 1 } ? $0 : [] }
+        return a.count == n ? a : Array(repeating: [], count: n)
+    }
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let b = m.body as? [String: Any], let a = b["a"] as? String else { return }
         switch a {
@@ -220,10 +225,12 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "say": voice.say(b["text"] as? String ?? "", lang: b["lang"] as? String ?? "en-GB")
         case "talk":
             let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
-            voice.talk(p.map { Voice.Part(lang: $0[0], text: $0[1], words: $0[2], accent: $0[3]) }, voice: b["sid"] as? Int ?? 0)
+            let g = Self.pieces(b["g"], p.count)
+            voice.talk(p.enumerated().map { Voice.Part(lang: $1[0], text: $1[1], words: $1[2], accent: $1[3], pieces: g[$0]) }, voice: b["sid"] as? Int ?? 0)
         case "prep":
             let p = (b["p"] as? [[String]] ?? []).filter { $0.count == 4 }
-            voice.natural.prepare(p.map { ($0[2], $0[3]) }, b["sid"] as? Int ?? 0, later: b["later"] as? Bool ?? false)
+            let g = Self.pieces(b["g"], p.count)
+            voice.natural.prepare(p.enumerated().map { ($1[2], $1[3], g[$0]) }, b["sid"] as? Int ?? 0, later: b["later"] as? Bool ?? false)
         case "log": Log.add("page: " + (b["t"] as? String ?? ""))
         case "live": Sound.shared.hold = b["on"] as? Bool ?? false; card.show(b)
         case "cam": eyes.showing = b["on"] as? Bool ?? false; eyes.wantsClear = b["clear"] as? Bool ?? true; if !eyes.showing { eyes.clear.isHidden = true }
@@ -249,7 +256,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
                 if self?.sharper.off == true { self?.js("window.fsSharpOff&&fsSharpOff()") }
                 self?.js("window.fsPic&&fsPic(\(quote(id)),\(t.map { "\"" + $0 + "\"" } ?? "null"))")
             }
-        case "siren": ears.sirens(b["on"] as? Bool == true ? (b["car"] as? Bool == true ? 2 : 1) : 0)
+        case "siren": ears.sirens(b["on"] as? Bool == true ? 1 : 0)
         case "photoEnd": photos.end()
         #if targetEnvironment(simulator)
         case "earTest":
@@ -322,7 +329,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
         case "carVoice": Sound.shared.carWay = b["way"] as? Int ?? 0
-        case "wake": Sound.shared.wakeInCar = b["car"] as? Bool ?? false; ears.handsFree(b["on"] as? Bool ?? false)
+        case "wake": ears.handsFree(b["on"] as? Bool ?? false)
         case "lookReady": js("window.fsLookReady&&fsLookReady(\(quote(Scene.state)))"); if Scene.ready { scene.warm() }
         case "look":
             let id = b["id"] as? Int ?? 0, ask = b["q"] as? String, facts = b["facts"] as? String ?? ""

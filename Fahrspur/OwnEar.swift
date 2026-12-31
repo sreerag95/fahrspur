@@ -133,6 +133,52 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
     }
     private func flush(_ r: Said) { let w = waiting; waiting = []; w.forEach { $0(r) } }
 
+    // MARK: the ear checks what the app's own voice says
+
+    var canCheck: Bool { state == "ready" && word_ready() != 0 && !busy }
+    private lazy var pieces: [String] = {
+        var a: [String] = []
+        for l in ((try? String(contentsOf: Self.file("pieces.txt"), encoding: .utf8)) ?? "").split(separator: "\n") { let p = l.split(separator: " "); if p.count == 2, let i = Int(p[1]), i < 20000 { while a.count <= i { a.append("") }; a[i] = String(p[0]) } }
+        return a
+    }()
+    /// How well a name is understood, 0 to 1. The sound has 44100 values a second.
+    func check(_ x: [Float], _ name: String) -> Float {
+        let k: Float = 44100 / 16000, n = Int(Float(x.count - 4) / k), pad = 4000
+        guard n > 1600 else { return 0 }
+        var y = [Float](repeating: 0, count: n + 2 * pad)
+        for i in 0..<n { let p = Float(i) * k, j = Int(p), f = p - Float(j); y[pad + i] = ((x[max(0, j - 1)] + x[j] + x[j + 1]) * (1 - f) + (x[j] + x[j + 1] + x[j + 2]) * f) / 3 }
+        var text = ""
+        q.sync {
+            var o: UnsafeMutablePointer<UInt8>?; defer { free(o) }
+            let T = Int(word_hear(y, Int32(y.count), &o)), W = Int(WORD_TOP) * 3
+            guard T > 0, let o else { return }
+            var last = -1
+            for t in 0..<T {
+                // the first entry is silence, the second one the most likely piece
+                let silent = o[t * W + 2] <= o[t * W + 5], id = Int(o[t * W + 3]) | Int(o[t * W + 4]) << 8
+                if silent { last = -1; continue }
+                if id != last, id < pieces.count { text += pieces[id].replacingOccurrences(of: "\u{2581}", with: " ") }
+                last = id
+            }
+        }
+        return Self.alike(name, text)
+    }
+    /// Letters that sound the same count as the same.
+    static func sound(_ s: String) -> [Character] {
+        var a = s.lowercased()
+        for (p, q) in [("ß", "s"), ("ä", "e"), ("eu", "oi"), ("äu", "oi"), ("oe", "ö"), ("ey", "ei"), ("ai", "ei"), ("ay", "ei"), ("ph", "f"), ("th", "t"), ("dt", "t"), ("ck", "k"), ("tz", "z"), ("ie", "i"), ("y", "i"), ("qu", "kw"), ("v", "f")] { a = a.replacingOccurrences(of: p, with: q) }
+        var o: [Character] = []
+        for c in a where c.isLetter || c.isNumber { if c == "h", let l = o.last, "aeiouöü".contains(l) { continue }; if o.last != c { o.append(c) } }
+        return o
+    }
+    static func alike(_ a: String, _ b: String) -> Float {
+        let x = sound(a), y = sound(b)
+        if x.isEmpty || y.isEmpty { return 0 }
+        var r = Array(0...y.count)
+        for i in 1...x.count { var d = r[0]; r[0] = i; for j in 1...y.count { let u = r[j]; r[j] = min(u + 1, r[j - 1] + 1, d + (x[i - 1] == y[j - 1] ? 0 : 1)); d = u } }
+        return 1 - Float(r[y.count]) / Float(max(x.count, y.count))
+    }
+
     // MARK: the recordings of the voice lesson stay on the phone until the driver sends them
 
     static var shelf: URL { let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("voice"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d }

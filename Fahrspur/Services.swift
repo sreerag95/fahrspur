@@ -47,7 +47,7 @@ final class Place: NSObject, CLLocationManagerDelegate {
         Parked.shared.moving(p.speed)
         onSpeed?(max(0, p.speed))
         let v = p.speed >= 0 ? "\(p.speed)" : "null", h = p.course >= 0 ? "\(p.course)" : "null"
-        onFix?("{latitude:\(p.coordinate.latitude),longitude:\(p.coordinate.longitude),accuracy:\(p.horizontalAccuracy),speed:\(v),heading:\(h),t:\(Int(p.timestamp.timeIntervalSince1970 * 1000))}")
+        onFix?("{latitude:\(p.coordinate.latitude),longitude:\(p.coordinate.longitude),accuracy:\(p.horizontalAccuracy),speed:\(v),heading:\(h),car:\(p.sourceInformation.map { $0.isProducedByAccessory ? "true" : "false" } ?? "null"),t:\(Int(p.timestamp.timeIntervalSince1970 * 1000))}")
     }
     func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {
         if (e as? CLError)?.code == .denied { onError?(1) }
@@ -99,7 +99,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 
     // MARK: the natural voice, made on the phone by a neural network
 
-    struct Part { let lang, text, words, accent: String }
+    struct Part { let lang, text, words, accent: String; var pieces: [[String]] = [] }
     let natural = Natural()
     private var clip: AVAudioPlayer?
     private var clips: [Data] = []
@@ -120,7 +120,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         if !active { asked = Date() }
         for p in parts {
             coming += 1
-            natural.make(p.words, p.accent, max(0, voice), wanted: { [weak self] in self?.turn == me }) { [weak self] d in
+            natural.make(p.words, p.accent, max(0, voice), pieces: p.pieces, wanted: { [weak self] in self?.turn == me }) { [weak self] d in
                 guard let self, self.turn == me else { return }
                 self.coming -= 1
                 if let d { self.clips.append(d) } else { Log.add("not said, no sound was made: \(p.words.prefix(60))") }

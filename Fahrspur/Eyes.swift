@@ -118,6 +118,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let i = try? AVCaptureDeviceInput(device: d) else { DispatchQueue.main.async { self.onProblem?() }; return }
         device = d
+        // the camera may never touch the sound: it would stop the music
+        session.automaticallyConfiguresApplicationAudioSession = false
+        session.usesApplicationAudioSession = false
         session.beginConfiguration()
         session.sessionPreset = d.supportsSessionPreset(.hd1920x1080) && session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .hd1280x720
         guard session.canAddInput(i), session.canAddOutput(out) else { session.commitConfiguration(); return }
