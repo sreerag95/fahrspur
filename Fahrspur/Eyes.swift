@@ -790,8 +790,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                     }
                 }
                 found.append(Array(det.prefix(Int(k)))); if found.count > 2 { found.removeFirst() }
-                if signModel != nil, t - lightsAt < 0.5 { // the sign finder sees small lights better
-                    let keep = det.prefix(Int(k)).filter { $0.k != 6 } + lights
+                if signModel != nil, t - lightsAt < 0.5 { // both networks look for signals: each sees some that the other one misses
+                    let mine = det.prefix(Int(k)), more = lights.filter { l in !mine.contains { $0.k == 6 && abs($0.x - l.x) < max($0.w, l.w) * 0.8 && abs($0.y - l.y) < max($0.h, l.h) * 0.6 } }
+                    let keep = mine + more
                     k = Int32(min(140, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
                 }
                 if still { // a photo: the tilt of that camera, averaged over the photos of the same car
