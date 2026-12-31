@@ -1,5 +1,5 @@
 name: Film a simulated drive
-on: { push: { branches: [filmdrive] } }
+on: { push: { branches: [filmdrive, filmdrive2, filmdrive3] } }
 permissions: { contents: write, actions: read }
 jobs:
   film:
@@ -16,5 +16,5 @@ jobs:
       - if: always()
         timeout-minutes: 6
         run: |
-          cp run.txt shots/ || true; cd shots; rm -f *.zip; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-film && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm film
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-film
+          cp run.txt shots/ || true; cd shots; rm -f *.zip *.wav card-* clear.png nightvision.png speech.txt eyes.txt; [ -f drive.mp4 ] && split -b 45m drive.mp4 drive.mp4. && rm drive.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b ${{ github.ref_name }}-out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm film
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ github.ref_name }}-out
