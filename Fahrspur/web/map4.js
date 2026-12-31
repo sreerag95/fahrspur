@@ -5192,7 +5192,7 @@ float grain(vec2 w,vec3 c){float d=length(w-uCam.xz),n=smoothstep(95.,18.,length
 /* near the eye the ground is made of real materials; the photo only says what lies where. Far away the photo itself is sharp enough */
 vec3 earth(vec3 g,vec2 w,float k,float soft){float d=length(vec2(length(w-uCam.xz),uCam.y)),near=uHas*smoothstep(420.,300.,d);vec4 a=photo(w,near>.99?1.9:soft);if(a.a<.01)return g;
  if(near<.99){float gr=smoothstep(1.0,1.25,a.g/max(max(a.r,a.b),.001))*(.35+.4*uWin);a.rgb=mix(a.rgb,lum(a.rgb)*mix(vec3(1.02,1.10,.72),vec3(1.14,1.02,.72),uWin)*(1.-.18*uWin),gr);}
- if(near>.01){vec2 p=w+uOff;vec4 n=texture2D(uN,p*.19),n2=texture2D(uN,p*.043);vec3 q=a.rgb;float gr=smoothstep(.96,1.12,q.g/max(max(q.r,q.b),.001)),dry=smoothstep(1.10,1.24,q.g/max(q.b,.001))*(1.-gr),l2=clamp(lum(q),.05,.42);
+ if(near>.01){vec2 p=w+uOff;vec4 n=texture2D(uN,p*.19),n2=texture2D(uN,p*.043);vec3 q=a.rgb;{float lq=lum(q);q*=mix(1.,.24/max(lq,.24),.8)*.84;}float gr=smoothstep(.96,1.12,q.g/max(max(q.r,q.b),.001)),dry=smoothstep(1.10,1.24,q.g/max(q.b,.001))*(1.-gr),l2=clamp(lum(q),.05,.42);
   float tg=lum(mat(p,2.7,8.).rgb)/.235,tp=lum(mat(p,2.3,12.).rgb)/.25;vec3 cg=uSeason*mix(1.05,1.5,n2.g)*mix(.75,1.25,smoothstep(.05,.3,l2))*tg;cg=mix(cg,cg*vec3(1.18,1.0,.80),smoothstep(.45,.7,n2.b)*.6);
   vec3 cp=mix(vec3(.265,.255,.238),vec3(clamp(l2,.12,.36))*vec3(1.04,1.,.94),.42)*mix(tp,1.,.15);cp=mix(cp,vec3(.200,.182,.105)*mix(.8,1.25,smoothstep(.05,.3,l2))*tg,dry*.9);vec3 re=q*mix(mix(1.,tp,.8),mix(1.,tg,.8),gr);re=mix(re,lum(re)*mix(vec3(1.02,1.,.95),normalize(uSeason+.02)*1.72,gr),.22);a.rgb=mix(a.rgb,mix(re,mix(cp,cg,gr),.30),near);}
  return mix(g,a.rgb,a.a*k);}
