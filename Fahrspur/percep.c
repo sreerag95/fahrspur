@@ -11,16 +11,16 @@ typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4];
   double tr; float ds[6], fig;                 // light reader: when, votes for the arrow, votes for a light that is not for cars
   float a[3][NB]; float at[NB]; int na; double tb; } Trk; // brightness of the left and right signals and of blue lamps over the last looks
 struct FSCtx {
-  float pitch, yaw, prior, cand; int known, streak; float weak;
+  float pitch, yaw, prior, cand; int known, streak; float weak; int aimed;
   int on; float l, r, th, k, conf, nl, nr; int lost;
   Trk t[NT]; int nt, next;
 };
 FSCtx *fs_new(void) { FSCtx *c = calloc(1, sizeof *c); c->next = 1; return c; }
 void fs_free(FSCtx *c) { free(c); }
-void fs_calib(FSCtx *c, float p, float y, int known) { c->pitch = c->prior = p; c->yaw = y; c->known = known; c->streak = 0; c->weak = 0; }
+void fs_calib(FSCtx *c, float p, float y, int known) { c->aimed = 0; c->pitch = c->prior = p; c->yaw = y; c->known = known; c->streak = 0; c->weak = 0; }
 
 /* the angles found from the moving picture: trusted more than the lines */
-void fs_aim(FSCtx *c, float p, float y) { float d = y - c->yaw; c->yaw = y; c->th += d; c->prior = p; if (!c->known || fabsf(c->pitch - p) > .02f) { c->pitch = p; c->cand = p; c->known = 1; c->weak = 0; } }
+void fs_aim(FSCtx *c, float p, float y) { c->aimed = 1; float d = y - c->yaw; c->yaw = y; c->th += d; c->prior = p; if (!c->known || fabsf(c->pitch - p) > .02f) { c->pitch = p; c->cand = p; c->known = 1; c->weak = 0; } }
 void fs_prior(FSCtx *c, float p) { c->prior = p; if (!c->known) c->pitch = p; }
 
 static float iou(const FSDet *a, const FSDet *b) {
@@ -110,6 +110,8 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
           if (track) s -= .10f * (fabsf(-5 + a * .1f - c->l) + fabsf(-5 + b * .1f - c->r));
           if (s > best) { best = s; bp = p; bl = -5 + a * .1f; br = -5 + b * .1f; bt = th; bk = k; } } } }
   }
+  // once the angle is measured, painted lines may correct it only a little; wet edges and kerbs would turn the whole world
+  if (c->aimed) bp = fmaxf(c->prior - .02f, fminf(c->prior + .02f, bp));
   int ok = best > .30f;
   if (!c->known) { // believe a new camera angle only after it was seen many times
     if (best > .42f && c->streak && fabsf(bp - c->cand) < .010f) { c->streak++; c->cand += (bp - c->cand) * .2f; } else { c->streak = best > .42f; c->cand = bp; }

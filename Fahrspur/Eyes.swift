@@ -445,7 +445,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 let rr = r + (self.speed > 8 ? 0.022 : 0.006); self.seatN = min(1600, self.seatN + 1); self.seat += (rr - self.seat) / self.seatN
                 if abs(self.gPitch - self.basePitch) > 0.09 || abs(self.gRoll - self.baseRoll) > 0.09 { // the holder was moved
                     self.basePitch = self.gPitch; self.baseRoll = self.gRoll; self.seat = self.gRoll; self.seatN = 60; fs_calib(self.ctx, self.gPitch, 0, 0); self.newAim(); self.moves += 1; Log.add("the phone was moved in its holder")
-                } else if !self.aimUsed { fs_prior(self.ctx, self.carPitch ?? self.gPitch) }
+                } else if !self.aimUsed { fs_prior(self.ctx, self.horizon) }
             }
         }
     }
@@ -592,13 +592,18 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // MARK: the angle of the phone in its holder
 
     private var place: String { "aim\(now.rawValue)" }
-    private func newAim() { fs_ego_free(ego); ego = fs_ego_new(); aim = FSAim(); aimUsed = false; aimSaved = 0; carLevel = []; carPitch = nil; highs = []; highAt = 0; movedSeen = 0; calSaid = 0; calStart = 0 }
+    private func newAim() { off = 0; offKnown = false; fs_ego_free(ego); ego = fs_ego_new(); aim = FSAim(); aimUsed = false; aimSaved = 0; carLevel = []; carPitch = nil; highs = []; highAt = 0; movedSeen = 0; calSaid = 0; calStart = 0 }
     /// The holder is where it was last time: start with the angle that was found then.
     private func oldAim() {
         guard let a = UserDefaults.standard.array(forKey: place) as? [Double], a.count == 4, abs(Double(gPitch) - a[2]) < 0.06, abs(Double(gRoll) - a[3]) < 0.05 else { return }
-        fs_aim(ctx, Float(a[0] + Double(gPitch) - a[2]), Float(a[1]))
+        off = max(-0.05, min(0.05, Float(a[0] - a[2]))); offKnown = true
+        fs_aim(ctx, gPitch + off, Float(a[1]))
         Log.add(String(format: "holder as last time: %.1f up, %.1f sideways", a[0] * 57.3, a[1] * 57.3))
     }
+    /// The angle between the road and the plumb line, measured from the moving picture and kept for this holder. Together with gravity it says
+    /// at every moment where the horizon must be. Cars around and the depth picture were wrong by up to seven degrees here: they may not decide.
+    private var off: Float = 0, offKnown = false
+    private var horizon: Float { gPitch + off }
     private func measure(_ y: UnsafePointer<UInt8>, _ w: Int32, _ h: Int32, _ s: Int32, _ f: Float, _ t: Double) {
         lock.lock(); let a = Float(rx), b = Float(ry); lock.unlock()
         let got = fs_ego(ego, y, w, h, s, f, seat, Float(speed), a, b, t, &aim), mv = fs_ego_moved(ego)
@@ -610,7 +615,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         // believed only if gravity agrees roughly; hills and springs stay below this
         guard abs(aim.pitch - gPitch) < 0.12 else { return }
         if !aimUsed { aimUsed = true; Log.add(String(format: "angle found: %.1f up, %.1f sideways, gravity says %.1f up", aim.pitch * 57.3, aim.yaw * 57.3, gPitch * 57.3)) }
-        fs_aim(ctx, roadPitch ?? aim.pitch, aim.yaw)
+        off = offKnown ? off + (max(-0.05, min(0.05, aim.pitch - gPitch)) - off) * (aim.n < 60 ? 0.3 : 0.12) : max(-0.05, min(0.05, aim.pitch - gPitch)); offKnown = true
+        fs_aim(ctx, aim.pitch, aim.yaw)
         if aim.n > 60, aim.n - aimSaved > 150 { aimSaved = aim.n; UserDefaults.standard.set([Double(aim.pitch), Double(aim.yaw), Double(gPitch), Double(gRoll)], forKey: place) }
     }
 
@@ -637,7 +643,6 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     #endif
     private var depthModel: VNCoreMLModel?, depthTried = false, tDepth = 0.0, depthMs = 0.0, depthN = 0, tilts = [Float](), rolls = [Float](), near = [Int32: Float](), blocks = "", depthMoves = 0
     /// The tilt against the road, measured by the depth network itself. Known after a second or two, without driving first.
-    private var roadPitch: Float?
     /// Depth Anything V2 Small, on the phone: nearness of every point. The road in front gives the scale.
     private func depthLook(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ t: Double, _ gap: Double) {
         guard t - tDepth > gap else { return }
@@ -659,7 +664,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
         guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == dw * dh else { return }
         let v = MLShapedArray<Float>(converting: a).scalars
-        if depthMoves != moves { depthMoves = moves; tilts = []; rolls = []; roadPitch = nil }
+        if depthMoves != moves { depthMoves = moves; tilts = []; rolls = [] }
         let things = objs.filter { $0.k != 6 && $0.k != 7 }, box = things.flatMap { [$0.bx, $0.by, $0.bw, $0.bh] } + [Float](repeating: 0, count: 4)
         var zd = [Float](repeating: 0, count: max(1, things.count)), o = FSDepth()
         guard fs_depth(v, Int32(dw), Int32(dh), 0, oy, fw, oh, w, h, f, height, lane.pitch, lane.yaw, 0, [Float](repeating: 0, count: 4), box, Int32(things.count), &zd, &o) == 1 else { near = [:]; blocks = ",blk2:[]"; return }
@@ -673,10 +678,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let p = atan((o.mid - fh / 2) / f)
         if o.share > 0.8, abs(p - gPitch) < 0.14, abs(o.roll) < 0.12 {
             tilts.append(p); rolls.append(o.roll); if tilts.count > 21 { tilts.removeFirst(); rolls.removeFirst() }
-            if tilts.count >= 5 { let a = tilts.sorted(), b = rolls.sorted(), first = roadPitch == nil
-                roadPitch = a[a.count / 2]; seat = b[b.count / 2]; seatN = 1600
-                if first { Log.add(String(format: "tilt from the depth network: %.1f up, %.1f to the side; gravity says %.1f", (roadPitch ?? 0) * 57.3, seat * 57.3, gPitch * 57.3)) }
-                if aimUsed { fs_aim(ctx, roadPitch!, lane.yaw) } else { fs_prior(ctx, roadPitch!) } }
+            if tilts.count >= 5 { let a = tilts.sorted(), b = rolls.sorted(), first = tilts.count == 5
+                seat = max(gRoll - 0.035, min(gRoll + 0.035, b[b.count / 2])); seatN = 1600
+                if first { Log.add(String(format: "tilt from the depth network: %.1f up, %.1f to the side; gravity says %.1f", a[a.count / 2] * 57.3, seat * 57.3, gPitch * 57.3)) }
+            }
         }
         depthMs += (CACurrentMediaTime() - t0) * 1000; depthN += 1
         if depthN == 40 { Log.add(String(format: "depth vision: %.0f ms for a look", depthMs / 40)); depthN = 0; depthMs = 0 }
@@ -785,7 +790,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                     if !aimUsed {
                         var p: Float = 0; let m = fs_level(det, k, h, f, height, &p)
                         if m > 0, abs(p - gPitch) < 0.16 { carLevel.append(p); if carLevel.count > 60 { carLevel.removeFirst() }
-                            if carLevel.count >= 12 { let s = carLevel.sorted(); if s[s.count * 3 / 4] - s[s.count / 4] < 0.05 { let m = s[s.count / 2]; if carPitch == nil { Log.add(String(format: "cars around say %.1f up, gravity %.1f", m * 57.3, gPitch * 57.3)) }; carPitch = m; fs_prior(ctx, m) } } }
+                            if carLevel.count >= 12 { let s = carLevel.sorted(); if s[s.count * 3 / 4] - s[s.count / 4] < 0.05 { let m = s[s.count / 2]; if carPitch == nil { Log.add(String(format: "cars around say %.1f up, gravity %.1f", m * 57.3, gPitch * 57.3)) }; carPitch = m } } }
                     } else if aim.n > 60, highs.count < 400 {
                         var v = [Float](repeating: 0, count: 16); let m = Int(fs_high(det, k, w, h, f, lane.pitch, &v, 16))
                         if m > 0 { highs.append(contentsOf: v.prefix(m)); if highs.count >= 90, highs.count - highAt >= 60 { highAt = highs.count; let s = highs.sorted(), a = min(2.3, max(0.95, s[s.count / 2]))
