@@ -244,7 +244,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         var d = [FSDet](repeating: FSDet(), count: 40)
         let k = Int(v.withUnsafeBufferPointer { fs_decode2($0.baseAddress, n, 1280, 704, 0, oy, fw, oh, 0.25, &d, 40) })
         let all = d.prefix(k); lights = all.filter { $0.k == 6 && $0.p > 0.35 }; lightsAt = t
-        let signs = all.filter { $0.k == 0 && $0.h >= 9 && $0.w >= 6 }.prefix(10)
+        let signs = all.filter { $0.k == 0 && $0.h >= 9 && $0.w >= 6 }.prefix(14)
         let rs: [VNCoreMLRequest] = signs.map { s in
             let q = VNCoreMLRequest(model: readModel); q.imageCropAndScaleOption = .scaleFill
             let m: Float = 0.14, x0 = max(0, (s.x - s.w * (0.5 + m)) / fw), x1 = min(1, (s.x + s.w * (0.5 + m)) / fw), y0 = max(0, (s.y - s.h * (0.5 + m)) / fh), y1 = min(1, (s.y + s.h * (0.5 + m)) / fh)
