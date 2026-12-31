@@ -101,6 +101,21 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
         }
     }
 
+    // MARK: the big ear needs 400 MB. When the phone is short of memory it rests, and it is opened again as soon as somebody taps the microphone
+
+    private var asleep = false
+    func rest() {
+        guard state == "ready", !busy, waiting.isEmpty else { return }
+        q.async { guard !self.asleep else { return }; ear_free(); self.asleep = true; Log.add("own ear rests, now \(Log.memory) MB") }
+    }
+    func rise() { q.async { self.awake() } }
+    private func awake() {
+        guard asleep, let m = Bundle.main.url(forResource: "earmap", withExtension: "bin", subdirectory: "web"), let d = try? Data(contentsOf: m) else { return }
+        let t0 = Date(), ok = d.withUnsafeBytes { ear_load(Self.file("ear.onnx").path, $0.bindMemory(to: UInt8.self).baseAddress!, Int32(d.count), 3) }
+        asleep = false
+        Log.add(ok == 0 ? "own ear: \(String(cString: ear_error()))" : "own ear is back after \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+    }
+
     /// 16 kHz sound from the recording. `turn` tells the recordings apart, so that the answer can be prepared before the page asks for it.
     func hear(_ tape: [AVAudioPCMBuffer], turn: Int, _ done: Heard?) {
         if let c = cache, c.0 == turn { done?(c.1); return }
@@ -109,6 +124,7 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
         guard state == "ready", let w = Cloud.wav(tape) else { flush(Said()); return }
         busy = true
         q.async {
+            self.awake()
             let t0 = Date(), n = (w.count - 44) / 2
             var x = [Float](repeating: 0, count: n)
             w.withUnsafeBytes { p in for i in 0..<n { x[i] = Float(Int16(littleEndian: p.loadUnaligned(fromByteOffset: 44 + i * 2, as: Int16.self))) / 32768 } }

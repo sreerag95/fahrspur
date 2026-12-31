@@ -30,7 +30,7 @@ final class Log: NSObject, MXMetricManagerSubscriber {
         d.set(true, forKey: "running")
         MXMetricManager.shared.add(self)
         let n = NotificationCenter.default
-        n.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { _ in Log.add("MEMORY WARNING, using \(Log.memory) MB") }
+        n.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil) { _ in Log.add("MEMORY WARNING, using \(Log.memory) MB"); DispatchQueue.main.async { Log.onShort?() } }
         n.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: nil) { _ in Log.add("heat level \(ProcessInfo.processInfo.thermalState.rawValue) of 3") }
         n.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in Log.add("in background"); d.set(false, forKey: "running") }
         n.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in Log.add("in foreground"); d.set(true, forKey: "running") }
@@ -42,6 +42,8 @@ final class Log: NSObject, MXMetricManagerSubscriber {
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
     private func add(_ s: String) { write(s) }
+    /// The phone is short of memory: others give back what they do not need just now.
+    static var onShort: (() -> Void)?
     /// The driver's own keys never leave the phone, not even inside an error message.
     static func clean(_ s: String) -> String { s.contains("ey=") ? s.replacingOccurrences(of: "([?&](?:key|apikey|token)=)[^&\\s]+", with: "$1...", options: [.regularExpression, .caseInsensitive]) : s }
 

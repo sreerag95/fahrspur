@@ -15,6 +15,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var onProblem: (() -> Void)?
     // Written on the main thread, read on the camera queue: single numbers only.
     var speed: Double = 0
+    /// Things without a name, found by the depth network. Only on request: they were wrong each time in the drives, and cost a tenth of the power.
+    var wantsDepth = false
     var height: Float = 1.25
     /// While the voice is being made, look less often.
     var calm = false
@@ -314,7 +316,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     /// How much a picture looks along a road: lane lines in its lower middle. Used to choose between street pictures.
     func along(_ g: CGImage, _ done: @escaping (Float) -> Void) {
         q.async {
-            if self.laneModel == nil { let c = MLModelConfiguration(); c.computeUnits = .all; self.laneModel = Self.net("LaneNet", c) }
+            if self.laneModel == nil { let c = MLModelConfiguration(); c.computeUnits = .cpuAndNeuralEngine; self.laneModel = Self.net("LaneNet", c) }
             var n: Float = 0
             if let m = self.laneModel {
                 let r = VNCoreMLRequest(model: m); r.imageCropAndScaleOption = .scaleFill
@@ -623,6 +625,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var flip = false
     /// One look at a part of the picture, `cw` wide from `x0` on, around the height `mid`.
     private func roadUsers(_ model: VNCoreMLModel, _ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ x0: Float, _ cw: Float, _ mid: Float) -> (d: [FSDet], n: Int32)? {
+        let t0 = CACurrentMediaTime(); defer { cost.4 += CACurrentMediaTime() - t0; cost.5 += 1 }
         let fw = Float(w), fh = Float(h), ch = min(fh, cw / 1.75), oy = max(0, min(fh - ch, mid - ch / 2))
         let r = VNCoreMLRequest(model: model)
         r.imageCropAndScaleOption = .scaleFill
@@ -698,7 +701,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         #if targetEnvironment(simulator)
         c.computeUnits = .cpuOnly
         #else
-        c.computeUnits = .all
+        c.computeUnits = .cpuAndNeuralEngine // the graphics chip belongs to the map: with the camera on, the map ran at half its speed in every drive
         #endif
         model = Self.net("RoadNet", c); laneModel = Self.net("LaneNet", c); signModel = Self.net("SignFind", c); readModel = Self.net("SignRead", c); more(c)
     }
@@ -728,6 +731,15 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
     }
     private static let ci = CIContext()
+    /// What each network costs: time and number of looks for lanes, signs and road users. Once a minute it goes into the diary.
+    private var cost = (0.0, 0, 0.0, 0, 0.0, 0), costAt = 0.0
+    private func spent(_ t: Double) {
+        if costAt == 0 || t < costAt { costAt = t; return }
+        guard t - costAt > 60 else { return }
+        let c = cost, ms = { (s: Double, n: Int) in n > 0 ? String(format: "%.0f ms x %.1f a second", s / Double(n) * 1000, Double(n) / (t - self.costAt)) : "none" }
+        Log.add("networks: lanes \(ms(c.0, c.1)), signs \(ms(c.2, c.3)), road users \(ms(c.4, c.5))")
+        cost = (0, 0, 0, 0, 0, 0); costAt = t
+    }
 
     private func look(_ px: CVPixelBuffer, _ f: Float, _ t: Double, _ dt: Float, _ hot: Bool, _ better: CVPixelBuffer? = nil, _ fine: CVPixelBuffer? = nil) {
         let w = Int32(CVPixelBufferGetWidth(px)), h = Int32(CVPixelBufferGetHeight(px))
@@ -749,17 +761,19 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let hand = loose && !still
         let horizon = Float(h) / 2 + f * tan(hand ? livePitch : lane.pitch)
         cq.async { self.horizonAt = horizon }
+        defer { spent(t) }
         let ax = better ?? px, bx = better ?? fine ?? px // bx: every pixel the camera gave, for signs, words and lights far away
         if laneModel != nil {
             if t - tSeg > (hot ? 0.28 : 0.1 * warm) {
                 let d = Float(min(0.5, tSeg == 0 ? 0.1 : t - tSeg)); tSeg = t
+                let t0 = CACurrentMediaTime(); defer { cost.0 += CACurrentMediaTime() - t0; cost.1 += 1 }
                 if let bh = laneMask(px, Int(w), Int(h), horizon + Float(w) * 0.12) {
                     fs_lane(ctx, mask, 640, Int32(bh), 640, f * 640 / Float(w), height, seat, Float(speed), d, &lane)
                 }
             }
         } else { fs_lane(ctx, y, w, h, ys, f, height, seat, Float(speed), dt, &lane) }
 
-        if t - tSign > (hot ? 0.4 : (speed > 20 ? 0.13 : 0.18) * warm) { tSign = t; readSigns(bx, w, h, f, horizon, t) }
+        if t - tSign > (hot ? 0.4 : (speed > 20 ? 0.13 : 0.18) * warm) { tSign = t; let t0 = CACurrentMediaTime(); readSigns(bx, w, h, f, horizon, t); cost.2 += CACurrentMediaTime() - t0; cost.3 += 1 }
         if t - tNet > (hot ? 0.28 : 0.1 * warm), let model {
             tNet = t
             // full width, as high as the network's shape, centred on the horizon
@@ -772,7 +786,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                     let cw = ow * 0.54, town = speed < 17 && w > h, parts: [Float] = still ? [0, ow - cw] : town ? [flip ? 0 : ow - cw] : [(ow - cw) / 2]
                     flip.toggle()
                     for x in parts {
-                        if let c = roadUsers(model, ax, w, h, x, cw, horizon + cw / 1.75 * 0.05) { k = fs_join(&det, k, c.d, c.n, x, x + cw, ow, 140) }
+                        if let c = roadUsers(model, bx, w, h, x, cw, horizon + cw / 1.75 * 0.05) { k = fs_join(&det, k, c.d, c.n, x, x + cw, ow, 140) }
                     }
                 }
                 found.append(Array(det.prefix(Int(k)))); if found.count > 2 { found.removeFirst() }
@@ -800,7 +814,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 var o = [FSObj](repeating: FSObj(), count: 48)
                 let m = fs_track(ctx, det, k, y, ys, uv, us, w, h, f, height, seat, t, &o, 48)
                 objs = Array(o.prefix(Int(m)))
-                if !still, !loose { depthLook(ax, w, h, f, t, hot ? 1.2 : (speed > 22 ? 0.8 : 0.4) * warm) }
+                if !still, !loose, wantsDepth { depthLook(ax, w, h, f, t, hot ? 1.2 : (speed > 22 ? 0.8 : 0.4) * warm) }
                 if night < 0.55, seen.dark < 0.6 { // at night a colour would only be the colour of the lamps
                     for q in objs where (q.k >= 2 && q.k <= 5 && q.k != 3) || q.k == 8 {
                         var b = FSDet(x: q.bx, y: q.by, w: q.bw, h: q.bh, p: q.p, k: q.k)

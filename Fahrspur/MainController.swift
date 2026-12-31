@@ -57,6 +57,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
         eyes.onSee = { [weak self] json in self?.js("window.fsSee&&fsSee(\(json))") }
         eyes.onPlate = { [weak self] t in self?.js("window.fsPlate&&fsPlate(\(t))") }
+        Log.onShort = { [weak self] in OwnEar.shared.rest(); self?.js("window.fsMem&&fsMem()") }
         eyes.onHeight = { [weak self] h in self?.js("window.fsHeight&&fsHeight(\(h))") }
         eyes.onSigns = { [weak self] json in self?.js("window.fsSigns&&fsSigns(\(json))") }
         eyes.onText = { [weak self] json in self?.js("window.fsText&&fsText(\(json))") }
@@ -219,6 +220,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             let c = WKSnapshotConfiguration(); c.snapshotWidth = 320; web.takeSnapshot(with: c) { [weak self] i, _ in self?.photos.record(b["l"] as? [String] ?? [], i) { self?.js("window.__recorded=1") } }
         case "ridePack": if let o = ProcessInfo.processInfo.environment["FS_OUT"] { Keep.shared.pack(Log.shared.file()) { u in for x in u { try? FileManager.default.copyItem(at: x, to: URL(fileURLWithPath: o).appendingPathComponent(x.lastPathComponent)) }; try? "\(u.count)".write(toFile: o + "/packed.txt", atomically: true, encoding: .utf8) } }
         #endif
+        case "depth": eyes.wantsDepth = b["on"] as? Bool ?? false
         case "height": if let h = b["hgt"] as? Double { eyes.height = Float(h) }
         case "locate": place.start()
         case "unlocate": place.stop()
@@ -292,6 +294,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "beep": voice.beep(b["f"] as? Double ?? 880, b["n"] as? Int ?? 1)
         case "listen":
             voice.stop()
+            OwnEar.shared.rise()
             ears.listen(b["names"] as? [String] ?? [])
         case "listenEnd": ears.finish()
         case "gemKey": Cloud.save((b["v"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)); UserDefaults.standard.removeObject(forKey: "gem.models"); cloud.warm()
