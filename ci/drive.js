@@ -1,0 +1,10 @@
+window.__noArea=1;__fs.cfg.sharp='';__fs.cfg.look='';const R={},w=n=>new Promise(r=>setTimeout(r,n)),L=[];const a=[9.0640,50.0880],b=[8.9180,50.1330];
+const j=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a};${b}?steps=true&overview=false&geometries=polyline`)).json();const route=new __fs.Route({routes:[j.routes[0]]},"Hanau",b);let n=0;const P=await __fs.tilePack(route,(i,k)=>n=k);route.attach(P);
+await __fs.Trips.put({id:"t",title:"Hanau",sub:"",from:"Alzenau",fixed:true,dest:b,j:route.j,len:route.len,at:Date.now(),pack:P.raw()});await __fs.open((await __fs.Trips.all())[0]);await w(4000);
+/* a small line of numbers at the very top, to find each moment in the film again */
+const D=document.createElement('div');D.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:999;font:700 13px/18px ui-monospace,monospace;background:#000;color:#0f0;padding:0 6px;white-space:pre;pointer-events:none';document.body.append(D);
+let fr=0,last=0,note='',gap=[];const t0=performance.now();
+const hook=()=>{const m=M3.map;if(!m||m.__h)return;m.__h=1;m.on('render',()=>{fr++;const q=performance.now(),g=q-last;last=q;if(g>120)gap.push([Math.round(q-t0),Math.round(g)]);const C=M3.G.city,c=m.getCanvas(),k=[M3.G.rich?'3D':'flat',c.width+'x'+c.height,'st'+(M3.G.step||0),M3.G.slow?'slow':'',C&&C.xy?Math.round(C.xy[0])+','+Math.round(C.xy[1]):'',C?.job?'job':'',M3.isAir?'air':''].join(' ');if(k!==note){note=k;L.push([Math.round(q-t0),Math.round(__fs.getS()?.s||0),k])}D.textContent=(q-t0|0)+' f'+fr+' s'+(__fs.getS()?.s||0).toFixed(1)+' '+k})};
+setInterval(hook,200);document.getElementById("sim").click();webkit.messageHandlers.fs.postMessage({a:'simReady'});
+for(const[t,s,h]of[[75,-1,''],[45,route.len-1500,''],[40,route.len*.5,''],[40,420,'2026-12-28T19:30:00Z']]){if(h){window.__clock=Date.parse(h);__fs.getS().liAt=0}if(s>=0)__fs.setS(s);L.push([Math.round(performance.now()-t0),'part',s]);await w(t*1000)}
+R.list=L;R.gaps=gap;R.frames=fr;R.err=window.__err;R.bad=M3.G.bad;return JSON.stringify(R)

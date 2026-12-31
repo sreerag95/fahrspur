@@ -1,0 +1,20 @@
+name: Film a simulated drive
+on: { push: { branches: [filmdrive] } }
+permissions: { contents: write, actions: read }
+jobs:
+  film:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: sim, run-id: 52890628444, github-token: "${{ github.token }}" }
+      - run: mkdir -p sim/Build/Products && tar xzf sim.tgz -C sim/Build/Products
+      - timeout-minutes: 18
+        run: |
+          nohup bash ci/drive.sh > run.txt 2>&1 < /dev/null & P=$!; for i in $(seq 1 100); do kill -0 $P 2>/dev/null || break; sleep 10; done; pkill -9 -f ci/drive.sh || true; pkill -9 simctl || true; cat run.txt
+      - if: always()
+        timeout-minutes: 6
+        run: |
+          cp run.txt shots/ || true; cd shots; rm -f *.zip; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b test-film && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm film
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-film
