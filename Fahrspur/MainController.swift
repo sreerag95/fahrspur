@@ -111,6 +111,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         if let e = Errand.take() { js("window.fsErrand&&fsErrand(\(e))") }
     }
     private func js(_ s: String) {
+        if s.hasPrefix("window.fsSee") || s.hasPrefix("window.fsSigns") || s.hasPrefix("window.__geo") || s.hasPrefix("window.fsPlate") || s.hasPrefix("window.fsText") || s.hasPrefix("window.fsBump") || s.hasPrefix("window.fsHeight") || s.hasPrefix("window.fsHeat") || s.hasPrefix("window.fsCall") { Keep.shared.box(s) }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.loaded else { return }
             self.web.evaluateJavaScript(s, completionHandler: nil)
@@ -205,6 +206,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
                 self.js("window.fsPacked&&fsPacked(\(u.count))")
                 if !u.isEmpty { self.sheet(u) }
             }
+        case "box": if let t = b["t"] as? String { Keep.shared.box(t) }
         case "rideWipe": Keep.shared.wipe()
         case "rideCount": Keep.shared.count { [weak self] r, p, c, mb in self?.js("window.fsRides&&fsRides(\(r),\(p),\(c),\(mb))") }
         #if targetEnvironment(simulator)

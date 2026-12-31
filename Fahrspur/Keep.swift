@@ -26,10 +26,10 @@ final class Keep {
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd_HH-mm-ss"
             let d = self.root.appendingPathComponent("ride_" + f.string(from: Date()))
             guard (try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)) != nil else { return }
-            self.dir = d; self.n = 0; self.clips = 0; self.bytes = 0; self.ring = []; self.cuts = []; self.tRing = 0; self.t0 = Date(); self.on = true; Log.add("keeping moments of this drive")
+            self.dir = d; self.n = 0; self.clips = 0; self.bytes = 0; self.ring = []; self.cuts = []; self.tRing = 0; self.t0 = Date(); self.packed = Data(); self.boxBytes = 0; self.seeAt = -1; self.on = true; Log.add("keeping moments of this drive")
         }
     }
-    func end() { q.async { for c in self.cuts { self.cut(c) }; self.cuts = []; if self.on { Log.add("kept \(self.n) moments, \(self.clips) clips, \(self.bytes / 1000) kB") }; self.on = false; self.ring = []
+    func end() { q.async { for c in self.cuts { self.cut(c) }; self.cuts = []; self.flush(); if self.on { Log.add("kept \(self.n) moments, \(self.clips) clips, \(self.bytes / 1000) kB, sensors \(self.boxBytes / 1000) kB") }; self.on = false; self.ring = []
         if let d = self.dir, self.n == 0, self.clips == 0 { try? FileManager.default.removeItem(at: d) }
         self.dir = nil } }
 
@@ -65,9 +65,30 @@ final class Keep {
     }
     private var ms = 0.0, fed = 0
 
+    // The numbers that the networks and the GPS gave during the drive, without pictures and without sound. With them the same drive can be driven
+    // again on a desk, to see where the app was wrong. Written in small packed pieces: four bytes length, then the piece.
+    private var packed = Data(), boxBytes = 0, seeAt = -1.0
+    static let boxLimit = 30_000_000
+    func box(_ s: String) {
+        guard on else { return }
+        let t = Date().timeIntervalSince(t0)
+        q.async {
+            if s.hasPrefix("window.fsSee") { if t - self.seeAt < 0.18 { return }; self.seeAt = t }
+            self.packed.append(Data("\(Int(t * 1000)) \(s)\n".utf8))
+            if self.packed.count > 240_000 { self.flush() }
+        }
+    }
+    private func flush() {
+        defer { packed = Data() }
+        guard let dir, !packed.isEmpty, boxBytes < Self.boxLimit, let z = try? (packed as NSData).compressed(using: .zlib) as Data else { return }
+        var n = UInt32(z.count).littleEndian; let d = Data(bytes: &n, count: 4) + z, u = dir.appendingPathComponent("sensors.bin")
+        if let h = try? FileHandle(forWritingTo: u) { _ = try? h.seekToEnd(); try? h.write(contentsOf: d); try? h.close() } else { try? d.write(to: u) }
+        boxBytes += d.count
+    }
+
     /// Five small pictures a second for the clips. Called from the camera queue; busy times are skipped.
-    func feed(_ px: CVPixelBuffer, _ o: [FSDet], _ t: Double) {
-        guard on, ready, t - tRing > 0.19 else { return }
+    func feed(_ px: CVPixelBuffer, _ o: [FSDet], _ t: Double, _ gap: Double = 0.19) {
+        guard on, ready, t - tRing > gap else { return }
         tRing = t; ready = false
         q.async {
             autoreleasepool {
@@ -111,7 +132,7 @@ final class Keep {
     private func cut(_ c: (Double, String)) {
         guard let dir, bytes < Self.rideLimit else { Log.add("no clip: full"); return }
         let f = ring.filter { $0.0 > c.0 - 10.5 && $0.0 < c.0 + 5.5 }
-        guard f.count > 8, let one = UIImage(data: f[0].1)?.cgImage else { Log.add("no clip: only \(f.count) pictures of \(ring.count)"); return }
+        guard f.count > 6, let one = UIImage(data: f[0].1)?.cgImage else { Log.add("no clip: only \(f.count) pictures of \(ring.count)"); return }
         let w = one.width / 2 * 2, h = one.height / 2 * 2, u = dir.appendingPathComponent("\(c.1)_clip.mp4")
         guard let wr = try? AVAssetWriter(outputURL: u, fileType: .mp4) else { Log.add("no clip: no writer"); return }
         let inp = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_300_000]])

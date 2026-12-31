@@ -836,7 +836,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             s += " road [\(road)] things " + things.joined(separator: " ")
             for x in a { Keep.shared.moment(px, hidden, t, why: x.why, info: x.info, see: s, over: x.over, clip: x.clip) }
         }
-        if still ? recording : !hot { Keep.shared.feed(px, hidden, t) }
+        if still ? recording : ProcessInfo.processInfo.thermalState != .critical { Keep.shared.feed(px, hidden, t, hot ? 0.45 : 0.19) } // a warm phone keeps fewer pictures, but not none
         if t - tSend > 0.06 { tSend = t; send(w, h, f, CACurrentMediaTime() - t) }
     }
 
@@ -918,6 +918,12 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if let i2 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "sign.png"))?.cgImage {
             CIContext().render(CIImage(cgImage: i2), to: px)
             for i in 20...24 { tNet = 0; tSeg = 0; tSign = 0; look(px, 1100, Double(i) * 0.1, 0.1, false) }
+        }
+        if let i6 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "plate.png"))?.cgImage {
+            var read = [String](), found = ""; let old = onPlate; onPlate = { t in read.append(t) }; onSigns = { found = $0 }
+            CIContext().render(CIImage(cgImage: i6), to: px); let hz = lane.pitch
+            for i in 30...36 { tSign = 0; tPlate = 0; readSigns(px, Int32(cg.width), Int32(cg.height), 1100, Float(cg.height) * 0.6, Double(i)); Thread.sleep(forTimeInterval: 0.7) }
+            Log.add("test: PLATES \(read.count) \(read.last ?? "nothing") hz \(hz) \(found.prefix(300))"); onPlate = old
         }
         onSee = nil; onSigns = nil
         var fog = ""
