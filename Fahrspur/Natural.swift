@@ -121,11 +121,11 @@ final class Natural {
         if let d = kept[key] { return d }
         var out: [Float] = [], last = "", sure = true
         // without the recorded opening words this way is not possible
-        for p in pieces where p[0] == "c" || p[0] == "d" { if Self.said(p[0] + " " + p[1]) == nil { return nil } }
+        for p in pieces where p[0] == "c" || p[0] == "d" { if Self.said("c " + p[1]) == nil { return nil } }
         for p in pieces {
             var x: [Float]
             switch p[0] {
-            case "c", "d": x = Self.said(p[0] + " " + p[1]) ?? []
+            case "c", "d": x = Self.said("c " + p[1]) ?? []
             case "n":
                 guard let (y, ok) = nameSound(p, urgent) else { return nil }
                 x = y; if !ok { sure = false }
