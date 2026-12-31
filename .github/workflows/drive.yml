@@ -10,11 +10,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: sim, run-id: 52890628444, github-token: "${{ github.token }}" }
       - run: mkdir -p sim/Build/Products && tar xzf sim.tgz -C sim/Build/Products
+      - run: (HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 nohup brew install ffmpeg > /tmp/brew.txt 2>&1 &)
       - timeout-minutes: 18
         run: |
           nohup bash ci/drive.sh > run.txt 2>&1 < /dev/null & P=$!; for i in $(seq 1 100); do kill -0 $P 2>/dev/null || break; sleep 10; done; pkill -9 -f ci/drive.sh || true; pkill -9 simctl || true; cat run.txt
       - if: always()
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: |
-          cp run.txt shots/ || true; cd shots; rm -f *.zip *.wav card-* clear.png nightvision.png speech.txt eyes.txt; [ -f drive.mp4 ] && split -b 45m drive.mp4 drive.mp4. && rm drive.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b ${{ github.ref_name }}-out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm film
+          cp run.txt shots/ || true; cd shots; rm -f *.zip *.wav card-* clear.png nightvision.png speech.txt eyes.txt; which ffmpeg || tail -3 /tmp/brew.txt; if which ffmpeg; then ffmpeg -v error -i drive.mp4 -fps_mode passthrough -vf scale=604:-2 -c:v libx264 -crf 19 -preset veryfast -pix_fmt yuv420p s.mp4; else perl -e 'alarm 400; exec @ARGV' avconvert -p Preset1280x720 -s drive.mp4 -o s.mp4 --replace; fi; mv s.mp4 drive.mp4; ls -la; [ -f drive.mp4 ] && split -b 45m drive.mp4 drive.mp4. && rm drive.mp4; ls -la; git init -q . && git config http.postBuffer 157286400 && git checkout -q -b ${{ github.ref_name }}-out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm film
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ github.ref_name }}-out
