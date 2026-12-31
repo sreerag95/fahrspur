@@ -142,6 +142,7 @@ final class Natural {
         out += [Float](repeating: 0, count: 2200)
         let d = Self.pack(out, 44100)
         if sure { keep(key, d) }
+        Log.add(String(format: "put together from %d pieces, %.1f s%@", pieces.count, Double(out.count) / 44100, urgent ? "" : ", ahead"))
         return d
     }
 
