@@ -1,0 +1,185 @@
+12-31 10:07:54.582 ======== start, version 7.2, arm64, iOS 26.2
+12-31 10:07:55.136 in foreground
+12-31 10:08:02.182 new ear de-DE: loading
+12-31 10:08:09.328 test: card pictures made
+12-31 10:08:09.364 own ear: wait
+12-31 10:08:10.964 test: models ready
+12-31 10:08:12.004 own ear: loading
+12-31 10:08:13.709 page: map starts before all pieces are there
+12-31 10:08:13.709 page: map ready
+12-31 10:08:13.745 page: place list 45867
+12-31 10:08:17.058 depth vision ready
+12-31 10:08:20.323 cars around say 2.7 up, gravity 0.0
+12-31 10:08:20.509 page: places around 96
+12-31 10:08:22.103 test: road done, depth: horizon 411, roll -0.010, road fits 1.00, 1028,445 is 19.1 m; 893,454 is 15.7 m; 789,421 is 0.0 m
+12-31 10:08:24.608 memory 214 MB, heat 0, battery -100%
+12-31 10:08:28.310 words, exact: 0.7 s, 1 lines
+12-31 10:08:28.334 words, quick: 745 ms, 1 lines
+12-31 10:08:29.091 test: PLATES 1 after 2 s {x:904,y:345,w:96,h:50,t:"22 - 6h"} hz 0.047000002 {w:1280,h:720,f:1100.000,s:[{x:905.797,y:269.184,w:90.558,h:90.823,p:0.945,k:89,q:0.962},{x:904.953,y:345.098,w:96.022,h:50.551,p:0.911,k:145,q:0.971}]}
+12-31 10:08:30.068 night vision ready
+12-31 10:08:31.442 test: fog done
+12-31 10:08:31.560 test: new models ready
+12-31 10:08:32.749 test: words {w:1280,h:720,t:[["Würzburg",494,137,192,43,1.00],["Hanau A 45",520,199,240,37,1.00]]}
+12-31 10:08:33.072 test: arrows [] in 17 ms
+LIGHTS 00 41 32 02 22 12 41 61 10 00 40 12 02 03 40 13 02 13 00 00 40 00 12 12
+ARROWS 3 1 5 2 3 0 2 4 0 6 3 2 3 5 2 0 0 2 2 1 0 6 0 2 5 5 3
+12-31 10:08:33.072 test: eyes done
+12-31 10:08:38.855 page: offline map 100 km, from 0
+12-31 10:08:42.624 page: streets and addresses around 3755
+12-31 10:08:42.747 own ear: opening
+12-31 10:08:46.337 made 5.4 s of speech in 12.94 s, 6 steps
+12-31 10:08:49.339 page: places around 1544 in 10534 ms
+12-31 10:08:49.481 own ear: open after 6733 ms, second ear true
+12-31 10:08:49.481 own ear: ready
+12-31 10:08:53.943 made 1.9 s of speech in 7.60 s, 5 steps
+12-31 10:08:54.624 memory 935 MB, heat 0, battery -100%
+12-31 10:09:01.771 new ear de-DE: ready
+12-31 10:09:06.872 made 2.4 s of speech in 12.93 s, 5 steps
+12-31 10:09:13.992 made 3.4 s of speech in 7.12 s, 5 steps
+12-31 10:09:14.270 siren heard 61
+12-31 10:09:15.003 test: speech done
+12-31 10:09:17.759 page: speed limits from the map 85 % 579 ms
+12-31 10:09:20.160 page: voice for the trip 45 sentences
+12-31 10:09:20.160 page: trip prepared Hanau 0 of 14 by Gemini
+12-31 10:09:20.278 page: trip prepared Hanau 0 of 14 by Gemini
+12-31 10:09:20.283 page: trip prepared Hanau 0 of 14 by Gemini
+12-31 10:09:20.375 page: aerial photo Hessen 359 KB
+12-31 10:09:20.512 page: trip prepared Hanau 0 of 14 by Gemini
+12-31 10:09:21.214 page: settings {"view":"road","look":"","scr":"dark","air":"1","mute":false,"hgt":1.1}
+12-31 10:09:21.215 page: drive starts (simulated) 17 km
+12-31 10:09:21.311 page: scene model needs iOS 27
+12-31 10:09:22.548 sound mode 1: without microphone, 934 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+12-31 10:09:23.189 card: shown
+12-31 10:09:24.639 memory 925 MB, heat 0, battery -100%
+12-31 10:09:33.427 made 4.8 s of speech in 13.05 s, 8 steps, ahead
+12-31 10:09:35.726 page: the map on the screen looks empty 1 238,240,238,255 simple 
+12-31 10:09:37.156 page: aerial photo Bayern 256 KB
+12-31 10:09:37.307 page: aerial photo Bayern 233 KB
+12-31 10:09:43.434 page: aerial photo Bayern 236 KB
+12-31 10:09:48.800 made 4.2 s of speech in 15.36 s, 8 steps, ahead
+12-31 10:09:54.654 memory 927 MB, heat 0, battery -100%
+12-31 10:10:07.162 made 6.6 s of speech in 18.36 s, 8 steps, ahead
+12-31 10:10:09.603 page: aerial photo Hessen 324 KB
+12-31 10:10:10.738 page: aerial photo Hessen 280 KB
+12-31 10:10:10.950 page: aerial photo Hessen 245 KB
+12-31 10:10:11.378 page: aerial photo Hessen 259 KB
+12-31 10:10:11.919 page: aerial photo Hessen 254 KB
+12-31 10:10:13.218 page: aerial photo Hessen 252 KB
+12-31 10:10:13.705 page: aerial photo Hessen 421 KB
+12-31 10:10:14.167 page: aerial photo Hessen 261 KB
+12-31 10:10:14.241 page: aerial photo Hessen 271 KB
+12-31 10:10:14.762 page: aerial photo Hessen 264 KB
+12-31 10:10:14.919 page: aerial photos kept 13
+12-31 10:10:14.956 page: too fast 38 in 30 map
+12-31 10:10:15.436 page: says: Too fast. The limit is 30.
+12-31 10:10:17.117 page: graphics rich 64 ms {"roads":130,"houses":15996,"trees":416,"bushes":20,"lamps":102,"real":0} longest steps {"town":60,"things":13855,"bake":375,"around":1,"photo":277,"mirror":4097,"ground":16515,"list":2,"leaves":3,"shape":0}
+12-31 10:10:19.539 made 3.5 s of speech in 12.37 s, 8 steps, ahead
+12-31 10:10:22.392 page: picture smaller, so that it runs smoothly, step 1 53 ms
+12-31 10:10:24.668 memory 949 MB, heat 0, battery -100%
+12-31 10:10:25.973 made 3.6 s of speech in 6.31 s, 8 steps, ahead
+12-31 10:10:31.492 made 5.3 s of speech in 5.52 s, 8 steps, ahead
+12-31 10:10:34.450 page: picture smaller, so that it runs smoothly, step 2 48 ms
+12-31 10:10:40.403 made 5.2 s of speech in 8.91 s, 8 steps, ahead
+12-31 10:10:48.007 made 3.2 s of speech in 7.60 s, 8 steps, ahead
+12-31 10:10:54.685 memory 989 MB, heat 0, battery -100%
+12-31 10:10:57.233 made 5.0 s of speech in 9.22 s, 8 steps, ahead
+12-31 10:10:58.272 page: picture smaller, so that it runs smoothly, step 3 49 ms
+12-31 10:11:04.210 page: says: School ahead. Watch for children.
+12-31 10:11:05.978 made 4.7 s of speech in 8.74 s, 8 steps, ahead
+12-31 10:11:06.105 voice starts 1880 ms after it was asked, 0.8 s
+12-31 10:11:08.878 made 1.7 s of speech in 2.76 s, 8 steps, ahead
+12-31 10:11:12.604 made 3.5 s of speech in 3.72 s, 8 steps, ahead
+12-31 10:11:17.363 page: graphics rich 51 ms {"roads":121,"houses":58639,"trees":436,"bushes":147,"lamps":82,"real":809} longest steps {"town":366,"bake":138,"around":1,"photo":11,"mirror":1,"ground":431,"things":5,"shape":0,"list":0,"leaves":0}
+12-31 10:11:20.440 made 3.1 s of speech in 7.83 s, 8 steps, ahead
+12-31 10:11:22.514 page: says: In 150 metres, at the roundabout, take the second exit
+12-31 10:11:23.533 page: preview roundabout 117 m 0 wrong ones before
+12-31 10:11:24.696 memory 993 MB, heat 0, battery -100%
+12-31 10:11:25.847 page: say now 48
+12-31 10:11:25.850 page: says: At the roundabout, take the second exit
+12-31 10:11:26.554 made 3.6 s of speech in 6.11 s, 8 steps, ahead
+12-31 10:11:26.586 voice starts 734 ms after it was asked, 2.4 s
+12-31 10:11:28.930 page: says: Signal right and take this exit
+12-31 10:11:32.362 made 5.0 s of speech in 5.77 s, 8 steps, ahead
+12-31 10:11:32.381 voice starts 3441 ms after it was asked, 1.8 s
+12-31 10:11:32.690 page: satellite map kept 236 of 236
+12-31 10:11:36.340 made 4.7 s of speech in 3.95 s, 8 steps, ahead
+12-31 10:11:40.068 made 3.2 s of speech in 3.73 s, 8 steps, ahead
+12-31 10:11:42.895 page: preview roundabout 419 m 0 wrong ones before
+12-31 10:11:45.597 made 4.8 s of speech in 5.53 s, 8 steps, ahead
+12-31 10:11:47.110 page: says: In 150 metres, at the roundabout, take the second exit towards A 45
+12-31 10:11:48.613 page: say now 48
+12-31 10:11:48.613 page: says: At the roundabout, take the second exit towards A 45
+12-31 10:11:50.650 page: says: Signal right and take this exit
+12-31 10:11:51.400 made 4.5 s of speech in 5.80 s, 8 steps, ahead
+12-31 10:11:51.426 voice starts 774 ms after it was asked, 1.8 s
+12-31 10:11:54.688 made 3.3 s of speech in 3.25 s, 8 steps, ahead
+12-31 10:11:54.711 memory 998 MB, heat 0, battery -100%
+12-31 10:11:55.699 page: says: In 90 metres, merge left onto A 45
+12-31 10:11:56.122 page: say now 57
+12-31 10:11:56.122 page: says: Merge left onto A 45
+12-31 10:11:59.473 made 3.9 s of speech in 4.78 s, 8 steps, ahead
+12-31 10:11:59.500 voice starts 3377 ms after it was asked, 1.7 s
+12-31 10:12:04.391 made 4.1 s of speech in 4.89 s, 8 steps, ahead
+12-31 10:12:05.511 page: preview lane 442 m 0 wrong ones before
+12-31 10:12:10.805 page: says: In 230 metres, take the exit towards A 66, Frankfurt, Hanau. Use the right lane
+12-31 10:12:10.805 page: preview off ramp 230 m 0 wrong ones before
+12-31 10:12:11.507 made 4.8 s of speech in 7.11 s, 8 steps, ahead
+12-31 10:12:16.536 page: say now 136
+12-31 10:12:16.536 page: says: Take the exit towards A 66, Frankfurt, Hanau
+12-31 10:12:19.410 page: graphics rich 52 ms {"roads":54,"houses":2789,"trees":5981,"bushes":4,"lamps":0,"real":46} longest steps {"town":697,"bake":66,"around":2,"photo":93,"mirror":1,"ground":30,"things":769,"list":4,"leaves":8,"shape":0}
+12-31 10:12:19.736 page: says: In 230 metres, keep left towards A 66, Frankfurt, Hanau. Use the two left lanes
+12-31 10:12:20.063 page: preview fork 230 m 0 wrong ones before
+12-31 10:12:20.177 made 5.9 s of speech in 8.67 s, 5 steps
+12-31 10:12:24.726 memory 1003 MB, heat 0, battery -100%
+12-31 10:12:25.976 made 5.7 s of speech in 5.80 s, 5 steps
+12-31 10:12:25.988 voice starts 6250 ms after it was asked, 5.7 s
+12-31 10:12:26.689 page: say now 130
+12-31 10:12:26.689 page: says: Keep left towards A 66, Frankfurt, Hanau
+12-31 10:12:28.738 page: says: In 230 metres, merge left onto A 66
+12-31 10:12:31.311 made 5.2 s of speech in 5.32 s, 8 steps, ahead
+12-31 10:12:31.340 voice starts 2602 ms after it was asked, 4.2 s
+12-31 10:12:35.734 page: say now 95
+12-31 10:12:35.735 page: says: Merge left onto A 66
+12-31 10:12:37.842 page: preview off ramp 230 m 0 wrong ones before
+12-31 10:12:37.933 made 5.2 s of speech in 6.58 s, 8 steps, ahead
+12-31 10:12:41.855 page: says: In 170 metres, take the exit towards Hanau-Stadtmitte, Hanau-Nord. Use the right lane
+12-31 10:12:43.811 page: say now 122
+12-31 10:12:43.811 page: says: Take the exit towards Hanau-Stadtmitte, Hanau-Nord
+12-31 10:12:44.511 made 3.5 s of speech in 6.58 s, 8 steps, ahead
+12-31 10:12:44.523 voice starts 711 ms after it was asked, 3.6 s
+12-31 10:12:46.786 page: says: In 90 metres, keep left towards Hanau-Stadtmitte, Hanau-Nord
+12-31 10:12:49.939 page: say now 59
+12-31 10:12:49.939 page: says: Keep left towards Hanau-Stadtmitte, Hanau-Nord
+12-31 10:12:50.134 made 5.2 s of speech in 5.60 s, 8 steps, ahead
+12-31 10:12:50.146 voice starts 206 ms after it was asked, 3.2 s
+12-31 10:12:54.743 memory 998 MB, heat 0, battery -100%
+12-31 10:12:57.036 made 5.7 s of speech in 6.88 s, 8 steps, ahead
+12-31 10:13:03.222 made 4.9 s of speech in 6.18 s, 8 steps, ahead
+12-31 10:13:04.615 made 0.8 s of speech in 1.39 s, 8 steps, ahead
+12-31 10:13:06.645 page: says: In 200 metres, keep right towards Hanau-Stadtmitte, Hanau-Nord. Use the right lane
+12-31 10:13:07.044 made 1.7 s of speech in 2.43 s, 8 steps, ahead
+12-31 10:13:07.056 voice starts 409 ms after it was asked, 4.8 s
+12-31 10:13:08.127 made 0.8 s of speech in 1.07 s, 8 steps, ahead
+12-31 10:13:08.746 new ear en-IN: loading
+12-31 10:13:09.510 made 2.0 s of speech in 1.38 s, 8 steps, ahead
+12-31 10:13:10.815 page: preview fork 144 m 0 wrong ones before
+12-31 10:13:10.888 made 2.0 s of speech in 1.38 s, 8 steps, ahead
+12-31 10:13:15.419 made 4.2 s of speech in 4.53 s, 8 steps, ahead
+12-31 10:13:17.429 page: say now 59
+12-31 10:13:17.429 page: says: Keep right towards Hanau-Stadtmitte, Hanau-Nord
+12-31 10:13:22.616 page: graphics rich 40 ms {"roads":133,"houses":2841,"trees":4025,"bushes":75,"lamps":0,"real":52} longest steps {"town":77,"bake":85,"around":3,"photo":40,"mirror":1,"ground":110,"things":17,"shape":0,"list":0,"leaves":0}
+12-31 10:13:22.766 made 6.4 s of speech in 7.35 s, 8 steps, ahead
+12-31 10:13:22.780 voice starts 5349 ms after it was asked, 3.3 s
+12-31 10:13:24.761 memory 1003 MB, heat 0, battery -100%
+12-31 10:13:28.248 made 3.7 s of speech in 5.46 s, 8 steps, ahead
+12-31 10:13:31.972 made 2.5 s of speech in 3.72 s, 8 steps, ahead
+12-31 10:13:32.024 page: says: In 200 metres, merge left
+12-31 10:13:35.928 made 4.7 s of speech in 3.95 s, 8 steps, ahead
+12-31 10:13:35.940 voice starts 3913 ms after it was asked, 1.7 s
+12-31 10:13:38.651 made 1.7 s of speech in 2.70 s, 8 steps, ahead
+12-31 10:13:42.763 made 3.7 s of speech in 4.11 s, 8 steps, ahead
+12-31 10:13:44.199 page: say now 58
+12-31 10:13:44.200 page: says: Merge left
+12-31 10:13:45.608 made 1.9 s of speech in 2.84 s, 8 steps, ahead
+12-31 10:13:45.618 voice starts 1418 ms after it was asked, 0.8 s
+12-31 10:13:50.082 page: preview lane 148 m 0 wrong ones before
