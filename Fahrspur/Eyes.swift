@@ -232,6 +232,16 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     /// Finds signs and traffic lights, then reads each sign from its own close-up.
+    private var boards = [FSDet]()
+    /// Two signs one above the other look like a signal from far away: where a sign was found, there is none.
+    private static func board(_ l: FSDet, _ s: [FSDet]) -> Bool {
+        var a: Float = 0
+        for b in s {
+            let w = min(l.x + l.w / 2, b.x + b.w / 2) - max(l.x - l.w / 2, b.x - b.w / 2), h = min(l.y + l.h / 2, b.y + b.h / 2) - max(l.y - l.h / 2, b.y - b.h / 2)
+            if w > 0, h > 0 { a += w * h }
+        }
+        return a > l.w * l.h * 0.35
+    }
     private func readSigns(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ horizon: Float, _ t: Double) {
         guard let signModel, let readModel else { return }
         let fw = Float(w), fh = Float(h), oh = min(fh, fw * 0.55), oy = max(0, min(fh - oh, horizon - oh * 0.62))
@@ -243,7 +253,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let n = a.shape[2].int32Value, v = MLShapedArray<Float>(converting: a).scalars
         var d = [FSDet](repeating: FSDet(), count: 40)
         let k = Int(v.withUnsafeBufferPointer { fs_decode2($0.baseAddress, n, 1280, 704, 0, oy, fw, oh, 0.25, &d, 40) })
-        let all = d.prefix(k); lights = all.filter { $0.k == 6 && $0.p > 0.35 }; lightsAt = t
+        let all = d.prefix(k); boards = all.filter { $0.k == 0 && $0.p > 0.45 }; lights = all.filter { $0.k == 6 && $0.p > 0.35 && !Self.board($0, boards) }; lightsAt = t
         let signs = all.filter { $0.k == 0 && $0.h >= 9 && $0.w >= 6 }.prefix(14)
         let rs: [VNCoreMLRequest] = signs.map { s in
             let q = VNCoreMLRequest(model: readModel); q.imageCropAndScaleOption = .scaleFill
@@ -791,7 +801,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 }
                 found.append(Array(det.prefix(Int(k)))); if found.count > 2 { found.removeFirst() }
                 if signModel != nil, t - lightsAt < 0.5 { // both networks look for signals: each sees some that the other one misses
-                    let mine = det.prefix(Int(k)), more = lights.filter { l in !mine.contains { $0.k == 6 && abs($0.x - l.x) < max($0.w, l.w) * 0.8 && abs($0.y - l.y) < max($0.h, l.h) * 0.6 } }
+                    let mine = det.prefix(Int(k)).filter { $0.k != 6 || !Self.board($0, boards) }, more = lights.filter { l in !mine.contains { $0.k == 6 && abs($0.x - l.x) < max($0.w, l.w) * 0.8 && abs($0.y - l.y) < max($0.h, l.h) * 0.6 } }
                     let keep = mine + more
                     k = Int32(min(140, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
                 }
