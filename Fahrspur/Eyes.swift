@@ -53,7 +53,6 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var readModel: VNCoreMLModel?
     private var lightModel: VNCoreMLModel?, arrowModel: MLModel?
     private var tLight = 0.0, tArrow = 0.0, painted = "", tText = 0.0
-    private let tq = DispatchQueue(label: "signs with words", qos: .utility)
     private var reading = false, readSince = Date(), readHung = 0
     /// The next camera picture, small enough for the language model. Set on the main thread, answered there.
     private var snaps = [(CGImage?) -> Void]()
@@ -200,22 +199,20 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
     /// Reads the words on signs above the horizon, for comparing with the names on the route.
     private func readText(_ px: CVPixelBuffer, _ horizon: Float) {
-        if reading { if Date().timeIntervalSince(readSince) > 25, readHung < 3 { readHung += 1; reading = false; Log.add("reading signs was stuck, tries again") }; return }
+        if reading { if Date().timeIntervalSince(readSince) > 12, readHung < 3 { readHung += 1; reading = false; Log.add("reading words does not answer") }; return }
+        let w = CGFloat(CVPixelBufferGetWidth(px)), h = CGFloat(CVPixelBufferGetHeight(px)), low = min(h, max(h * 0.2, CGFloat(horizon) + h * 0.05)).rounded(), nm = names
+        // a picture of its own, so that the camera gets its memory back at once
+        guard let g = Self.ci.createCGImage(CIImage(cvPixelBuffer: px), from: CGRect(x: 0, y: h - low, width: w, height: low)) else { return }
         reading = true; readSince = Date()
-        let w = CGFloat(CVPixelBufferGetWidth(px)), h = CGFloat(CVPixelBufferGetHeight(px)), low = min(h, max(h * 0.2, CGFloat(horizon) + h * 0.05)), nm = names
-        let work = {
-            let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = ["de-DE"]; r.usesLanguageCorrection = false; r.customWords = nm; r.minimumTextHeight = 0.014
-            let box = Self.inside(CGRect(x: 0, y: 1 - low / h, width: 1, height: low / h)); r.regionOfInterest = box
-            try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
-            let t: [String] = (r.results ?? []).prefix(40).compactMap { o in
-                guard let c = o.topCandidates(1).first, c.confidence > 0.29, c.string.count > 1 else { return nil }
-                let b = o.boundingBox, x = (box.minX + b.midX * box.width) * w, y = (1 - (box.minY + b.midY * box.height)) * h
-                return String(format: "[%@,%.0f,%.0f,%.0f,%.0f,%.2f]", quote(c.string), x, y, b.width * box.width * w, b.height * box.height * h, c.confidence)
+        Words.shared.read(g, nm, small: Float(0.014 * h / low)) { l, _ in
+            let t: [String] = l.prefix(40).compactMap { o in
+                guard o.sure > 0.29, o.text.count > 1 else { return nil }
+                let b = o.box
+                return String(format: "[%@,%.0f,%.0f,%.0f,%.0f,%.2f]", quote(o.text), b.midX * w, (1 - b.midY) * low, b.width * w, b.height * low, o.sure)
             }
             self.onText?("{w:\(Int(w)),h:\(Int(h)),t:[\(t.joined(separator: ","))]}")
             self.q.async { self.reading = false }
         }
-        tq.async(execute: work)
     }
 
     /// Vision refuses areas that reach outside the picture, even by a rounding error.
@@ -273,13 +270,11 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         // small letters are read much better when they are enlarged first
         let i = CIImage(cvPixelBuffer: px), e = i.extent, c = CGRect(x: box.minX * e.width, y: box.minY * e.height, width: box.width * e.width, height: box.height * e.height).integral, k = min(6, max(1, 220 / max(8, c.height)))
         let g = Self.ci.createCGImage(i.cropped(to: c).applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": k, "inputAspectRatio": 1]), from: CGRect(x: c.minX * k, y: c.minY * k, width: c.width * k, height: c.height * k).integral)
-        tq.async {
-            defer { self.q.async { self.plating = false } }
-            guard let g else { return }
-            let r = VNRecognizeTextRequest(); r.recognitionLevel = .accurate; r.recognitionLanguages = ["de-DE"]; r.usesLanguageCorrection = false
-            r.customWords = ["Anlieger", "frei", "Anwohner", "Bewohner", "werktags", "Mo-Fr", "bei", "Nässe", "Schule", "Lkw", "Busse", "Linienverkehr", "Radfahrer", "Lieferverkehr", "Land- u. forstw. Verkehr", "Uhr", "km", "Staugefahr", "Straßenschäden", "Rollsplitt", "Lärmschutz", "Kinder", "Seitenstreifen", "Baustelle", "Ausfahrt"]
-            try? VNImageRequestHandler(cgImage: g, options: [:]).perform([r])
-            let w = (r.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }.compactMap { o -> String? in guard let c = o.topCandidates(1).first, c.confidence > 0.28 else { return nil }; return c.string }
+        guard let g else { plating = false; return }
+        let known = ["Anlieger", "frei", "Anwohner", "Bewohner", "werktags", "Mo-Fr", "bei", "Nässe", "Schule", "Lkw", "Busse", "Linienverkehr", "Radfahrer", "Lieferverkehr", "Land- u. forstw. Verkehr", "Uhr", "km", "Staugefahr", "Straßenschäden", "Rollsplitt", "Lärmschutz", "Kinder", "Seitenstreifen", "Baustelle", "Ausfahrt"]
+        Words.shared.read(g, known) { l, how in
+            self.q.async { self.plating = false }
+            let w = l.sorted { $0.box.midY > $1.box.midY }.filter { $0.sure > 0.28 }.map { $0.text }
             if !w.isEmpty { self.onPlate?("{x:\(Int(s.x)),y:\(Int(s.y)),w:\(Int(s.w)),h:\(Int(s.h)),t:\(quote(w.joined(separator: " ")))}") }
         }
     }
@@ -923,7 +918,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             var read = [String](), found = ""; let old = onPlate; onPlate = { t in read.append(t) }; onSigns = { found = $0 }
             CIContext().render(CIImage(cgImage: i6), to: px); let hz = lane.pitch
             var i = 30.0; let t = Date()
-            while read.isEmpty, Date().timeIntervalSince(t) < 50 { i += 1; tSign = 0; tPlate = 0; readSigns(px, Int32(cg.width), Int32(cg.height), 1100, Float(cg.height) * 0.6, i); Thread.sleep(forTimeInterval: 1.5)}
+            while read.isEmpty, Date().timeIntervalSince(t) < 50 { i += 1; tSign = 0; tPlate = 0; readSigns(px, Int32(cg.width), Int32(cg.height), 1100, Float(cg.height) * 0.6, i); Thread.sleep(forTimeInterval: 1.5); plating = false }
             Log.add(String(format: "test: PLATES %d after %.0f s ", read.count, Date().timeIntervalSince(t)) + "\(read.last ?? "nothing") hz \(hz) \(found.prefix(300))"); onPlate = old
         }
         onSee = nil; onSigns = nil
