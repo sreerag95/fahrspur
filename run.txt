@@ -1,0 +1,33 @@
+[15:43:50] boot E532DC3C-15C7-4959-93EC-4FB8FC0D4585
+    iPhone 17 Pro (E532DC3C-15C7-4959-93EC-4FB8FC0D4585) (Shutdown) 
+
+[15:45:41] sim/Build/Products/Fahrspur.app/web/map4.js
+sim/Build/Products/Fahrspur.app: replacing existing signature
+[15:46:48] installed
+app.fahrspur.nav: 6062
+[15:47:57] launched
+[15:49:52] ready
+[15:53:01] page
+cp: /Documents/log/log.txt: No such file or directory
+{"list":[[6568,0,"flat 804x1748 st0    "],[14715,0,"flat 804x1748 st0   job "],[23580,0,"3D 804x1748 st0  -120,20  "],[25267,0,"3D 804x1748 st0  -120,20 job "],[30403,"part 1x",14],[31141,16,"3D 804x1748 st0  -120,20 job "],[31515,19,"3D 804x1748 st0  -140,20  "],[54188,42,"3D 804x1748 st0 slow -140,20  "],[62687,71,"3D 804x1748 st0 slow -140,20 job "],[66286,94,"3D 804x1748 st0 slow -240,20 job "],[66377,95,"3D 643x1398 st1 slow -240,20 job "],[68374,115,"3D 643x1398 st1 slow -260,20  "],[75411,"part 3x",173],[75579,176,"3D 643x1398 st1 slow -260,20 job "],[76941,207,"3D 643x1398 st1 slow -420,20 job "],[78334,250,"3D 562x1223 st2 slow -420,20 job "],[78407,251,"3D 562x1223 st2 slow -460,20 job "],[79834,294,"3D 562x1223 st2 slow -500,20 job "],[80962,329,"3D 562x1223 st2 slow -540,20 job "],[81923,358,"3D 562x1223 st2 slow -580,20 job "],[83086,394,"3D 562x1223 st2 slow -620,20 job "],[84684,430,"3D 562x1223 st2 slow -640,20 job "],[86159,471,"3D 562x1223 st2 slow -680,20 job "],[87857,512,"3D 562x1223 st2 slow -720,20 job "],[89067,550,"3D 562x1223 st2 slow -760,20 job "],[89841,573,"3D 482x1048 st3 slow -760,20 job "],[90390,590,"3D 482x1048 st3 slow -800,20 job "],[91326,619,"3D 482x1048 st3 slow -840,20 job "],[93153,659,"3D 482x1048 st3 slow -880,20 job "],[94205,693,"3D 482x1048 st3 slow -920,20 job "],[95168,724,"3D 482x1048 st3 slow -940,20  "],[96137,752,"3D 482x1048 st3 slow -940,20 job "],[97280,787,"3D 482x1048 st3 slow -1000,20 job "],[98501,825,"3D 482x1048 st3 slow -1020,20 job "],[99368,853,"3D 482x1048 st3 slow -1060,0 job "],[100482,887,"3D 482x1048 st3 slow -1100,0 job "],[101467,918,"3D 482x1048 st3 slow -1120,0  "],[102402,942,"3D 482x1048 st3 slow -1120,0 job "],[107856,984,"3D 482x1048 st3 slow -1180,-20 job "],[110994,"part 6x",1011],[111030,1014,"3D 482x1048 st3 slow -1180,-20 job "],[111295,1022,"3D 482x1048 st3 slow -1220,-40 job "],[112249,1061,"3D 482x1048 st3 slow -1260,-60 job "],[113309,1111,"3D 482x1048 st3 slow -1300,-60 job "],[114280,1166,"3D 482x1048 st3 slow -1340,-80 job "],[115629,1253,"3D 482x1048 st3 slow -1400,-100 job "],[119491,1329,"3D 482x1048 st3 slow -1480,-120  "],[122290,1347,"3D 482x1048 st3 slow -1480,-120 job "],[127122,1427,"3D 482x1048 st3 slow -1560,-140  "],[129935,1440,"3D 482x1048 st3 slow -1560,-140 job "],[131548,1471,"3D 482x1048 st3 slow -1640,-160 job "],[134815,1499,"3D 482x1048 st3 slow -1680,-180 job "],[135678,1529,"3D 482x1048 st3 slow -1720,-180 job "],[136440,1569,"3D 482x1048 st3 slow -1740,-200 job "],[137495,1634,"3D 482x1048 st3 slow -1780,-200 job "],[138183,1679,"3D 482x1048 st3 slow -1840,-220  "],[140130,1700,"3D 482x1048 st3 slow -1840,-220 job "],[140460,1723,"3D 482x1048 st3 slow -1880,-220 job "],[141384,1762,"3D 482x1048 st3 slow -1920,-220  "],[144914,1806,"3D 482x1048 st3 slow -1920,-220 job "],[145264,1829,"3D 482x1048 st3 slow -1920,-280 job "],[145641,1856,"3D 482x1048 st3 slow -1920,-300  "],[145996,"part next turn",1880],[146003,"press",1880],[146127,188
+total 1255984
+drwxr-xr-x  20 runner  staff        640 Dec 31 15:53 .
+drwxr-xr-x  28 runner  staff        896 Dec 31 15:46 ..
+-rw-r--r--   1 runner  staff      28097 Dec 31 15:48 card-free-car.png
+-rw-r--r--   1 runner  staff      48249 Dec 31 15:48 card-free-lock.png
+-rw-r--r--   1 runner  staff      30534 Dec 31 15:48 card-turn-car.png
+-rw-r--r--   1 runner  staff      50666 Dec 31 15:48 card-turn-lock.png
+-rw-r--r--   1 runner  staff      31642 Dec 31 15:48 card-works-car.png
+-rw-r--r--   1 runner  staff      54885 Dec 31 15:48 card-works-lock.png
+-rw-r--r--   1 runner  staff    1883158 Dec 31 15:48 clear.png
+-rw-r--r--@  1 runner  staff  625039837 Dec 31 15:53 drive.mp4
+-rw-r--r--   1 runner  staff        131 Dec 31 15:48 err.txt
+-rw-r--r--@  1 runner  staff       3182 Dec 31 15:49 eyes.txt
+-rw-r--r--   1 runner  staff    2081409 Dec 31 15:48 nightvision.png
+-rw-r--r--@  1 runner  staff       7262 Dec 31 15:52 page.txt
+-rw-r--r--@  1 runner  staff          5 Dec 31 15:49 ready.txt
+-rw-r--r--@  1 runner  staff        961 Dec 31 15:49 speech.txt
+-rw-r--r--   1 runner  staff     462378 Dec 31 15:49 voice0.wav
+-rw-r--r--   1 runner  staff     167146 Dec 31 15:49 voice1.wav
+-rw-r--r--   1 runner  staff     213582 Dec 31 15:49 voice2.wav
+-rw-r--r--   1 runner  staff     307638 Dec 31 15:49 voice3.wav
