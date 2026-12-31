@@ -73,6 +73,7 @@ final class Photos {
             Keep.shared.begin()
             func step(_ n: Int) {
                 guard n < 44 else { Keep.shared.end(); done(); return }
+                Keep.shared.box("window.fsSee&&fsSee({n:\(n)})"); if n == 3 { Keep.shared.box("route {\"why\":\"test\"}") }
                 if n % 9 == 4 { e.keep("test \(n)", "{\"n\":\(n)}", over, n == 13) }
                 e.photo(g[n / 9 % g.count], seq: "t", pano: false, turn: 0) { _, _, _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { step(n + 1) } }
             }

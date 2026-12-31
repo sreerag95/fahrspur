@@ -922,8 +922,9 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if let i6 = UIImage(contentsOfFile: path.replacingOccurrences(of: "road.png", with: "plate.png"))?.cgImage {
             var read = [String](), found = ""; let old = onPlate; onPlate = { t in read.append(t) }; onSigns = { found = $0 }
             CIContext().render(CIImage(cgImage: i6), to: px); let hz = lane.pitch
-            for i in 30...36 { tSign = 0; tPlate = 0; readSigns(px, Int32(cg.width), Int32(cg.height), 1100, Float(cg.height) * 0.6, Double(i)); Thread.sleep(forTimeInterval: 0.7) }
-            Log.add("test: PLATES \(read.count) \(read.last ?? "nothing") hz \(hz) \(found.prefix(300))"); onPlate = old
+            var i = 30.0; let t = Date()
+            while read.isEmpty, Date().timeIntervalSince(t) < 50 { i += 1; tSign = 0; tPlate = 0; readSigns(px, Int32(cg.width), Int32(cg.height), 1100, Float(cg.height) * 0.6, i); Thread.sleep(forTimeInterval: 1.5)}
+            Log.add(String(format: "test: PLATES %d after %.0f s ", read.count, Date().timeIntervalSince(t)) + "\(read.last ?? "nothing") hz \(hz) \(found.prefix(300))"); onPlate = old
         }
         onSee = nil; onSigns = nil
         var fog = ""
