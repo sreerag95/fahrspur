@@ -9,11 +9,11 @@ final class Beside {
     static let shared = Beside()
     static let name = "Yatra and Waze"
     private let d = UserDefaults.standard
-    private var goal: URL?, at = Date.distantPast, told: ((Bool) -> Void)?, touring = false
+    private var goal: URL?, at = Date.distantPast, told: ((Bool) -> Void)?, touring = false, opened = false
     var onState: (() -> Void)?
     /// How long Waze stays in front: it has to load, find the way and start.
     var stay = 6.0
-    /// "": not tried yet. "ok": it came back by itself. "none": there is no such shortcut. "stop": the shortcut did not get to its end.
+    /// "": not tried yet. "ok": it came back by itself. "none": there is no such shortcut. "stop": the shortcut did not get to its end. After "none" and "stop" it is tried again only when the driver asks for it.
     var state: String {
         get { d.string(forKey: "waz.cut") ?? "" }
         set { guard newValue != state else { return }; d.set(newValue, forKey: "waz.cut"); Log.add("return from Waze: \(newValue.isEmpty ? "will try the shortcut" : newValue)"); onState?() }
@@ -28,7 +28,7 @@ final class Beside {
     private func open(_ w: URL, _ done: @escaping (Bool) -> Void) {
         guard Self.there, UIApplication.shared.applicationState == .active else { Log.add("Waze not opened: not on this phone, or Yatra is not in front"); return done(false) }
         goal = w; at = Date()
-        guard state != "none", let n = Self.name.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+        guard state == "" || state == "ok", let n = Self.name.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let u = URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(n)&x-error=yatra%3A%2F%2Fwaze-none") else { return plain(w, done) }
         told = done
         UIApplication.shared.open(u) { ok in
@@ -44,12 +44,13 @@ final class Beside {
         for _ in 0..<25 where UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 100_000_000) }
         let w = fresh ? goal ?? URL(string: "waze://")! : URL(string: "waze://")!
         let ok = await UIApplication.shared.open(w)
+        opened = ok
         Log.add("the shortcut opened Waze: \(ok), stays \(Int(stay)) s")
         if ok { try? await Task.sleep(nanoseconds: UInt64(stay * 1e9)) }
     }
     func back() {
         Log.add(String(format: "back from Waze by itself after %.1f s", Date().timeIntervalSince(at)))
-        touring = false; state = "ok"; end(true)
+        touring = false; state = "ok"; end(opened)
     }
     /// Waze opens, and a note brings the driver back.
     private func plain(_ w: URL, _ done: @escaping (Bool) -> Void) {
@@ -74,7 +75,10 @@ final class Beside {
         // Shortcuts asked something and was left, or the driver came back with a tap before the time was over
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             guard self.told != nil, UIApplication.shared.applicationState == .active else { return }
-            if self.touring { self.touring = false; self.end(true) } else { self.state = "stop"; self.end(false) }
+            if self.touring { self.touring = false; return self.end(self.opened) }
+            // it never came to the action: so Waze opens the plain way, now and at the next starts
+            let f = self.told!; self.told = nil; self.state = "stop"
+            if let w = self.goal { self.plain(w, f) } else { f(false) }
         }
     }
     private func end(_ ok: Bool) { let t = told; told = nil; t?(ok) }
