@@ -8,9 +8,8 @@ final class UI: XCTestCase {
         shot(b + "-end"); let front = a.state == .runningForeground; if !front { a.activate(); sleep(1) }
         print("RESULT \(b): in front by itself \(front), log: \(a.staticTexts["log"].label)")
     }
-    func test2() { for s in ["0.0", "0.3", "1.0"] { run("now" + s, 6) } }
     func dump(_ a: XCUIApplication, _ n: String) { shot(n); print("DUMP \(n)"); for l in a.debugDescription.split(separator: "\n").prefix(150) where l.contains("label:") || l.contains("identifier:") { print("UI " + l.trimmingCharacters(in: .whitespaces).prefix(190)) } }
-    func test7() {
+    func make(_ n: String, _ more: [String] = []) {
         let a = XCUIApplication(); a.launch(); sleep(3); XCUIDevice.shared.press(.home); sleep(1)
         let s = XCUIApplication(bundleIdentifier: "com.apple.shortcuts"); s.launch(); sleep(5); dump(s, "sc1")
         for t in ["Continue", "Get Started", "OK"] where s.buttons[t].exists { s.buttons[t].tap(); sleep(2) }
@@ -18,12 +17,21 @@ final class UI: XCTestCase {
         let plus = s.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Create' OR label CONTAINS[c] 'New Shortcut' OR label == 'Add' OR identifier CONTAINS[c] 'create'")).firstMatch
         if plus.exists { plus.tap() }; sleep(3); dump(s, "sc3")
         let f = s.searchFields.firstMatch.exists ? s.searchFields.firstMatch : s.textFields.firstMatch
-        if f.exists { f.tap(); sleep(1); f.typeText("Waze and back"); sleep(3); dump(s, "sc4") }
-        let r = s.cells.containing(NSPredicate(format: "label CONTAINS 'Waze and back'")).firstMatch
-        if r.exists { r.tap() } else { let q = s.staticTexts["Waze and back"].firstMatch; if q.exists { q.tap() } }
+        if f.exists { f.tap(); sleep(1); f.typeText(n); sleep(3); dump(s, "sc4") }
+        let r = s.cells.containing(NSPredicate(format: "label CONTAINS %@", n)).firstMatch
+        if r.exists { r.tap() } else { let q = s.staticTexts[n].firstMatch; if q.exists { q.tap() } }
         sleep(3); dump(s, "sc5")
+        for m in more {
+            let f = s.searchFields.firstMatch.exists ? s.searchFields.firstMatch : s.textFields.firstMatch
+            if f.exists { f.tap(); sleep(1); f.typeText(m); sleep(3); dump(s, "more " + m) }
+            let r = s.cells.containing(NSPredicate(format: "label CONTAINS %@", m)).firstMatch
+            if r.exists { r.tap() } else { let q = s.staticTexts[m].firstMatch; if q.exists { q.tap() } }
+            sleep(3); dump(s, "after " + m)
+        }
         for t in ["Done", "Close"] where s.buttons[t].firstMatch.exists { s.buttons[t].firstMatch.tap(); sleep(2); break }
         dump(s, "sc6")
-        run("appshortcut", 16)
     }
+    func test7() { make("Way one"); run("appshortcut", 16); run("appshortcut", 12) }
+    func test8() { make("Way two"); run("second", 16); run("second", 12) }
+    func test9() { make("Go and wait", ["Wait", "Come back"]); run("third", 18); run("third", 14) }
 }

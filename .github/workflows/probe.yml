@@ -10,7 +10,7 @@ jobs:
       - run: for i in 1 2 3; do (brew list xcodegen >/dev/null 2>&1 || brew install xcodegen) && exit 0; sleep 15; done; exit 1
       - run: |
           xcodegen generate; xcrun simctl list devices available | grep -i iphone | head; D=$(xcrun simctl list devices available | grep -E "iPhone 1[67]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
-          perl -e 'alarm 1500; exec @ARGV' xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$D" -resultBundlePath r.xcresult 2>&1 | tee t.log | grep -E "RESULT|PROBE|error:|Test Case.*(passed|failed)" || tail -40 t.log
+          perl -e 'alarm 1900; exec @ARGV' xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$D" -resultBundlePath r.xcresult 2>&1 | tee t.log | grep -E "RESULT|PROBE|DUMP|^UI |error:|Test Case.*(passed|failed)" || tail -40 t.log
           mkdir pics; xcrun xcresulttool export attachments --path r.xcresult --output-path pics || true; ls pics | head -40
       - uses: actions/upload-artifact@v4
         if: always()
