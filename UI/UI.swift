@@ -27,8 +27,9 @@ final class UI: XCTestCase {
         for t in ["Done", "Close"] where s.buttons[t].firstMatch.exists { s.buttons[t].firstMatch.tap(); sleep(2); break }
         dump(s, "sc6")
     }
-    func test3() { make("Way three"); run("run Way three", 14); run("run Way three", 14) }
-    func test4() { make("Way four"); run("run Way four", 14); run("run Way four", 14) }
-    func test5() { make("Way one"); run("run Way one", 14); run("run Way one", 14) }
-    func test6() { make("Go and wait", ["Wait", "Come back"]); run("run Go and wait", 14); run("run Go and wait", 14) }
+    func test1() { run("four inside", 14); run("four inside", 14); run("back inside", 12); run("back inside", 12) }
+    func test2() { make("Way four"); for _ in 0..<5 { run("run Way four", 14) } }
+    func test3() {
+        for (b, n) in [("make", "create"), ("auto", "automation")] { let a = XCUIApplication(); a.activate(); sleep(2); a.buttons[b].tap(); sleep(6); dump(XCUIApplication(bundleIdentifier: "com.apple.shortcuts"), n) }
+    }
 }
