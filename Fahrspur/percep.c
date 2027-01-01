@@ -1,6 +1,9 @@
 #include "percep.h"
 #include <math.h>
 #include <stdlib.h>
+#ifdef FSD
+#include <stdio.h>
+#endif
 #include <string.h>
 
 enum { NB = 28 };
@@ -8,12 +11,13 @@ enum { NX = 481, NZ = 44, NT = 48 };             // 5 cm x steps over +-12 m
 #define XS 0.05f
 #define X0 (-12.0f)
 typedef struct { FSObj o; double t; int miss; float iz; double t0; int lv[4];
-  double tr; float ds[6], fig;                 // light reader: when, votes for the arrow, votes for a light that is not for cars
+  double tr; float ds[6], fig, no; float gx, gy, gh, gw; int ghost;                 // light reader: when, votes for the arrow, votes for a light that is not for cars
   float a[3][NB]; float at[NB]; int na; double tb; } Trk; // brightness of the left and right signals and of blue lamps over the last looks
 struct FSCtx {
   float pitch, yaw, prior, cand; int known, streak; float weak; int aimed;
   int on; float l, r, th, k, conf, nl, nr; int lost;
-  float wl, wr, wth, wk, wq; int wm, wn;
+  float wl, wr, wth, wk, wq; int wm, wn; float way; // way: metres driven
+  int sn, hl;                                       // looks with one side hidden, times seen in a row
   Trk t[NT]; int nt, next;
 };
 FSCtx *fs_new(void) { FSCtx *c = calloc(1, sizeof *c); c->next = 1; return c; }
@@ -118,7 +122,7 @@ static void wide(FSCtx *c, const float *R, float dt) {
 }
 
 void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float cam, float roll, float v, float dt, FSLane *o) {
-  static float R[NZ * NX]; rows();
+  static float R[NZ * NX]; rows(); if (v > 0 && v < 90 && dt > 0 && dt < 2) c->way += v * dt;
   float best = 0, bp = c->pitch, bl = 0, br = 0, bt = 0, bk = 0;
   float span = c->known ? .006f : .036f; int np = c->known ? 3 : 13;
   int track = c->on && c->known;
@@ -163,6 +167,124 @@ void fs_lane(FSCtx *c, const uint8_t *Y, int w, int h, int st, float f, float ca
   if (c->yaw > .3f) c->yaw = .3f; if (c->yaw < -.3f) c->yaw = -.3f;
   o->pitch = c->pitch; o->yaw = c->yaw; o->on = c->on; o->l = c->l; o->r = c->r; o->th = c->th; o->k = c->k; o->conf = c->conf; o->nl = c->nl; o->nr = c->nr;
   o->wm = c->wn > 3 && c->wq > .3f && !c->on ? c->wm : 0; o->wl = c->wl; o->wr = c->wr; o->wth = c->wth; o->wk = c->wk; o->wq = c->wq;
+}
+
+// ---- the same with the road surface. The network gives two pictures: where the lines are and where one can drive. Seen from above the
+// road is straightened (heading and bend) until lines and edges stand upright; then the borders left and right of the car are read off.
+enum { HN = 300 };                                  // x from -9 to +6 m in 5 cm steps
+#define HX (-9.0f)
+typedef struct { float x, line, edge, h; } Brd;
+static void surface(const uint8_t *D, int w, int h, int st, float f, float cam, float pitch, float yaw, float roll, uint8_t *G, float *E) {
+  float cp = cosf(pitch), sp = sinf(pitch), cr = cosf(roll), sr = sinf(roll);
+  for (int i = 0; i < NZ; i++) {
+    float z = rowz[i]; uint8_t *g = G + i * NX; float *e = E + i * NX; memset(e, 0, NX * sizeof *e);
+    for (int j = 0; j < NX; j++) {
+      float x = X0 + j * XS, xc = x - yaw * z, yc = cam * cp + z * sp, zc = z * cp - cam * sp, u = f * xc / zc, v = f * yc / zc;
+      int a = (int)(u * cr - v * sr + w / 2.f), b = (int)(u * sr + v * cr + h / 2.f);
+      g[j] = a < 2 || a >= w - 2 || b < 0 || b >= h ? 2 : D[b * st + a] > 127;              // 2: outside the picture
+    }
+    int lo = -1, hi = -1; for (int j = 0; j < NX; j++) if (g[j] == 1) { if (lo < 0) lo = j; hi = j; }
+    if (lo < 0 || hi - lo < 36) continue;
+    // the outermost ends only: what stands in the middle of the road is a car and not an edge; an end at the edge of the picture is none
+    int a = lo - 1, b = hi + 1; 
+    if (a > 12 && g[a] == 0 && g[a - 8] == 0) for (int q = -4; q <= 4; q++) e[a + q] = fmaxf(e[a + q], 1 - abs(q) * .18f);
+    if (b < NX - 13 && g[b] == 0 && g[b + 8] == 0) for (int q = -4; q <= 4; q++) e[b + q] = fmaxf(e[b + q], 1 - abs(q) * .18f);
+  }
+}
+// how much of a border stands at each x when the road is straightened; only rows inside the picture count
+static void columns(const float *R, const uint8_t *G, float th, float k, int step, float *H) {
+  float A[NZ], B[NZ]; for (int i = 0; i < NZ; i++) { float z = rowz[i], g = th + k * z; B[i] = sqrtf(1 + g * g); A[i] = (th * z + k * z * z / 2 - X0) / XS + .5f; } // across a slanting road the same width looks wider
+  for (int j = 0; j < HN; j += step) { float s = 0, x = HX / XS + j; int n = 0;
+    for (int i = 0; i < NZ; i++) { int a = (int)(x * B[i] + A[i]); if (a < 3 || a >= NX - 3 || G[i * NX + a] == 2) continue; n++; s += R[i * NX + a]; }
+    H[j] = n >= 14 ? s / n : 0; }
+}
+static float upright(const float *R, const uint8_t *G, float th, float k) {
+  static float H[HN]; columns(R, G, th, k, 3, H); float s = 0;
+  for (int j = 0; j < HN; j += 3) { float x = fabsf(HX + j * XS), w = x < 2.6f ? 1 : x < 5 ? 1 - (x - 2.6f) * .25f : .4f * fmaxf(.3f, 1 - (x - 5) * .2f); s += H[j] * H[j] * w; }
+  return s;
+}
+static void widen(const float *R, float *P) { // a coarse search needs wide lines, wider far away
+  for (int i = 0; i < NZ; i++) { int q = rowz[i] < 10 ? 2 : rowz[i] < 18 ? 4 : 7; const float *r = R + i * NX; float *p = P + i * NX;
+    for (int j = 0; j < NX; j++) { float m = 0; for (int a = j - q < 0 ? 0 : j - q; a <= j + q && a < NX; a++) if (r[a] > m) m = r[a]; p[j] = m; } }
+}
+static int borders(const float *L, const float *E, const uint8_t *G, float th, float k, Brd *b, int max) {
+  static float A[HN], B[HN], S[HN]; columns(L, G, th, k, 1, A); columns(E, G, th, k, 1, B); int n = 0;
+  for (int j = 0; j < HN; j++) { float a = 0, e = 0; for (int q = -2; q <= 2; q++) if (j + q >= 0 && j + q < HN) { a = fmaxf(a, A[j + q]); e = fmaxf(e, B[j + q]); } S[j] = a + .7f * e; }
+  for (int j = 6; j < HN - 6 && n < max; j++) {
+    if (S[j] < .13f) continue; int top = 1; for (int q = -6; q <= 6 && top; q++) if (S[j + q] > S[j] || (S[j + q] == S[j] && q < 0)) top = 0;
+    if (!top) continue;
+    float m = 0, x = 0, a = 0, e = 0; for (int q = -5; q <= 5; q++) { int t = j + q; if (t < 0 || t >= HN) continue; float v = A[t] + .7f * B[t]; m += v * v; x += v * v * t; a = fmaxf(a, A[t]); e = fmaxf(e, B[t]); }
+    b[n++] = (Brd){ HX + x / m * XS, a, e, S[j] }; }
+  return n;
+}
+// share of road surface between two borders
+static float paved(const uint8_t *G, float th, float k, float l, float r) { int n = 0, y = 0;
+  for (int i = 0; i < NZ; i++) for (float x = l + .4f; x <= r - .39f; x += .3f) { float z = rowz[i], g = th + k * z; int a = (int)((x * sqrtf(1 + g * g) + th * z + k * z * z / 2 - X0) / XS); if (a < 0 || a >= NX || G[i * NX + a] == 2) continue; n++; y += G[i * NX + a]; }
+  return n > 20 ? y / (float)n : 0; }
+
+void fs_lane2(FSCtx *c, const uint8_t *Y, const uint8_t *D, int w, int h, int st, float f, float cam, float roll, float v, float dt, FSLane *o) {
+  if (!c->known || !D) { fs_lane(c, Y, w, h, st, f, cam, roll, v, dt, o); return; }
+  static float R[NZ * NX], E[NZ * NX], M[NZ * NX], P[NZ * NX]; static uint8_t G[NZ * NX]; rows(); if (v > 0 && v < 90 && dt > 0 && dt < 2) c->way += v * dt;
+  top(Y, w, h, st, f, cam, c->pitch, c->yaw, roll, R); surface(D, w, h, st, f, cam, c->pitch, c->yaw, roll, G, E);
+  for (int i = 0; i < NZ * NX; i++) { R[i] = fminf(R[i], 1); M[i] = R[i] + .6f * E[i]; }
+  widen(M, P);
+  int had = c->on || c->wn > 2; float ht = c->on ? c->th : c->wth, hk = c->on ? c->k : c->wk;
+  // wide lines forgive a lot, so several answers look alike: keep the best few that differ, and let the thin lines decide
+  enum { NC = 7 }; float cs[NC] = { 0 }, ct[NC], ck[NC]; int nc = 0;
+  for (int a = -10; a <= 10; a++) for (int b = -8; b <= 8; b++) { float th = a * .02f, k = b * .004f;
+    float s = upright(P, G, th, k) * (1 - fminf(.5f, fabsf(th) * .8f + fabsf(k) * 9)); if (had) s *= 1 - fminf(.35f, fabsf(th - ht) * 1.2f + fabsf(k - hk) * 14);
+    int at = -1; for (int i = 0; i < nc && at < 0; i++) if (fabsf(ct[i] - th) < .03f && fabsf(ck[i] - k) < .005f) at = i;
+    if (at >= 0) { if (s > cs[at]) { cs[at] = s; ct[at] = th; ck[at] = k; } continue; }
+    if (nc < NC) at = nc++; else { at = 0; for (int i = 1; i < NC; i++) if (cs[i] < cs[at]) at = i; if (s <= cs[at]) continue; }
+    cs[at] = s; ct[at] = th; ck[at] = k; }
+  if (had && nc < NC) { ct[nc] = ht; ck[nc++] = hk; } else if (had) { int at = 0; for (int i = 1; i < NC; i++) if (cs[i] < cs[at]) at = i; ct[at] = ht; ck[at] = hk; }
+  float q = -1, ft = 0, fk = 0;
+#define TRY(T, K, PR) { float th = T, k = K, s = upright(M, G, th, k) * (1 - fminf(.5f, fabsf(th) * .5f + fabsf(k) * 6)); if (had) s *= 1 - fminf(.3f, fabsf(th - ht) * PR + fabsf(k - hk) * 9 * PR); if (s > q) { q = s; ft = th; fk = k; } }
+  for (int i = 0; i < nc; i++) for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) TRY(ct[i] + a * .008f, ck[i] + b * .0012f, .8f)
+  { float bt = ft, bk = fk; for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) TRY(bt + a * .003f, bk + b * .0004f, .8f) }
+#undef TRY
+  Brd b[32]; int n = borders(R, E, G, ft, fk, b, 32);
+  // the pair that holds the car: together the strongest, about a lane wide, nothing between
+  float near = c->on ? .12f : .5f, bs = .0f; int L = -1, Q = -1, kind = 0;
+  for (int i = 0; i < n; i++) { if (b[i].x > -near || b[i].x < -8.6f) continue;
+    for (int j = i + 1; j < n; j++) { float wd = b[j].x - b[i].x; if (b[j].x < near || b[j].x > 5 || wd < 2.35f || wd > 10.5f) continue;
+      float mid = 0; for (int t = i + 1; t < j; t++) if (b[t].x - b[i].x > .6f && b[j].x - b[t].x > .6f) mid = fmaxf(mid, b[t].line);
+      int drawn = b[i].edge < .12f && b[i].line > .3f, lane = wd < (v > 19 ? 5.6f : drawn ? 5.2f : 4.9f); int strip = 0; if (b[i].edge > .12f && b[j].edge < .1f && wd > 4.3f && v < 19) for (int t = j + 1; t < n; t++) if (b[t].edge > .2f && b[t].x - b[j].x > 1 && b[t].x - b[j].x < 2.3f) strip = 1; /* the line of a cycle strip */
+      if (strip) lane = 0; if (!lane && (drawn || v > 24)) continue; /* two halves only where the left border is the other side of the street */ float s = fminf(b[i].h, 1.1f) + fminf(b[j].h, 1.1f) - mid * 1.1f - (lane ? fabsf(wd - 3.4f) * .18f : .15f + fabsf(wd - 6.5f) * .05f);
+      if (c->on && lane) s += .25f - fminf(.5f, .25f * (fabsf(b[i].x - c->l) + fabsf(b[j].x - c->r))); if (!c->on && c->wn > 2 && c->wm == 1 && !lane) s += .2f;
+      float pv = paved(G, ft, fk, b[i].x, b[j].x); if (pv < .55f) continue; s -= (1 - pv) * .8f;
+      if (s > bs) { bs = s; L = i; Q = j; kind = lane ? 1 : 2; } } }
+  float ev = L >= 0 ? fminf(b[L].h, b[Q].h) : 0; if (ev < (had ? .2f : .22f) || L >= 0 && b[L].h + b[Q].h < (had ? .5f : .7f)) kind = 0;
+  if (!kind) { L = Q = -1; // one line on my left and nothing certain on my right
+    for (int i = 0; i < n; i++) if (b[i].x < -.8f && b[i].x > -2.9f && b[i].line > .5f && (L < 0 || b[i].line > b[L].line)) { L = i; kind = 3; } }
+  float xl = L >= 0 ? b[L].x : 0, xr = kind && kind < 3 ? b[Q].x : xl + 3.25f;
+  if (kind == 3) for (int i = 0; i < n; i++) if (b[i].x > .8f && b[i].h > .3f && b[i].x - xl > 2.4f && b[i].x < xr) xr = b[i].x;
+  // a car hides one border for a moment: the other one still tells where the lane is
+  float keep = fabsf(fk) > .008f ? 10 : 3; // in a tight bend one border lies outside the picture for as long as the bend lasts
+  if (kind == 3 && c->on && fabsf(xl - c->l) < .5f && xr - xl > 3.2f && c->sn * dt < keep) { kind = 1; xr = xl + c->r - c->l; ev = .25f; bs = .45f; c->sn++; }
+  else if (!kind && (c->on || (c->wn > 5 && c->wm == 1)) && c->sn * dt < keep) { float pl = c->on ? c->l : c->wl, pr = c->on ? c->r : c->wr; int a = -1, e = -1;
+    for (int i = 0; i < n; i++) { if (b[i].h < .25f) continue; if (fabsf(b[i].x - pl) < .5f && (a < 0 || b[i].h > b[a].h)) a = i; if (fabsf(b[i].x - pr) < .5f && (e < 0 || b[i].h > b[e].h)) e = i; }
+    if (e >= 0 || a >= 0) { kind = c->on ? 1 : 2; xr = e >= 0 ? b[e].x : b[a].x + pr - pl; xl = e >= 0 ? b[e].x - (pr - pl) : b[a].x; ev = .25f; bs = .45f; c->sn++; } }
+  // the end of the road surface at the side of an oncoming car is no kerb: the street stays as wide as it was
+  else if (kind && kind < 3 && Q >= 0 && !c->on && c->wn > 5 && c->wm == 1 && c->sn * dt < 3 && b[L].line < .16f && xl - c->wl > .45f && fabsf(xr - c->wr) < .5f) { kind = 2; xl = xr - (c->wr - c->wl); c->sn++; }
+  else if (kind) c->sn = 0;
+#ifdef FSD
+  printf("th %.3f k %.4f up %.2f kind %d:", ft, fk, q, kind); for (int i = 0; i < n; i++) printf(" %.1f(%.2f %.2f)%s", b[i].x, b[i].line, b[i].edge, i == L || i == Q ? "*" : ""); printf("\n");
+#endif
+  if (kind == 1) {
+    float nl = xl, nr = xr, wd = nr - nl; int jump = !c->on || fabsf(nl + nr - c->l - c->r) > 1.2f; float a = jump ? 1 : fminf(1, dt * 6);
+    c->l += (nl - c->l) * a; c->r += (nr - c->r) * a; c->th += (ft - c->th) * a; c->k += (fk - c->k) * (jump ? 1 : fminf(1, a * .7f));
+    c->hl = jump ? 1 : c->hl + 1; c->on = 1; c->lost = 0; c->conf += (fminf(1, .35f + (bs - .3f) * .6f) * fminf(1, c->hl * .34f) - c->conf) * fminf(1, dt * 6);
+    int q1 = 0, q2 = 0; for (int s = 0; s < 2; s++) for (int j = 1; j <= 3; j++) { float m = 0, x = s ? nr + j * wd : nl - j * wd; for (int t = 0; t < n; t++) if (fabsf(b[t].x - x) < .6f) m = fmaxf(m, b[t].h); if (m < .2f && !(m > .13f && paved(G, ft, fk, s ? x - wd : x, s ? x : x + wd) > .6f)) break; if (s) q2 = j; else q1 = j; }
+    float g = jump ? 1 : fminf(1, dt * .7f); c->nl += (q1 - c->nl) * g; c->nr += (q2 - c->nr) * g; c->wq = 0; c->wm = 0; c->wn = 0;
+  } else {
+    if (c->on) { c->conf *= fmaxf(0, 1 - dt * 2); if (++c->lost > (int)(1.2f / fmaxf(dt, .02f)) || kind == 2 && c->lost * dt > .5f) { c->on = 0; c->conf = 0; } }
+    if (kind >= 2) { int m = kind - 1; float l = xl, r = xr;
+      if (c->wm != m || fabsf(l - c->wl) > .9f || m == 1 && fabsf(r - c->wr) > .9f) { if (c->wn > 3 && c->wq > .3f) { c->wq *= fmaxf(0, 1 - dt * 3); } else { c->wm = m; c->wl = l; c->wr = r; c->wth = ft; c->wk = fk; c->wn = 1; c->wq = .1f; } }
+      else { float a = fminf(1, dt * 4); c->wn++; c->wl += (l - c->wl) * a; c->wr += (r - c->wr) * a; c->wth += (ft - c->wth) * a; c->wk += (fk - c->wk) * a; c->wq += (fminf(1, .4f + ev * .6f) - c->wq) * fminf(1, dt * 2.5f); }
+    } else { c->wq *= fmaxf(0, 1 - dt * 2.2f); if (c->wq < .12f) { c->wq = 0; c->wm = 0; c->wn = 0; } } }
+  o->pitch = c->pitch; o->yaw = c->yaw; o->on = c->on; o->l = c->l; o->r = c->r; o->th = c->th; o->k = c->k; o->conf = c->conf; o->nl = c->nl; o->nr = c->nr;
+  o->wm = c->wn > 3 && c->wq > .3f && (!c->on || c->conf < .35f) ? c->wm : 0; o->wl = c->wl; o->wr = c->wr; o->wth = c->wth; o->wk = c->wk; o->wq = c->wq;
 }
 
 // ---- which lamp is lit
@@ -213,7 +335,7 @@ static void blinks(Trk *q, const FSDet *d, const uint8_t *Y, int ys, const uint8
 void fs_read(FSCtx *c, int id, int st, float ps, int dir, float pd, double t) {
   for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (q->o.id != id) continue;
     if (t - q->tr > 1.2) { memset(q->lv, 0, sizeof q->lv); } q->tr = t;
-    int l = ps < .7f ? 0 : st == 1 || st == 2 ? 1 : st == 3 ? 2 : st == 4 ? 3 : 0; q->fig = q->fig * .85f + ((st == 5 || st == 6) && ps > .7f ? 1 : 0);
+    int l = ps < .7f ? 0 : st == 1 || st == 2 ? 1 : st == 3 ? 2 : st == 4 ? 3 : 0; q->fig = q->fig * .85f + ((st == 5 || st == 6) && ps > .7f ? 1 : 0); q->no = st == 7 && ps > .6f ? fminf(6, q->no + 1) : st >= 1 && st <= 4 && ps > .7f ? q->no * .3f : q->no * .8f;
     if (st == 2 && ps > .7f) dir = 0, pd = 0;
     for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 2 / 3 + (e == l ? 40 : 0);
     int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 64 && q->lv[e] > q->lv[m]) m = e; if (q->fig > 2) m = 0;
@@ -242,7 +364,7 @@ void fs_even(const uint8_t *in, float *out) {
 }
 
 int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, double t, FSObj *out, int max) {
-  static const float RW[10] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f, 2.6f, .6f }, RH[10] = { 1.7f, 1.6f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f, 3.5f, 1.0f };
+  static const float RW[10] = { .5f, .6f, 1.8f, .8f, 2.55f, 2.5f, .3f, .7f, 2.6f, .6f }, RH[10] = { 1.7f, 1.12f, 1.5f, 1.6f, 3.1f, 3.3f, .9f, .7f, 3.5f, 1.0f };
   char used[256] = { 0 }; if (n > 256) n = 256;
   float cr = cosf(roll), sr = sinf(roll);
   for (int i = 0; i < c->nt; i++) c->t[i].miss++;
@@ -268,10 +390,16 @@ int fs_track(FSCtx *c, const FSDet *d, int n, const uint8_t *Y, int ys, const ui
     if (q->o.k != d[i].k && d[i].p > q->o.p) { q->o.k = d[i].k; q->o.w = RW[d[i].k]; }
     q->o.p = d[i].p; q->o.bx = d[i].x; q->o.by = d[i].y; q->o.bw = d[i].w; q->o.bh = d[i].h; q->miss = 0; q->t = t; q->o.age++;
     if (veh_(d[i].k)) blinks(q, &d[i], Y, ys, UV, us, w, h, t);
+    if (d[i].k == 6) { // a real light grows and moves outwards as the car comes nearer; the sun's reflection in the lens keeps its place and its size
+      if (q->o.age == 1) { q->gx = u2; q->gy = v2; q->gh = d[i].h; q->gw = c->way; q->ghost = 0; }
+      float go = c->way - q->gw, z0 = fminf(90, f * RH[6] / fmaxf(4, q->gh));
+      if (go > fmaxf(9, z0 * .4f)) { float want = z0 / fmaxf(3, z0 - go) - 1, far = hypotf(q->gx + c->yaw * f, q->gy - f * tanf(c->pitch));
+        q->ghost = d[i].h / q->gh - 1 < want * .25f && hypotf(u2 - q->gx, v2 - q->gy) < fmaxf(far, f * .015f) * want * .25f;
+        q->gx = u2; q->gy = v2; q->gh = d[i].h; q->gw = c->way; } }
     if (d[i].k == 6 && t - q->tr > .8) { int l = lamp(&d[i], Y, ys, UV, us, w, h); for (int e = 1; e < 4; e++) q->lv[e] = q->lv[e] * 3 / 4 + (e == l ? 40 : 0); int m = 0; for (int e = 1; e < 4; e++) if (q->lv[e] > 75 && q->lv[e] > q->lv[m]) m = e; q->o.light = m; }
   }
   int m = 0, r = 0;
-  for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (t - q->t > .6 || (q->o.age < 2 && q->miss > 1)) continue; c->t[m++] = *q; if (q->o.age >= 2 && r < max) out[r++] = q->o; }
+  for (int j = 0; j < c->nt; j++) { Trk *q = &c->t[j]; if (t - q->t > .6 || (q->o.age < 2 && q->miss > 1)) continue; c->t[m++] = *q; if (q->o.age >= 2 && r < max && !(q->o.k == 6 && (q->no > 1.5f || q->ghost))) out[r++] = q->o; }
   c->nt = m; return r;
 }
 

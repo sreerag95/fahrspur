@@ -67,7 +67,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var onText: ((String) -> Void)?
     private var tSign = 0.0, lights = [FSDet](), lightsAt = 0.0, wide = true
     var onSigns: ((String) -> Void)?
-    private var mask = [UInt8]()
+    private var mask = [UInt8](), ground = [UInt8]()
     private var tSeg = 0.0, tLane = 0.0, tNet = 0.0, tSend = 0.0
     /// How the phone sits in the holder, against the road. German roads fall 2 to 3 % to the right, and gravity feels that; `gRoll` follows it, this one does not.
     private var seat: Float = 0, seatN: Float = 0
@@ -163,7 +163,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     /// Which colour and which arrow the nearest traffic lights show.
     private func readLights(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ t: Double) {
         guard let lightModel else { return }
-        let l = objs.filter { $0.k == 6 && $0.bh >= 17 && $0.bh > $0.bw * 1.15 && abs($0.x) < 14 }.sorted { abs($0.x) + $0.z * 0.15 < abs($1.x) + $1.z * 0.15 }.prefix(5)
+        let l = objs.filter { $0.k == 6 && $0.bh >= 10 && $0.bh > $0.bw * 0.8 && abs($0.x) < 16 }.sorted { abs($0.x) + $0.z * 0.15 < abs($1.x) + $1.z * 0.15 }.prefix(5)
         guard !l.isEmpty else { return }
         let fw = CGFloat(w), fh = CGFloat(h)
         let rs: [VNCoreMLRequest] = l.map { o in
@@ -174,10 +174,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform(rs)
         for (o, q) in zip(l, rs) {
-            guard let a = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 11 else { continue }
+            guard let a = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 12 else { continue }
             let p = MLShapedArray<Float>(converting: a).scalars
-            let s = (0..<7).max { p[$0] < p[$1] }!, d = (7..<11).max { p[$0] < p[$1] }!
-            fs_read(ctx, o.id, Int32(s), p[s], Int32(d - 7), p[d], t)
+            let s = (0..<8).max { p[$0] < p[$1] }!, d = (8..<12).max { p[$0] < p[$1] }! // 7: this is no traffic light
+            fs_read(ctx, o.id, Int32(s), p[s], Int32(d - 8), p[d], t)
         }
     }
     /// Arrows painted on my lane and on the lanes beside it.
@@ -242,6 +242,10 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         }
         return a > l.w * l.h * 0.35
     }
+    /// Small lamps on a lorry, a bus or a car are no signal.
+    private static func onRoof(_ l: FSDet, _ v: [FSDet]) -> Bool {
+        v.contains { abs(l.x - $0.x) < $0.w * 0.52 && abs(l.y - $0.y) < $0.h * 0.56 && l.h < $0.h * 0.3 }
+    }
     private func readSigns(_ px: CVPixelBuffer, _ w: Int32, _ h: Int32, _ f: Float, _ horizon: Float, _ t: Double) {
         guard let signModel, let readModel else { return }
         let fw = Float(w), fh = Float(h), oh = min(fh, fw * 0.55), oy = max(0, min(fh - oh, horizon - oh * 0.62))
@@ -305,7 +309,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         try? VNImageRequestHandler(cvPixelBuffer: px, options: [:]).perform([r])
         guard let a = (r.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue, a.count == 2 * nw * nh else { return nil }
         let v = MLShapedArray<Float>(converting: a).scalars
-        mask = [UInt8](repeating: 0, count: nw * bh)
+        mask = [UInt8](repeating: 0, count: nw * bh); ground = mask
         v.withUnsafeBufferPointer { p in
             var top = [Float](repeating: 1, count: 40)
             fs_road(p.baseAddress! + nw * nh, Int32(nw), Int32(nh), oy / Float(h), oh / Float(h), 40, &top)
@@ -318,6 +322,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 guard fy >= oy, fy < oy + oh else { continue }
                 let row = min(nh - 1, Int((fy - oy) / oh * Float(nh))) * nw
                 for x in 0..<nw { mask[y * nw + x] = UInt8(max(0, min(1, (p[row + x] - 0.42) * 2)) * 255) }
+                let road = row + nw * nh; for x in 0..<nw where p[road + x] > 0.5 { ground[y * nw + x] = 255 }
             }
         }
         return bh
@@ -778,7 +783,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 let d = Float(min(0.5, tSeg == 0 ? 0.1 : t - tSeg)); tSeg = t
                 let t0 = CACurrentMediaTime(); defer { cost.0 += CACurrentMediaTime() - t0; cost.1 += 1 }
                 if let bh = laneMask(px, Int(w), Int(h), horizon + Float(w) * 0.12) {
-                    fs_lane(ctx, mask, 640, Int32(bh), 640, f * 640 / Float(w), height, seat, Float(speed), d, &lane)
+                    fs_lane2(ctx, mask, ground, 640, Int32(bh), 640, f * 640 / Float(w), height, seat, Float(speed), d, &lane)
                 }
             }
         } else { fs_lane(ctx, y, w, h, ys, f, height, seat, Float(speed), dt, &lane) }
@@ -801,7 +806,8 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 }
                 found.append(Array(det.prefix(Int(k)))); if found.count > 2 { found.removeFirst() }
                 if signModel != nil, t - lightsAt < 0.5 { // both networks look for signals: each sees some that the other one misses
-                    let mine = det.prefix(Int(k)).filter { $0.k != 6 || !Self.board($0, boards) }, more = lights.filter { l in !mine.contains { $0.k == 6 && abs($0.x - l.x) < max($0.w, l.w) * 0.8 && abs($0.y - l.y) < max($0.h, l.h) * 0.6 } }
+                    let big = det.prefix(Int(k)).filter { ($0.k == 4 || $0.k == 5 || $0.k == 2) && $0.p > 0.5 }
+                    let mine = det.prefix(Int(k)).filter { $0.k != 6 || !Self.board($0, boards) && !Self.onRoof($0, big) }, more = lights.filter { l in !Self.onRoof(l, big) && !mine.contains { $0.k == 6 && abs($0.x - l.x) < max($0.w, l.w) * 0.8 && abs($0.y - l.y) < max($0.h, l.h) * 0.6 } }
                     let keep = mine + more
                     k = Int32(min(140, keep.count)); for i in 0..<Int(k) { det[i] = keep[i] }
                 }
@@ -997,7 +1003,7 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 guard let c = g.cropping(to: CGRect(x: i * 40, y: 0, width: 40, height: 80)) else { continue }
                 let q = VNCoreMLRequest(model: m); q.imageCropAndScaleOption = .scaleFill; try? VNImageRequestHandler(cgImage: c, options: [:]).perform([q])
                 guard let a = (q.results?.first as? VNCoreMLFeatureValueObservation)?.featureValue.multiArrayValue else { r.append("-"); continue }
-                let p = MLShapedArray<Float>(converting: a).scalars; r.append("\((0..<7).max { p[$0] < p[$1] }!)\((7..<11).max { p[$0] < p[$1] }! - 7)")
+                let p = MLShapedArray<Float>(converting: a).scalars; r.append("\((0..<8).max { p[$0] < p[$1] }!)\((8..<12).max { p[$0] < p[$1] }! - 8)")
             }
             art += "\nLIGHTS " + r.joined(separator: " ")
         }

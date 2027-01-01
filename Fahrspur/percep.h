@@ -37,6 +37,8 @@ int fs_tint(const FSDet *d, const uint8_t *Y, int ys, const uint8_t *UV, int us,
 void fs_lines(const FSLane *l, const uint8_t *Y, int ys, const uint8_t *UV, int us, int w, int h, float f, float cam, float roll, float *out);
 int fs_level(const FSDet *d, int n, int h, float f, float cam, float *pitch);
 void fs_lane(FSCtx *, const uint8_t *Y, int w, int h, int stride, float f, float cam, float roll, float speed, float dt, FSLane *out);
+/* the same with the road surface D from the network (same size as Y) */
+void fs_lane2(FSCtx *, const uint8_t *Y, const uint8_t *D, int w, int h, int stride, float f, float cam, float roll, float speed, float dt, FSLane *out);
 int fs_high(const FSDet *d, int n, int w, int h, float f, float pitch, float *out, int max);
 void fs_road(const float *p, int nw, int nh, float y0, float yh, int cols, float *top);
 int fs_track(FSCtx *, const FSDet *d, int n, const uint8_t *Y, int ys, const uint8_t *UV, int uvs, int w, int h, float f, float cam, float roll, double t, FSObj *o, int max);
