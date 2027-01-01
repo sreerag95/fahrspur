@@ -14,12 +14,13 @@ final class Taps: XCTestCase {
         }
     }
     func b(_ n: String) -> XCUIElement { y.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch }
+    func back() { let e = y.webViews.buttons["Back"].firstMatch; if e.exists { e.tap() } else { say("NOT THERE: back arrow") } }
     @discardableResult func tap(_ n: String, _ wait: Double = 8) -> Bool {
         let e = b(n); guard e.waitForExistence(timeout: wait) else { say("NOT THERE: \(n)"); return false }
         if e.isHittable { e.tap() } else { say("not hittable, tapped at its place: \(n)"); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         return true
     }
-    func open() { XCUIDevice.shared.orientation = .portrait; y.launch(); sleep(6); ask(); sleep(2); ask() }
+    func open() { XCUIDevice.shared.orientation = .portrait; y.launch(); sleep(9); ask(); sleep(3); ask(); sleep(4) }
     func both(_ n: String) { shot(n); XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); shot(n + "-side"); XCUIDevice.shared.orientation = .portrait; sleep(2) }
 
     func test1screens() {
@@ -27,10 +28,10 @@ final class Taps: XCTestCase {
         guard tap("Settings") else { return }
         sleep(2); both("11-settings")
         for (i, p) in ["Phone and car", "Driving help", "Warnings", "Camera", "Voice and sound", "Assistant", "Map and view", "Offline map", "Live traffic", "Parking and my car", "My drives", "About Yatra"].enumerated() {
-            guard tap(p) else { continue }
-            sleep(2); ask(); shot("2\(i)-\(p)")
-            y.swipeUp(); sleep(1); shot("2\(i)-\(p)-more")
-            if !tap("Back") { tap("Done") }; sleep(1)
+            if i > 6 { y.swipeUp(); sleep(1) }; guard tap(p) else { continue }
+            sleep(2); ask(); shot("\(20 + i)-\(p)")
+            y.swipeUp(); sleep(1); shot("\(20 + i)-\(p)-more")
+            back(); sleep(1)
         }
         tap("Done"); sleep(1); shot("39-home-again")
     }
@@ -46,7 +47,7 @@ final class Taps: XCTestCase {
         for i in 1...10 { sleep(2); ask(); say("\(3 + i * 2) s after Go: Yatra \(y.state.rawValue), the other \(other.state.rawValue) (4 is in front)") }
         shot("45-after"); say("the other guide was opened with: \(other.exists ? other.staticTexts["url"].label : "-")")
         y.activate(); sleep(3); both("46-drive")
-        tap("More buttons"); sleep(1); shot("47-menu"); tap("End navigation"); sleep(2); shot("48-end")
+        if !tap("More buttons") || !y.webViews.staticTexts["Whole route"].waitForExistence(timeout: 4) { say("the menu did not open, buttons: " + y.webViews.buttons.allElementsBoundByIndex.prefix(30).map(\.label).joined(separator: " | ")) }; shot("47-menu"); tap("End navigation"); sleep(2); shot("48-end")
     }
     func makeShortcut() {
         let s = XCUIApplication(bundleIdentifier: "com.apple.shortcuts"); sleep(4); shot("50-shortcuts")
@@ -77,7 +78,7 @@ final class Taps: XCTestCase {
     }
     /// Another app in front, the phone locked, the page again: nothing may be lost.
     func test6away() {
-        open(); guard tap("Settings"), tap("About Yatra"), tap("Watch a demo drive") else { return }
+        open(); guard tap("Settings") else { return }; sleep(2); y.swipeUp(); sleep(1); tap("About Yatra"); sleep(1); tap("Watch a demo drive")
         sleep(12); shot("70-demo"); XCUIDevice.shared.press(.home); sleep(8); y.activate(); sleep(4); shot("71-back"); sleep(20); both("72-later")
     }
 }

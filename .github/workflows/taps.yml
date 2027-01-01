@@ -14,7 +14,8 @@ jobs:
           xcodegen generate; D=$(xcrun simctl list devices available | grep -E "iPhone 1[67]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
           codesign -s - -f Fahrspur.app/PlugIns/FahrspurLive.appex || true; codesign -s - -f Fahrspur.app || true; xcrun simctl install $D Fahrspur.app
           xcrun simctl privacy $D grant location app.fahrspur.nav; xcrun simctl location $D set 50.0881,9.0641
-          perl -e 'alarm 2600; exec @ARGV' xcodebuild test -project Taps.xcodeproj -scheme Taps -destination "id=$D" -resultBundlePath r.xcresult $(cat only.txt) 2>&1 | tee t.log | grep -E "TAPS|error:|Test Case.*(passed|failed)" || tail -40 t.log
+          xcodebuild build-for-testing -project Taps.xcodeproj -scheme Taps -destination "id=$D" -derivedDataPath dd 2>&1 | tail -2; xcrun simctl install $D "$(find dd/Build/Products -name Other.app -maxdepth 2 | head -1)"; xcrun simctl listapps $D | grep -c app.probe.other
+          perl -e 'alarm 2600; exec @ARGV' xcodebuild test -derivedDataPath dd -project Taps.xcodeproj -scheme Taps -destination "id=$D" -resultBundlePath r.xcresult $(cat only.txt) 2>&1 | tee t.log | grep -E "TAPS|error:|Test Case.*(passed|failed)" || tail -40 t.log
           mkdir -p pics; xcrun xcresulttool export attachments --path r.xcresult --output-path raw || true
           python3 - <<'P'
           import json,re,shutil
