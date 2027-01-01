@@ -10,7 +10,7 @@ enum Way: String, AppEnum, CaseIterable {
     static var caseDisplayRepresentations: [Way: DisplayRepresentation] {
         [.home: "Home", .work: "Work", .car: "My parked car", .sign: "Parking sign", .drive: "Map"]
     }
-    var label: String { ["home": "Home", "work": "Work", "car": "My car", "sign": "Can I park?", "drive": "Yatra"][rawValue]! }
+    var label: String { ["home": "Home", "work": "Work", "car": "My car", "sign": "Parking", "drive": "Yatra"][rawValue]! }
     var symbol: String { ["home": "house.fill", "work": "briefcase.fill", "car": "car.fill", "sign": "parkingsign", "drive": "location.north.fill"][rawValue]! }
     var link: URL { URL(string: "yatra://\(rawValue)")! }
 }

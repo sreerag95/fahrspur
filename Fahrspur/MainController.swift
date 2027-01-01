@@ -40,7 +40,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         c.mediaTypesRequiringUserActionForPlayback = []
         c.userContentController.add(Weak(self), name: "fs")
         c.userContentController.addUserScript(WKUserScript(source: Self.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        web = WKWebView(frame: view.bounds, configuration: c)
+        web = Page(frame: view.bounds, configuration: c)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false
         web.backgroundColor = .clear
@@ -401,6 +401,9 @@ private final class Weak: NSObject, WKScriptMessageHandler {
     init(_ t: WKScriptMessageHandler) { to = t }
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(u, didReceive: m) }
 }
+
+/// Without the bar with arrows above the keyboard: it covered the suggestions.
+private final class Page: WKWebView { override var inputAccessoryView: UIView? { nil } }
 
 /// Serves the page from inside the app, so it opens without internet.
 private final class Files: NSObject, WKURLSchemeHandler {
