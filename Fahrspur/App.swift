@@ -16,5 +16,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         w.rootViewController = MainController()
         w.makeKeyAndVisible()
         window = w
+        for c in options.urlContexts { Beside.shared.link(c.url) }
+        if let i = options.shortcutItem { Errand.push(i.type) }
     }
+    func scene(_ s: UIScene, openURLContexts c: Set<UIOpenURLContext>) { for x in c { Beside.shared.link(x.url) } }
+    /// A long press on the icon.
+    func windowScene(_ s: UIWindowScene, performActionFor i: UIApplicationShortcutItem, completionHandler done: @escaping (Bool) -> Void) { Errand.push(i.type); done(true) }
 }

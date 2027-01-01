@@ -5,7 +5,7 @@ options:
   createIntermediateGroups: true
 settings:
   SWIFT_VERSION: "5.1"
-  MARKETING_VERSION: "7.6"
+  MARKETING_VERSION: "7.7"
   CURRENT_PROJECT_VERSION: "1"
 targets:
   Fahrspur:
@@ -27,6 +27,7 @@ targets:
     dependencies:
       - target: FahrspurLive
       - sdk: AppIntents.framework
+      - sdk: Contacts.framework
       - { framework: Vendor/build-ios/sherpa-onnx.xcframework, embed: false }
       - { framework: Vendor/build-ios/ios-onnxruntime/1.27.0/onnxruntime.xcframework, embed: false }
     settings:
@@ -50,5 +51,6 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: app.fahrspur.nav.live
       INFOPLIST_FILE: FahrspurLive/Info.plist
       TARGETED_DEVICE_FAMILY: "1"
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: LIVE
       CODE_SIGNING_ALLOWED: "NO"
       SKIP_INSTALL: "YES"

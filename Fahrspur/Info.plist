@@ -11,6 +11,13 @@
 <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>LSRequiresIPhoneOS</key><true/>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.fahrspur.nav</string><key>CFBundleTypeRole</key><string>Viewer</string><key>CFBundleURLSchemes</key><array><string>yatra</string></array></dict></array>
+<key>UIApplicationShortcutItems</key><array>
+<dict><key>UIApplicationShortcutItemType</key><string>home</string><key>UIApplicationShortcutItemTitle</key><string>Drive home</string><key>UIApplicationShortcutItemIconSymbolName</key><string>house.fill</string></dict>
+<dict><key>UIApplicationShortcutItemType</key><string>work</string><key>UIApplicationShortcutItemTitle</key><string>Drive to work</string><key>UIApplicationShortcutItemIconSymbolName</key><string>briefcase.fill</string></dict>
+<dict><key>UIApplicationShortcutItemType</key><string>car</string><key>UIApplicationShortcutItemTitle</key><string>Find my car</string><key>UIApplicationShortcutItemIconSymbolName</key><string>car.fill</string></dict>
+<dict><key>UIApplicationShortcutItemType</key><string>sign</string><key>UIApplicationShortcutItemTitle</key><string>Can I park here?</string><key>UIApplicationShortcutItemIconSymbolName</key><string>parkingsign</string></dict>
+</array>
 <key>LSApplicationQueriesSchemes</key><array><string>waze</string></array>
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
@@ -30,5 +37,6 @@
 <key>NSMicrophoneUsageDescription</key><string>So that you can talk to the assistant and say your destination.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Turns what you say to the assistant into text.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>To tell you when to leave for your next appointment. The calendar stays on this phone.</string>
+<key>NSContactsUsageDescription</key><string>So that you can type or say a name and drive to the address in your contacts. They stay on this phone; only the address you choose is looked up on the map.</string>
 <key>NSMotionUsageDescription</key><string>Measures how the phone is tilted in its holder.</string>
 </dict></plist>

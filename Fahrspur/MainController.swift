@@ -1,5 +1,4 @@
 import UIKit
-import UserNotifications
 import WebKit
 import MapKit
 import AVFoundation
@@ -90,10 +89,11 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         voice.natural.onWork = { [weak self] on in self?.eyes.calm = on }
         Parked.shared.onLeft = { [weak self] j in guard let self, self.loaded else { return false }; _ = Parked.shared.take(); self.js("window.fsParked&&fsParked(\(j))"); return true }
         NotificationCenter.default.addObserver(forName: Errand.note, object: nil, queue: .main) { [weak self] _ in self?.errands() }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["waze"]); UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["waze"]); self?.errands() }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in Beside.shared.front(); self?.errands() }
         Net.start()
         Net.onChange = { [weak self] up, dear in self?.js("window.fsNet&&fsNet(\(up),\(dear))") }
         NewEar.prepare()
+        Beside.shared.onState = { [weak self] in Ready.tell { t in self?.js("window.fsReady&&fsReady(\(t))") } }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.voice.refresh() }
     }
 
@@ -157,34 +157,6 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
         Log.add("PAGE STOPPED by iOS, app uses \(Log.memory) MB; loading it again")
         loaded = false; back = true; w.reload()
-    }
-
-    // MARK: Waze beside Yatra
-
-    /// Opens the same destination in Waze. An app cannot come back to the front by itself: either a shortcut that the driver has made
-    /// opens Waze and then Yatra again, or a note at the top of the screen brings him back with one tap.
-    private func waze(_ b: [String: Any]) {
-        guard let la = b["la"] as? Double, let lo = b["lo"] as? Double, let w = URL(string: "waze://?ll=\(la),\(lo)&navigate=yes"), UIApplication.shared.canOpenURL(w),
-              UIApplication.shared.applicationState == .active else {
-            Log.add("Waze not opened: not on this phone, or Yatra is not in front"); js("window.fsWaze&&fsWaze(false)"); return
-        }
-        let done: (Bool) -> Void = { [weak self] ok in Log.add("Waze opened: \(ok)"); self?.js("window.fsWaze&&fsWaze(\(ok))") }
-        if b["back"] as? Bool == true, let x = w.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-           let u = URL(string: "shortcuts://run-shortcut?name=Yatra%20and%20Waze&input=text&text=\(x)") {
-            UIApplication.shared.open(u) { ok in Log.add("shortcut for Waze: \(ok)"); done(ok) }; return
-        }
-        let c = UNUserNotificationCenter.current()
-        c.requestAuthorization(options: [.alert, .sound]) { ok, _ in
-            DispatchQueue.main.async {
-                UIApplication.shared.open(w) { opened in
-                    done(opened)
-                    guard opened, ok else { return }
-                    let n = UNMutableNotificationContent()
-                    n.title = "Back to Yatra"; n.body = "Waze is running. Tap here."; n.interruptionLevel = .timeSensitive
-                    c.add(UNNotificationRequest(identifier: "waze", content: n, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1.5, repeats: false)))
-                }
-            }
-        }
     }
 
     // Links such as Street View open in the browser.
@@ -311,7 +283,9 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "net": Net.tell()
         case "awake": UIApplication.shared.isIdleTimerDisabled = b["on"] as? Bool ?? false
         case "parkAsked": Parked.shared.asked()
-        case "shortcuts": if let u = URL(string: "shortcuts://") { UIApplication.shared.open(u) }
+        case "shortcuts":
+            if b["new"] as? Bool == true { Beside.shared.state = "" }
+            if let u = URL(string: b["new"] as? Bool == true ? "shortcuts://create-shortcut" : b["auto"] as? Bool == true ? "shortcuts://create-automation" : "shortcuts://") { UIApplication.shared.open(u) }
         #if targetEnvironment(simulator)
         case "simPark": Parked.shared.left(after: 0.2, tries: 0)
         case "simSiri": Task { _ = try? await TakeMeHome().perform() }
@@ -361,7 +335,18 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
         case "beside": Sound.shared.beside2 = b["on"] as? Bool ?? false
-        case "waze": waze(b)
+        case "waze": Beside.shared.go(b["la"] as? Double ?? 0, b["lo"] as? Double ?? 0) { [weak self] ok in self?.js("window.fsWaze&&fsWaze(\(ok))") }
+        case "wazeTry": Beside.shared.trial { [weak self] ok in self?.js("window.fsWazeTry&&fsWazeTry(\(ok))") }
+        case "ready": Ready.tell { [weak self] t in self?.js("window.fsReady&&fsReady(\(t))") }
+        case "allow": Ready.allow(b["k"] as? String ?? "") { [weak self] in Ready.tell { t in self?.js("window.fsReady&&fsReady(\(t))") } }
+        case "people":
+            let q = b["q"] as? String ?? ""
+            People.find(q) { [weak self] t in self?.js("window.fsPeople&&fsPeople(\(quote(q)),\(t))") }
+        case "clip": Clip.look { [weak self] n in self?.js("window.fsClip&&fsClip(\(n))") }
+        case "clipGet": Clip.get { [weak self] t in self?.js("window.fsClipText&&fsClipText(\(t.map(quote) ?? "null"))") }
+        case "mapLink":
+            let id = b["id"] as? String ?? ""
+            Clip.follow(b["url"] as? String ?? "") { [weak self] t in self?.js("window.fsMapLink&&fsMapLink(\(quote(id)),\(t.map(quote) ?? "null"))") }
         case "carVoice": Sound.shared.carWay = b["way"] as? Int ?? 0
         case "wake": ears.handsFree(b["on"] as? Bool ?? false)
         case "lookReady": js("window.fsLookReady&&fsLookReady(\(quote(Scene.state)))"); if Scene.ready { scene.warm() }
@@ -392,7 +377,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     /// The page uses the normal web calls for position and speech; these hand them to the phone.
     private static let shim = """
-    window.FSN=13;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
+    window.FSN=14;(()=>{const post=(a,o)=>webkit.messageHandlers.fs.postMessage({a,...o});
     const G=window.__geo={last:null,w:new Map(),q:[],id:1,
      fix(p){this.last=p;const o={coords:p,timestamp:p.t};for(const f of this.w.values())f[0](o);const q=this.q;this.q=[];q.forEach(f=>f[0](o));if(!this.w.size)post('unlocate')},
      err(c){const e={code:c,message:'location'};for(const f of this.w.values())f[1]&&f[1](e);const q=this.q;this.q=[];q.forEach(f=>f[1]&&f[1](e))}};

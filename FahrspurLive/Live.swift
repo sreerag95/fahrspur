@@ -3,7 +3,9 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct LiveBundle: WidgetBundle { var body: some Widget { TripCard() } }
+struct LiveBundle: WidgetBundle {
+    var body: some Widget { TripCard(); WaysWidget(); HomeButton(); WorkButton(); CarButton(); SignButton(); OpenButton() }
+}
 
 struct TripCard: Widget {
     private let blue = Color(red: 0.063, green: 0.078, blue: 0.086)
