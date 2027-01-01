@@ -1,0 +1,9 @@
+The network that finds cars, people and bicycles (Fahrspur/RoadNet.mlpackage) was trained further with 245 pictures of
+The KITTI Vision Benchmark Suite, recorded in Karlsruhe.
+
+Andreas Geiger, Philip Lenz, Raquel Urtasun: Are we ready for Autonomous Driving? The KITTI Vision Benchmark Suite, CVPR 2012.
+https://www.cvlibs.net/datasets/kitti/
+
+The data set is published under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 licence
+(https://creativecommons.org/licenses/by-nc-sa/3.0/). The pictures themselves are not part of this project.
+This app is for private use and is not sold.
