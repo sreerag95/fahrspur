@@ -1,0 +1,18 @@
+name: Probe
+options: { bundleIdPrefix: app.probe, deploymentTarget: { iOS: "26.0" } }
+settings: { SWIFT_VERSION: "5.1", CODE_SIGNING_ALLOWED: "NO" }
+targets:
+  Probe:
+    type: application
+    platform: iOS
+    sources: [App]
+    info: { path: App/Info.plist, properties: { UILaunchScreen: {}, UIBackgroundModes: [audio], LSApplicationQueriesSchemes: [maps, shortcuts], CFBundleURLTypes: [{ CFBundleURLSchemes: [probe] }] } }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: app.probe.a }
+  ProbeUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UI]
+    dependencies: [{ target: Probe }]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: app.probe.ui, GENERATE_INFOPLIST_FILE: "YES" }
+schemes:
+  Probe: { build: { targets: { Probe: all, ProbeUI: [test] } }, test: { targets: [ProbeUI] } }
