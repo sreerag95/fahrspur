@@ -3,7 +3,7 @@ final class UI: XCTestCase {
     override func setUp() { continueAfterFailure = true }
     func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
     func run(_ b: String, _ wait: Double) {
-        let a = XCUIApplication(); a.launch(); _ = a.buttons[b].waitForExistence(timeout: 20); a.buttons[b].tap()
+        let a = XCUIApplication(); a.activate(); sleep(2); if a.buttons["clear"].exists { a.buttons["clear"].tap() }; _ = a.buttons[b].waitForExistence(timeout: 20); a.buttons[b].tap()
         for i in 1...Int(wait / 2) { sleep(2); print("RESULT \(b) after \(i * 2) s: state \(a.state.rawValue) (4 = in front)"); if i == 2 { shot(b + "-4s") } }
         shot(b + "-end"); let front = a.state == .runningForeground; if !front { a.activate(); sleep(1) }
         print("RESULT \(b): in front by itself \(front), log: \(a.staticTexts["log"].label)")
@@ -16,22 +16,19 @@ final class UI: XCTestCase {
         dump(s, "sc2")
         let plus = s.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Create' OR label CONTAINS[c] 'New Shortcut' OR label == 'Add' OR identifier CONTAINS[c] 'create'")).firstMatch
         if plus.exists { plus.tap() }; sleep(3); dump(s, "sc3")
-        let f = s.searchFields.firstMatch.exists ? s.searchFields.firstMatch : s.textFields.firstMatch
-        if f.exists { f.tap(); sleep(1); f.typeText(n); sleep(3); dump(s, "sc4") }
-        let r = s.cells.containing(NSPredicate(format: "label CONTAINS %@", n)).firstMatch
-        if r.exists { r.tap() } else { let q = s.staticTexts[n].firstMatch; if q.exists { q.tap() } }
-        sleep(3); dump(s, "sc5")
-        for m in more {
-            let f = s.searchFields.firstMatch.exists ? s.searchFields.firstMatch : s.textFields.firstMatch
-            if f.exists { f.tap(); sleep(1); f.typeText(m); sleep(3); dump(s, "more " + m) }
-            let r = s.cells.containing(NSPredicate(format: "label CONTAINS %@", m)).firstMatch
-            if r.exists { r.tap() } else { let q = s.staticTexts[m].firstMatch; if q.exists { q.tap() } }
+        for m in [n] + more {
+            let f = s.searchFields.firstMatch; _ = f.waitForExistence(timeout: 8); f.tap(); sleep(2)
+            let k = s.buttons["Continue"].firstMatch; if k.exists { k.tap(); sleep(2); if !s.keyboards.firstMatch.exists { f.tap(); sleep(1) } }
+            f.typeText(m)
+            let r = s.cells.matching(NSPredicate(format: "label == %@", m)).firstMatch
+            print("RESULT the action \(m) is in the list: \(r.waitForExistence(timeout: 20))"); if !r.exists { dump(s, "missing " + m) } else { r.tap() }
             sleep(3); dump(s, "after " + m)
         }
         for t in ["Done", "Close"] where s.buttons[t].firstMatch.exists { s.buttons[t].firstMatch.tap(); sleep(2); break }
         dump(s, "sc6")
     }
-    func test7() { make("Way one"); run("appshortcut", 16); run("appshortcut", 12) }
-    func test8() { make("Way two"); run("second", 16); run("second", 12) }
-    func test9() { make("Go and wait", ["Wait", "Come back"]); run("third", 18); run("third", 14) }
+    func test3() { make("Way three"); run("run Way three", 14); run("run Way three", 14) }
+    func test4() { make("Way four"); run("run Way four", 14); run("run Way four", 14) }
+    func test5() { make("Way one"); run("run Way one", 14); run("run Way one", 14) }
+    func test6() { make("Go and wait", ["Wait", "Come back"]); run("run Go and wait", 14); run("run Go and wait", 14) }
 }

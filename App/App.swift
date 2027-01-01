@@ -31,6 +31,27 @@ struct Two: AppIntent {
         return .result()
     }
 }
+struct Three: AppIntent {
+    static var title: LocalizedStringResource = "Way three"
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+    @MainActor func perform() async throws -> some IntentResult & OpensIntent {
+        let bg = UIApplication.shared.beginBackgroundTask(); defer { UIApplication.shared.endBackgroundTask(bg) }
+        if UIApplication.shared.applicationState != .active { do { try await continueInForeground(alwaysConfirm: false); Box.shared.add("first ok") } catch { Box.shared.add("first refused") } }
+        for _ in 0..<20 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
+        let ok = await maps(); Box.shared.add("Three maps \(ok)"); try await Task.sleep(nanoseconds: 3_000_000_000); Box.shared.add("Three waited")
+        return .result(opensIntent: ComeBack())
+    }
+}
+struct Four: AppIntent {
+    static var title: LocalizedStringResource = "Way four"
+    static var openAppWhenRun = true
+    @MainActor func perform() async throws -> some IntentResult & OpensIntent {
+        let bg = UIApplication.shared.beginBackgroundTask(); defer { UIApplication.shared.endBackgroundTask(bg) }
+        for _ in 0..<20 where UIApplication.shared.applicationState != .active { try await Task.sleep(nanoseconds: 100_000_000) }
+        let ok = await maps(); Box.shared.add("Four maps \(ok)"); try await Task.sleep(nanoseconds: 3_000_000_000); Box.shared.add("Four waited")
+        return .result(opensIntent: ComeBack())
+    }
+}
 struct OpenWait: AppIntent {
     static var title: LocalizedStringResource = "Go and wait"
     static var openAppWhenRun = true
@@ -41,7 +62,6 @@ struct GoThere: AppIntent {
     func perform() async throws -> some IntentResult & OpensIntent { Box.shared.add("only open"); return .result(opensIntent: OpenURLIntent(URL(string: "maps://?q=Hanau")!)) }
 }
 struct ComeBack: AppIntent { static var title: LocalizedStringResource = "Come back"; static var openAppWhenRun = true; func perform() async throws -> some IntentResult { Box.shared.add("come back"); return .result() } }
-struct Cuts: AppShortcutsProvider { static var appShortcuts: [AppShortcut] { AppShortcut(intent: Both(), phrases: ["Open both with \(.applicationName)"], shortTitle: "Way one", systemImageName: "car") } }
 
 @main struct ProbeApp: App {
     @StateObject var b = Box.shared
@@ -54,13 +74,12 @@ struct Cuts: AppShortcutsProvider { static var appShortcuts: [AppShortcut] { App
     func go(_ u: String) { UIApplication.shared.open(URL(string: u)!) { ok in b.add("open \(ok)") } }
     var body: some Scene { WindowGroup { ScrollView { VStack(spacing: 12) {
         Text(b.log).accessibilityIdentifier("log")
+        Button("clear") { b.log = "" }
         Button("later3") { later(3) }
         ForEach([0.0, 0.1, 0.3, 0.6, 1.0], id: \.self) { s in Button("now\(s)") { now(s) } }
         Button("intent", intent: Both())
         Button("missing") { go("shortcuts://x-callback-url/run-shortcut?name=Yatra%20and%20Waze&input=text&text=abc&x-success=probe%3A%2F%2Fok&x-cancel=probe%3A%2F%2Fcancel&x-error=probe%3A%2F%2Ferr") }
         Button("plain") { go("shortcuts://run-shortcut?name=Yatra%20and%20Waze") }
-        Button("second") { go("shortcuts://x-callback-url/run-shortcut?name=Way%20two&x-success=probe%3A%2F%2Fok&x-error=probe%3A%2F%2Ferr") }
-        Button("third") { go("shortcuts://x-callback-url/run-shortcut?name=Go%20and%20wait&x-success=probe%3A%2F%2Fok&x-error=probe%3A%2F%2Ferr") }
-        Button("appshortcut") { go("shortcuts://x-callback-url/run-shortcut?name=Way%20one&x-success=probe%3A%2F%2Fok&x-error=probe%3A%2F%2Ferr") }
+        ForEach(["Way one", "Way three", "Way four", "Go and wait"], id: \.self) { n in Button("run " + n) { go("shortcuts://x-callback-url/run-shortcut?name=" + n.replacingOccurrences(of: " ", with: "%20") + "&x-error=probe%3A%2F%2Ferr") } }
     }.padding() }.onOpenURL { u in b.add("URL \(u.absoluteString.prefix(90))") } } }
 }
