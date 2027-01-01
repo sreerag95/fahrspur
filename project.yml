@@ -1,0 +1,18 @@
+name: Taps
+options: { bundleIdPrefix: app.probe, deploymentTarget: { iOS: "18.0" } }
+settings: { SWIFT_VERSION: "5.1", CODE_SIGNING_ALLOWED: "NO" }
+targets:
+  Other:
+    type: application
+    platform: iOS
+    sources: [App]
+    info: { path: App/Info.plist, properties: { CFBundleDisplayName: Other, UILaunchScreen: {}, UIBackgroundModes: [audio], CFBundleURLTypes: [{ CFBundleURLSchemes: [waze] }] } }
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: app.probe.other }
+  Taps:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UI]
+    dependencies: [{ target: Other }]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: app.probe.taps, GENERATE_INFOPLIST_FILE: "YES" }
+schemes:
+  Taps: { build: { targets: { Other: all, Taps: [test] } }, test: { targets: [Taps] } }
