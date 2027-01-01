@@ -1,0 +1,81 @@
+01-01 17:41:12.499 ======== start, version 7.7, arm64, iOS 26.2
+01-01 17:41:13.719 in foreground
+01-01 17:41:13.743 camera stopped: The operation could not be completed
+01-01 17:41:19.175 new ear de-DE: loading
+01-01 17:41:31.678 own ear: wait
+01-01 17:41:32.295 page: place list 45867
+01-01 17:41:34.143 own ear: loading
+01-01 17:41:35.387 page: map starts before all pieces are there
+01-01 17:41:35.387 page: map ready
+01-01 17:41:38.852 page: places around 96
+01-01 17:41:42.525 memory 211 MB, heat 0, battery -100%
+01-01 17:41:48.756 page: offline map 100 km, from 0
+01-01 17:41:50.867 page: streets and addresses around 3754
+01-01 17:41:54.086 page: places around 1543 in 1926 ms
+01-01 17:42:06.405 shortcut for Waze started: true
+01-01 17:42:11.537 in background
+01-01 17:42:13.389 memory 228 MB, heat 0, battery -100%
+01-01 17:42:13.393 the shortcut says after 11.5 s: Could not find the shortcut “Yatra and Waze.”
+01-01 17:42:13.394 return from Waze: none
+01-01 17:42:13.687 in foreground
+01-01 17:42:16.069 own ear: opening
+01-01 17:42:24.793 own ear: open after 8722 ms, second ear true
+01-01 17:42:24.794 own ear: ready
+01-01 17:42:30.684 Waze opened: true, note allowed: true
+01-01 17:42:33.333 in background
+01-01 17:43:01.367 new ear de-DE: ready
+01-01 17:43:03.775 memory 725 MB, heat 0, battery -100%
+01-01 17:43:03.836 new ear en-IN: loading
+01-01 17:43:12.701 memory 725 MB, heat 0, battery -100%
+01-01 17:43:42.779 memory 725 MB, heat 0, battery -100%
+01-01 17:44:27.350 memory 725 MB, heat 0, battery -100%
+01-01 17:44:43.261 memory 725 MB, heat 0, battery -100%
+01-01 17:45:13.485 memory 725 MB, heat 0, battery -100%
+01-01 17:45:45.716 memory 725 MB, heat 0, battery -100%
+01-01 17:46:13.517 memory 725 MB, heat 0, battery -100%
+01-01 17:46:43.046 memory 725 MB, heat 0, battery -100%
+01-01 17:46:46.418 in foreground
+01-01 17:46:53.178 return from Waze: will try the shortcut
+01-01 17:47:03.012 in background
+01-01 17:47:34.377 memory 725 MB, heat 0, battery -100%
+01-01 17:47:44.518 memory 725 MB, heat 0, battery -100%
+01-01 17:47:47.726 in foreground
+01-01 17:47:53.529 shortcut for Waze started: true
+01-01 17:47:54.378 in background
+01-01 17:48:01.312 in foreground
+01-01 17:48:02.016 the shortcut opened Waze: true, stays 6 s
+01-01 17:48:03.351 in background
+01-01 17:48:09.545 in foreground
+01-01 17:48:09.628 back from Waze by itself after 16.2 s
+01-01 17:48:09.629 return from Waze: ok
+01-01 17:48:12.579 memory 726 MB, heat 0, battery -100%
+01-01 17:48:25.604 shortcut for Waze started: true
+01-01 17:48:26.511 in background
+01-01 17:48:34.074 in foreground
+01-01 17:48:25.369 new ear en-IN: ready
+01-01 17:48:35.064 the shortcut opened Waze: true, stays 6 s
+01-01 17:48:36.032 in background
+01-01 17:48:42.577 memory 727 MB, heat 0, battery -100%
+01-01 17:48:44.845 in foreground
+01-01 17:48:44.883 back from Waze by itself after 19.5 s
+01-01 17:48:56.428 shortcut for Waze started: true
+01-01 17:48:57.254 in background
+01-01 17:49:00.423 in foreground
+01-01 17:49:01.139 the shortcut opened Waze: true, stays 6 s
+01-01 17:49:02.113 in background
+01-01 17:49:07.780 in foreground
+01-01 17:49:07.933 back from Waze by itself after 11.6 s
+01-01 17:49:12.578 memory 727 MB, heat 0, battery -100%
+01-01 17:49:27.901 shortcut for Waze started: true
+01-01 17:49:28.722 in background
+01-01 17:49:32.662 in foreground
+01-01 17:49:33.613 the shortcut opened Waze: true, stays 6 s
+01-01 17:49:34.495 in background
+01-01 17:49:40.699 in foreground
+01-01 17:49:40.766 back from Waze by itself after 13.0 s
+01-01 17:49:42.579 memory 728 MB, heat 0, battery -100%
+01-01 17:50:12.578 memory 728 MB, heat 0, battery -100%
+01-01 17:50:42.578 memory 728 MB, heat 0, battery -100%
+01-01 17:51:12.578 memory 728 MB, heat 0, battery -100%
+01-01 17:51:42.577 memory 728 MB, heat 0, battery -100%
+01-01 17:52:12.579 memory 728 MB, heat 0, battery -100%
