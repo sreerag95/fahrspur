@@ -1,0 +1,16 @@
+name: Probe the shortcut
+on: { push: { branches: [probe] } }
+permissions: { contents: read }
+jobs:
+  sign:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sw_vers; mkdir out; python3 mk.py "out/Yatra and Waze.wflow"; cp "out/Yatra and Waze.wflow" "out/in.shortcut"; shortcuts help sign || true
+          for m in anyone people-who-know-me; do perl -e 'alarm 120; exec @ARGV' shortcuts sign --mode $m --input out/in.shortcut --output "out/$m.shortcut"; echo "$m -> $?"; done; ls -la out; head -c 200 out/anyone.shortcut | xxd | head -5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "signed-${{ matrix.os }}", path: out }
