@@ -335,8 +335,8 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
         case "beside": Sound.shared.beside2 = b["on"] as? Bool ?? false
-        case "waze": Beside.shared.go(b["la"] as? Double ?? 0, b["lo"] as? Double ?? 0) { [weak self] ok in self?.js("window.fsWaze&&fsWaze(\(ok))") }
-        case "wazeTry": Beside.shared.trial { [weak self] ok in self?.js("window.fsWazeTry&&fsWazeTry(\(ok))") }
+        case "waze": Beside.shared.stay = b["stay"] as? Double ?? 6; Beside.shared.go(b["la"] as? Double ?? 0, b["lo"] as? Double ?? 0) { [weak self] ok in self?.js("window.fsWaze&&fsWaze(\(ok))") }
+        case "wazeTry": Beside.shared.stay = b["stay"] as? Double ?? 6; Beside.shared.trial { [weak self] ok in self?.js("window.fsWazeTry&&fsWazeTry(\(ok))") }
         case "ready": Ready.tell { [weak self] t in self?.js("window.fsReady&&fsReady(\(t))") }
         case "allow": Ready.allow(b["k"] as? String ?? "") { [weak self] in Ready.tell { t in self?.js("window.fsReady&&fsReady(\(t))") } }
         case "people":
