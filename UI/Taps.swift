@@ -9,7 +9,7 @@ final class Taps: XCTestCase {
     func ask() {
         for _ in 0..<5 {
             var hit = false
-            for n in ["Allow While Using App", "Allow Full Access", "Allow", "OK", "Continue", "Share All Contacts", "Allow Paste", "Always Allow"] { let b = board.buttons[n].firstMatch; if b.exists && b.isHittable { say("iOS asks: \(board.alerts.firstMatch.label) -> \(n)"); b.tap(); hit = true; sleep(1); break } }
+            for n in ["Allow While Using App", "Allow Full Access", "Allow", "OK", "Continue", "Share All Contacts", "Allow Paste", "Always Allow", "Open"] { let b = board.buttons[n].firstMatch; if b.exists && b.isHittable { say("iOS asks: \(board.alerts.firstMatch.label) -> \(n)"); b.tap(); hit = true; sleep(1); break } }
             if !hit { break }
         }
     }
@@ -50,21 +50,23 @@ final class Taps: XCTestCase {
         if !tap("More buttons") || !y.webViews.staticTexts["Whole route"].waitForExistence(timeout: 4) { say("the menu did not open, buttons: " + y.webViews.buttons.allElementsBoundByIndex.prefix(30).map(\.label).joined(separator: " | ")) }; shot("47-menu"); tap("End navigation"); sleep(2); shot("48-end")
     }
     func makeShortcut() {
-        let s = XCUIApplication(bundleIdentifier: "com.apple.shortcuts"); sleep(4); shot("50-shortcuts")
+        let s = XCUIApplication(bundleIdentifier: "com.apple.shortcuts"); sleep(4)
         for t in ["Continue", "Get Started"] where s.buttons[t].exists { s.buttons[t].tap(); sleep(2) }
-        let f = s.searchFields.firstMatch
-        if !f.waitForExistence(timeout: 8) || s.navigationBars["All Shortcuts"].exists { let p = s.buttons["Create Shortcut"].firstMatch; if p.exists { say("the link did not open a new shortcut"); p.tap(); sleep(3) } }
+        shot("50-shortcuts"); let p = s.buttons["Create Shortcut"].firstMatch; say("the plus is there: \(p.waitForExistence(timeout: 8))"); if p.exists { p.tap() }; sleep(3)
+        let f = s.searchFields.firstMatch; guard f.waitForExistence(timeout: 8) else { return say("no search field") }
         f.tap(); sleep(2); let k = s.buttons["Continue"].firstMatch; if k.exists { k.tap(); sleep(2); if !s.keyboards.firstMatch.exists { f.tap(); sleep(1) } }
         f.typeText("Yatra and"); let r = s.cells.matching(NSPredicate(format: "label == %@", "Yatra and Waze")).firstMatch
-        say("the action is offered: \(r.waitForExistence(timeout: 20))"); shot("51-action"); if r.exists { r.tap() }; sleep(3); shot("52-made"); s.buttons["Back"].firstMatch.tap(); sleep(2); shot("53-list")
+        say("the action is offered: \(r.waitForExistence(timeout: 20))"); shot("51-action"); if r.exists { r.tap() }; sleep(4); shot("52-made")
+        say("its name at the top: \(s.navigationBars.firstMatch.identifier)"); s.buttons["Back"].firstMatch.tap(); sleep(3); shot("53-list")
+        say("in the list: \(s.cells.allElementsBoundByIndex.prefix(4).map(\.label))")
     }
     func test3return() {
         open(); tap("Settings"); tap("Phone and car"); sleep(2); ask()
         let t = b("Try it now"); if t.waitForExistence(timeout: 5) { t.tap() }; sleep(2); ask()
         for i in 1...5 { sleep(2); ask(); say("no shortcut yet, \(i * 2) s: Yatra \(y.state.rawValue), the other \(other.state.rawValue)") }; shot("49-banner")
         y.activate(); sleep(2); tap("Make the shortcut"); makeShortcut(); y.activate(); sleep(3); shot("54-page")
-        for n in 1...3 { if !tap("Try it now") { break }; for i in 1...8 { sleep(2); ask(); say("try \(n), \(i * 2) s: Yatra \(y.state.rawValue), the other \(other.state.rawValue)") }; y.activate(); sleep(2) }
-        shot("55-works")
+        for n in 1...4 { if !tap("Try it now") { break }; for i in 1...8 { sleep(2); ask(); say("try \(n), \(i * 2) s: Yatra \(y.state.rawValue), the other \(other.state.rawValue)") }; y.activate(); sleep(2) }
+        shot("55-works"); tap("Done"); sleep(1)
     }
     func test4goAgain() { test2drive() }
     func test5outside() {
@@ -74,7 +76,7 @@ final class Taps: XCTestCase {
         if p.exists { p.tap(); sleep(7); ask(); shot("61-sign") }
         XCUIDevice.shared.press(.home); sleep(2)
         board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2); sleep(2); shot("62-edit")
-        let e = board.buttons["Edit"].firstMatch; if e.exists { e.tap(); sleep(1); let a = board.buttons["Add Widget"].firstMatch; if a.exists { a.tap(); sleep(3); shot("63-widgets"); let f = board.searchFields.firstMatch; if f.exists { f.tap(); f.typeText("Yatra"); sleep(3); shot("64-found"); board.cells.firstMatch.tap(); sleep(3); shot("65-small"); board.swipeLeft(); sleep(2); shot("66-medium"); let add = board.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch; if add.exists { add.tap(); sleep(2); XCUIDevice.shared.press(.home); sleep(2); shot("67-on-screen") } } } }
+        let e = board.buttons["Edit"].firstMatch; if e.exists { e.tap(); sleep(1); let a = board.buttons["Add Widget"].firstMatch; if a.exists { a.tap(); sleep(3); shot("63-widgets"); let f = board.searchFields.firstMatch; if f.exists { f.tap(); f.typeText("Yatra"); sleep(3); shot("64-found"); let c = board.cells.firstMatch; if c.waitForExistence(timeout: 8) { c.tap() } else { board.staticTexts["Yatra"].firstMatch.tap() }; sleep(3); shot("65-small"); board.swipeLeft(); sleep(2); shot("66-medium"); let add = board.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch; if add.exists { add.tap(); sleep(2); XCUIDevice.shared.press(.home); sleep(2); shot("67-on-screen") } } } }
     }
     /// Another app in front, the phone locked, the page again: nothing may be lost.
     func test6away() {
