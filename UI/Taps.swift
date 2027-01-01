@@ -52,14 +52,17 @@ final class Taps: XCTestCase {
     func makeShortcut() {
         let s = XCUIApplication(bundleIdentifier: "com.apple.shortcuts"); sleep(4)
         for t in ["Continue", "Get Started"] where s.buttons[t].exists { s.buttons[t].tap(); sleep(2) }
-        shot("50-shortcuts"); let p = s.buttons["Create Shortcut"].firstMatch; say("the plus is there: \(p.waitForExistence(timeout: 8))"); if p.exists { p.tap() }; sleep(3)
+        shot("50-shortcuts"); let p = s.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Create' OR label CONTAINS[c] 'New Shortcut' OR label == 'Add' OR identifier CONTAINS[c] 'create'")).firstMatch
+        let head = s.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'New Shortcut'")).firstMatch
+        for n in 1...3 where !head.exists { let e = p.waitForExistence(timeout: 6); say("plus \(n): \(e)"); if e { p.tap() } else { s.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.097)).tap() }; _ = head.waitForExistence(timeout: 8) }
+        say("the editor is open: \(head.exists)")
         let f = s.searchFields.firstMatch; guard f.waitForExistence(timeout: 8) else { return say("no search field") }
         f.tap(); sleep(2); let k = s.buttons["Continue"].firstMatch; if k.exists { k.tap(); sleep(2); if !s.keyboards.firstMatch.exists { f.tap(); sleep(1) } }
         f.typeText("Yatra and"); let r0 = s.cells.matching(NSPredicate(format: "label == %@", "Yatra and Waze")).firstMatch
         for n in 1...5 where !r0.waitForExistence(timeout: 8) { say("not offered yet, \(n), cells: \(s.cells.allElementsBoundByIndex.prefix(5).map(\.label))"); let c = s.buttons["Clear text"].firstMatch; if c.exists { c.tap() } else { f.tap() }; sleep(1); f.typeText(n % 2 == 0 ? "Yatra and" : "Yatra") }
         let r = s.cells.matching(NSPredicate(format: "label == %@", "Yatra and Waze")).firstMatch
         say("the action is offered: \(r.waitForExistence(timeout: 20))"); shot("51-action"); if r.exists { r.tap() }; sleep(4); shot("52-made")
-        say("its name at the top: \(s.navigationBars.firstMatch.identifier)"); s.buttons["Back"].firstMatch.tap(); sleep(3); shot("53-list")
+        say("its name at the top: \(s.navigationBars.firstMatch.identifier)"); let bk = s.buttons["Back"].firstMatch; if bk.exists { bk.tap() }; sleep(3); shot("53-list")
         say("in the list: \(s.cells.allElementsBoundByIndex.prefix(4).map(\.label))")
     }
     func test3return() {
