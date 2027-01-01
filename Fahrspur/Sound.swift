@@ -26,6 +26,25 @@ final class Sound: NSObject, CXCallObserverDelegate {
     var carWay = 0 { didSet { if oldValue != carWay { now = nil; Log.add("voice in the car: \(["car turns music down", "car pauses music", "iPhone speaker"][min(2, max(0, carWay))])") } } }
     private var told = 0
     private var wasCar = false
+
+    // MARK: another guide beside us, for example Waze
+    /// Both speak through the car. iOS does not say who speaks, only that another app plays something. A sentence has just begun
+    /// and ends soon, music goes on: so our words wait only for a sound that began a moment ago, and never longer than three seconds.
+    var beside2 = false {
+        didSet {
+            guard oldValue != beside2 else { return }
+            ear?.invalidate(); ear = nil; began = nil
+            Log.add("another guide speaks too: \(beside2)")
+            if beside2 { ear = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.look() } }
+        }
+    }
+    private var ear: Timer?
+    private var began: Date?
+    private func look() {
+        if !AVAudioSession.sharedInstance().isOtherAudioPlaying { began = nil } else if began == nil { began = Date() }
+    }
+    /// True while another app is in the middle of a sentence.
+    private var othersTurn: Bool { if let b = began, beside2, AVAudioSession.sharedInstance().isOtherAudioPlaying { return Date().timeIntervalSince(b) < 6 }; return false }
     static var car: Bool { let a = AVAudioSession.sharedInstance(); return a.currentRoute.outputs.contains { $0.portType == .carAudio || $0.portType == .bluetoothHFP } || a.availableInputs?.contains { $0.portType == .carAudio } == true }
     /// In a car, an open microphone stops the music and turns the whole sound into a phone call. So neither the wake word nor
     /// the siren listener ever keeps it open there, whatever is set: it opens only while the driver has tapped the microphone.
@@ -128,8 +147,14 @@ final class Sound: NSObject, CXCallObserverDelegate {
         if listening || hold && !Self.car { set(Mode(record: listening, duck: false)) } else if now != nil { release() }
     }
     /// Calls back when sound can play without losing the first word. At once, if nothing has to change.
-    func speak(_ go: @escaping () -> Void) {
+    func speak(_ go: @escaping () -> Void) { speak(go, 0) }
+    private func speak(_ go: @escaping () -> Void, _ waited: Double) {
         closing?.cancel(); closing = nil
+        if othersTurn, waited < 3 {
+            if waited == 0 { Log.add("waits for the other guide") }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.speak(go, waited + 0.25) }
+            return
+        }
         let music = AVAudioSession.sharedInstance().isOtherAudioPlaying
         // while listening, or while music is already down, nothing has to change
         var m = now ?? Mode(record: listening, duck: false)

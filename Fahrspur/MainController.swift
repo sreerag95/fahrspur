@@ -331,6 +331,13 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "place":
             brain.place(b["heard"] as? [String] ?? [], b["near"] as? [String] ?? []) { [weak self] t in self?.js("window.fsPlace&&fsPlace(\(quote(t)))") }
         case "again": ears.hearAgain(from: b["from"] as? Double ?? 0, names: b["names"] as? [String] ?? [])
+        case "beside": Sound.shared.beside2 = b["on"] as? Bool ?? false
+        case "waze":
+            // the same place in Waze. It shows itself on the car's screen, and the driver comes back here
+            guard let la = b["la"] as? Double, let lo = b["lo"] as? Double, let u = URL(string: "waze://?ll=\(la),\(lo)&navigate=yes"), UIApplication.shared.canOpenURL(u) else {
+                Log.add("Waze is not on this phone"); js("window.fsWaze&&fsWaze(false)"); return
+            }
+            UIApplication.shared.open(u) { [weak self] ok in Log.add("Waze opened: \(ok)"); self?.js("window.fsWaze&&fsWaze(\(ok))") }
         case "carVoice": Sound.shared.carWay = b["way"] as? Int ?? 0
         case "wake": ears.handsFree(b["on"] as? Bool ?? false)
         case "lookReady": js("window.fsLookReady&&fsLookReady(\(quote(Scene.state)))"); if Scene.ready { scene.warm() }
