@@ -286,7 +286,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
         case "parkAsked": Parked.shared.asked()
         case "shortcuts":
             if b["new"] as? Bool == true { Beside.shared.state = "" }
-            if let u = URL(string: b["new"] as? Bool == true ? "shortcuts://create-shortcut" : b["auto"] as? Bool == true ? "shortcuts://create-automation" : "shortcuts://") { UIApplication.shared.open(u) }
+            if let u = URL(string: b["auto"] as? Bool == true ? "shortcuts://create-automation" : "shortcuts://") { UIApplication.shared.open(u) }
         #if targetEnvironment(simulator)
         case "simPark": Parked.shared.left(after: 0.2, tries: 0)
         case "simSiri": Task { _ = try? await TakeMeHome().perform() }
