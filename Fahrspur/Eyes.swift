@@ -94,6 +94,14 @@ final class Eyes: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         clear.videoGravity = .resizeAspectFill
         clear.isHidden = true
         NotificationCenter.default.addObserver(self, selector: #selector(resume), name: .AVCaptureSessionInterruptionEnded, object: session)
+        let n = NotificationCenter.default
+        n.addObserver(forName: .AVCaptureSessionWasInterrupted, object: session, queue: nil) { m in Log.add("camera interrupted, reason \(m.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int ?? 0)") }
+        // the camera service of iOS can break down: then it starts again by itself
+        n.addObserver(forName: .AVCaptureSessionRuntimeError, object: session, queue: nil) { [weak self] m in
+            Log.add("camera stopped: \((m.userInfo?[AVCaptureSessionErrorKey] as? Error)?.localizedDescription ?? "?")")
+            self?.q.asyncAfter(deadline: .now() + 0.7) { self?.resume() }
+        }
+        n.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in self?.resume() }
     }
 
     func start(_ done: @escaping (Bool) -> Void) {

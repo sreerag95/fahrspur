@@ -190,6 +190,7 @@ final class MainController: UIViewController, WKScriptMessageHandler, WKNavigati
             if let h = b["hgt"] as? Double { eyes.height = Float(h) }
             UIApplication.shared.isIdleTimerDisabled = on
             place.driving(on)
+            OwnEar.shared.driving = on
             if on {
                 UIDevice.current.isBatteryMonitoringEnabled = true
                 let d = UIDevice.current, low = ProcessInfo.processInfo.isLowPowerModeEnabled, full = d.batteryState == .charging || d.batteryState == .full

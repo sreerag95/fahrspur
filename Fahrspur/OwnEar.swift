@@ -108,7 +108,17 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
         guard state == "ready", !busy, waiting.isEmpty else { return }
         q.async { guard !self.asleep else { return }; ear_free(); self.asleep = true; Log.add("own ear rests, now \(Log.memory) MB") }
     }
-    func rise() { q.async { self.awake() } }
+    func rise() { nap?.cancel(); nap = nil; q.async { self.awake() } }
+    /// On a drive the map, the camera and perhaps Waze need the memory. Then the big ear sleeps between two questions;
+    /// it wakes up while the driver is still speaking.
+    var driving = false { didSet { if driving != oldValue { doze(driving ? 8 : nil) } } }
+    private var nap: DispatchWorkItem?
+    private func doze(_ s: Double?) {
+        nap?.cancel(); nap = nil
+        guard let s else { return }
+        let w = DispatchWorkItem { [weak self] in guard let self, self.driving else { return }; self.rest() }
+        nap = w; DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
+    }
     private func awake() {
         guard asleep, let m = Bundle.main.url(forResource: "earmap", withExtension: "bin", subdirectory: "web"), let d = try? Data(contentsOf: m) else { return }
         let t0 = Date(), ok = d.withUnsafeBytes { ear_load(Self.file("ear.onnx").path, $0.bindMemory(to: UInt8.self).baseAddress!, Int32(d.count), 3) }
@@ -144,7 +154,7 @@ final class OwnEar: NSObject, URLSessionDownloadDelegate {
             if r.db < 24 { (r.T3, r.plain) = words(x) }
             r.ms = Int(Date().timeIntervalSince(t0) * 1000)
             let a = r
-            DispatchQueue.main.async { self.busy = false; self.cache = (turn, a); self.flush(a) }
+            DispatchQueue.main.async { self.busy = false; self.cache = (turn, a); self.flush(a); if self.driving { self.doze(60) } }
         }
     }
     private func flush(_ r: Said) { let w = waiting; waiting = []; w.forEach { $0(r) } }
