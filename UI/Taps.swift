@@ -69,7 +69,7 @@ final class Taps: XCTestCase {
         open(); tap("Settings"); tap("Phone and car"); sleep(2); ask()
         let t = b("Try it now"); if t.waitForExistence(timeout: 5) { t.tap() }; sleep(2); ask()
         for i in 1...5 { sleep(2); ask(); say("no shortcut yet, \(i * 2) s: Yatra \(y.state.rawValue), the other \(other.state.rawValue)") }; shot("49-banner")
-        y.activate(); sleep(2); tap("Make the shortcut"); makeShortcut(); y.activate(); sleep(3); shot("54-page")
+        let sh = XCUIApplication(bundleIdentifier: "com.apple.shortcuts"); sh.launch(); sleep(230); sh.terminate(); y.activate(); sleep(3); tap("Make the shortcut"); makeShortcut(); y.activate(); sleep(3); shot("54-page")
         for n in 1...4 { if !tap("Try it now") { break }; for i in 1...8 { sleep(2); ask(); say("try \(n), \(i * 2) s: Yatra \(y.state.rawValue), the other \(other.state.rawValue)") }; y.activate(); sleep(2) }
         shot("55-works"); tap("Done"); sleep(1)
     }
