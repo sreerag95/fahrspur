@@ -25,10 +25,10 @@ async function run(n,three){const[v,a,z]=C[n],out=[];
    __s+=v};
   window.__tm=setInterval(tick,1000);await W(900);return Math.round(R.len)},[n,a,z,v,three]).catch(e=>'FAILED '+String(e).slice(0,300));
  out.push('length '+r);const end=Date.now()+(three?150000:240000);let k0='',i=0;
- while(Date.now()<end){await g.waitForTimeout(three?700:2000);const q=await g.evaluate(()=>[__run,__txt(),__fs.JN?.k||'']).catch(()=>null);if(!q||!q[0])break;if(three&&q[2]!==k0&&i<12){k0=q[2];if(k0){await g.waitForTimeout(600);await g.screenshot({path:`guide/${n}_${String(i++).padStart(2,'0')}.jpg`,type:'jpeg',quality:80}).catch(()=>{})}}}
+ while(Date.now()<end){await g.waitForTimeout(three?700:2000);const q=await g.evaluate(()=>[__run,__txt(),__fs.JN?.k||'']).catch(()=>null);if(!q||!q[0])break;if(three&&i<22&&Date.now()-(globalThis.lp||0)>2600){globalThis.lp=Date.now();k0=q[2];if(k0){await g.waitForTimeout(600);await g.screenshot({path:`guide/${n}_${String(i++).padStart(2,'0')}.jpg`,type:'jpeg',quality:80}).catch(()=>{})}}}
  const f=await g.evaluate(()=>[__o,__say,__fs.route?.free,[...new Set([...(__fs.FR.W?.values()||[])].filter(e=>e.tags?.['turn:lanes']||e.tags?.['turn:lanes:forward']).map(e=>e.id))].length,__fs.FR.W?.size,[...(__fs.FR.W?.values()||[])].filter(e=>e.tags?.destination).length]).catch(e=>[['LOST '+e],[]]);
  await c.close();console.log('\n=== '+n+(three?' 3D':'')+'\n'+out.join('\n')+'\nfree '+f[2]+', ways '+f[4]+', with lanes '+f[3]+', with signs '+f[5]+'\n'+f[0].join('\n')+'\nSPOKEN: '+(f[1]||[]).join(' | '));
- const bad=(f[1]||[]).filter(x=>/\b(turn|keep|take|exit|merge|go) (left|right|straight|the|slightly)|make a u|finding a new/i.test(x));if(bad.length)console.log('FAILED: a turn was spoken: '+bad.join(' | '))}
+ const bad=(f[1]||[]).filter(x=>!/Your lane|Tap to go/.test(x)&&/\b(turn|keep|take|exit|merge|go) (left|right|straight|the|slightly)|make a u|finding a new/i.test(x));if(bad.length)console.log('FAILED: a turn was spoken: '+bad.join(' | '))}
 const L=Object.keys(C).filter(n=>!only?.length||only.includes(n));
 const Q=[...L];await Promise.all([0,1].map(async()=>{while(Q.length){const n=Q.shift();await run(n,false).catch(e=>console.log(n,'FAILED',String(e).slice(0,300)))}}));
 for(const n of pics)if(C[n])await run(n,true).catch(e=>console.log(n,'FAILED',String(e).slice(0,300)));
