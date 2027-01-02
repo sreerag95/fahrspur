@@ -1,0 +1,5 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+2027-01-02 21:01:29.514 Fahrspur[2838:15152] -canOpenURL: failed for URL: "waze://" - error: "The operation couldn’t be completed. (OSStatus error -10814.)"
+2027-01-02 21:01:56.461 Fahrspur[2838:15169] No Assistant asset for language en-IN
+2027-01-02 21:01:56.463 Fahrspur[2838:15169] No Assistant asset for language de-DE
+2027-01-02 21:10:00.462 Fahrspur[2838:15152] -canOpenURL: failed for URL: "waze://" - error: "The operation couldn’t be completed. (OSStatus error -10814.)"

@@ -1,0 +1,371 @@
+01-02 21:01:16.682 ======== start, version 8.0, arm64, iOS 26.2
+01-02 21:01:18.222 in foreground
+01-02 21:01:18.250 camera stopped: The operation could not be completed
+01-02 21:01:22.016 new ear de-DE: loading
+01-02 21:01:29.035 test: card pictures made
+01-02 21:01:29.145 camera stopped: The operation could not be completed
+01-02 21:01:29.150 own ear: wait
+01-02 21:01:29.861 page: place list 45867
+01-02 21:01:30.702 own ear: loading
+01-02 21:01:32.140 test: models ready
+01-02 21:01:39.469 cars around say 2.7 up, gravity 0.0
+01-02 21:01:41.119 test: road done, depth: nothing
+01-02 21:01:41.817 page: map is late 
+01-02 21:01:41.817 page: places around 96
+01-02 21:01:41.817 page: map did not come up, once more 1
+01-02 21:01:41.817 page: map starts again
+01-02 21:01:46.691 memory 241 MB, heat 0, battery -100%
+01-02 21:01:46.800 page: map starts before all pieces are there
+01-02 21:01:46.800 page: map ready
+01-02 21:01:47.869 page: offline map 100 km, from 0
+01-02 21:01:48.968 words, exact: 1.3 s, 1 lines
+01-02 21:01:48.994 words, quick: 1286 ms, 1 lines
+01-02 21:01:49.209 test: PLATES 1 after 3 s {x:904,y:343,w:92,h:48,t:"22 - 6 h"} hz 0.047000002 {w:1280,h:720,f:1100.000,s:[{x:904.820,y:268.742,w:90.823,h:90.735,p:0.943,k:89,q:0.979},{x:904.375,y:343.848,w:92.796,h:48.805,p:0.911,k:145,q:0.935}]}
+01-02 21:01:50.753 page: streets and addresses around 3754
+01-02 21:01:51.485 night vision ready
+01-02 21:01:53.347 test: fog done
+01-02 21:01:53.485 test: new models ready
+01-02 21:01:55.726 test: words {w:1280,h:720,t:[["Würzburg",494,137,192,43,1.00],["Hanau A 45",520,199,240,37,1.00]]}
+01-02 21:01:56.168 test: arrows [] in 33 ms
+LIGHTS 00 41 32 00 22 12 41 61 10 00 40 12 00 03 40 53 01 13 00 03 40 00 12 12
+ARROWS 3 1 5 2 3 0 2 4 0 6 3 2 3 5 2 0 0 2 2 1 0 6 0 2 5 5 3
+01-02 21:01:56.168 test: eyes done
+01-02 21:02:06.339 made 5.3 s of speech in 9.82 s, 6 steps
+01-02 21:02:06.811 own ear: opening
+01-02 21:02:10.093 made 1.9 s of speech in 3.75 s, 5 steps
+01-02 21:02:11.888 page: places around 1543 in 6575 ms
+01-02 21:02:16.692 memory 797 MB, heat 0, battery -100%
+01-02 21:02:17.531 made 2.5 s of speech in 7.43 s, 5 steps
+01-02 21:02:18.889 own ear: open after 12076 ms, second ear true
+01-02 21:02:18.889 own ear: ready
+01-02 21:02:24.236 made 3.6 s of speech in 6.70 s, 5 steps
+01-02 21:02:25.022 siren heard 63
+01-02 21:02:26.009 test: speech done
+01-02 21:02:26.069 keychain refused the key: -34018, using a protected file
+01-02 21:02:26.090 gemini test: picture without camera none
+01-02 21:02:26.131 Gemini gemini-3.5-flash-lite: 400 Unknown name store
+01-02 21:02:26.147 Gemini gemini-3.5-flash-lite answered after 64 ms
+01-02 21:02:26.149 gemini test: {"heard":"test","actions":[],"say":"text 5, image/jpeg 4 255.216.255.9, image/jpeg 7 255.216.255.224, audio/wav 63482 82.73.70.70, key test-key, thinking true"}  64 ms, key gone true
+01-02 21:02:34.777 phone brain: Error Domain=FoundationModels.LanguageModelSession.GenerationError Code=-1 "(null)" UserInfo={NSMultipleUnderlyingErrorsKey=(
+    "Error Domain=FoundationModels.LanguageModelSession.GenerationError Co
+01-02 21:02:34.779 plan test: no model here
+01-02 21:02:35.310 page: speed limits from the map 85 % 1641 ms
+01-02 21:02:35.757 page: voice for the trip 45 sentences
+01-02 21:02:35.757 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:36.269 put together from 2 pieces, 4.1 s, ahead
+01-02 21:02:36.453 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:36.562 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:37.885 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:38.020 page: aerial photo Hessen 359 KB
+01-02 21:02:38.250 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:40.079 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:40.600 page: trip prepared Hanau 0 of 14 by Gemini
+01-02 21:02:41.228 page: aerial photo Bayern 242 KB
+01-02 21:02:41.793 made 0.8 s of speech in 5.51 s, 8 steps, ahead
+01-02 21:02:41.795 put together from 2 pieces, 3.1 s, ahead
+01-02 21:02:41.798 put together from 3 pieces, 4.9 s, ahead
+01-02 21:02:43.365 page: aerial photo Bayern 256 KB
+01-02 21:02:43.407 page: aerial photo Bayern 237 KB
+01-02 21:02:46.405 page: aerial photo Hessen 280 KB
+01-02 21:02:46.692 memory 926 MB, heat 0, battery -100%
+01-02 21:02:46.732 page: aerial photo Hessen 324 KB
+01-02 21:02:47.134 page: aerial photo Hessen 245 KB
+01-02 21:02:47.418 page: aerial photo Hessen 258 KB
+01-02 21:02:47.654 page: aerial photo Hessen 254 KB
+01-02 21:02:48.204 page: aerial photo Hessen 252 KB
+01-02 21:02:48.944 page: aerial photo Hessen 261 KB
+01-02 21:02:49.079 page: aerial photo Hessen 422 KB
+01-02 21:02:49.651 page: aerial photo Hessen 271 KB
+01-02 21:02:49.691 page: aerial photo Hessen 264 KB
+01-02 21:02:49.832 page: aerial photos kept 14
+01-02 21:02:54.196 page: settings {"view":"road","look":"","scr":"dark","air":"1","mute":false,"hgt":1.22}
+01-02 21:02:54.197 page: drive starts (simulated) 17 km
+01-02 21:02:56.485 sound mode 1: without microphone, 1594 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+01-02 21:02:56.717 made 3.5 s of speech in 14.92 s, 8 steps, ahead
+01-02 21:02:57.238 card: shown
+01-02 21:02:57.240 page: scene model needs iOS 27
+01-02 21:02:57.457 page: preview lane 180 m 0 wrong ones before
+01-02 21:03:00.778 made 0.9 s of speech in 3.38 s, 8 steps, ahead
+01-02 21:03:13.335 name made: 3 of 3 takes, the ear says 0.80
+01-02 21:03:13.340 put together from 4 pieces, 3.4 s, ahead
+01-02 21:03:13.444 put together from 5 pieces, 4.6 s, ahead
+01-02 21:03:13.459 put together from 5 pieces, 4.5 s, ahead
+01-02 21:03:13.473 put together from 4 pieces, 3.2 s, ahead
+01-02 21:03:13.475 put together from 5 pieces, 4.4 s, ahead
+01-02 21:03:13.478 put together from 5 pieces, 4.3 s, ahead
+01-02 21:03:16.704 memory 952 MB, heat 0, battery -100%
+01-02 21:03:16.904 made 1.6 s of speech in 3.43 s, 8 steps, ahead
+01-02 21:03:19.359 made 3.3 s of speech in 2.45 s, 8 steps, ahead
+01-02 21:03:21.814 made 2.9 s of speech in 2.45 s, 8 steps, ahead
+01-02 21:03:28.932 page: map with lanes and limits taken while driving
+01-02 21:03:30.384 name made: 2 of 6 takes, the ear says 1.00
+01-02 21:03:31.544 new ear de-DE: ready
+01-02 21:03:35.620 page: graphics rich 47 ms {"roads":46,"houses":312,"trees":5376,"bushes":2,"lamps":0,"real":0} longest steps {"list":10,"leaves":2,"shape":0,"town":62,"bake":4457,"around":2,"photo":928,"mirror":12980,"ground":3777,"things":2985}
+01-02 21:03:43.444 name made: 6 of 6 takes, the ear says 0.33
+01-02 21:03:43.447 put together from 3 pieces, 2.7 s, ahead
+01-02 21:03:43.450 put together from 4 pieces, 3.9 s, ahead
+01-02 21:03:43.451 put together from 4 pieces, 3.8 s, ahead
+01-02 21:03:43.452 put together from 3 pieces, 2.5 s, ahead
+01-02 21:03:43.453 put together from 4 pieces, 3.8 s, ahead
+01-02 21:03:43.454 put together from 4 pieces, 3.7 s, ahead
+01-02 21:03:43.533 put together from 3 pieces, 2.5 s, ahead
+01-02 21:03:43.535 put together from 4 pieces, 3.7 s, ahead
+01-02 21:03:43.549 put together from 2 pieces, 2.0 s, ahead
+01-02 21:03:43.565 put together from 2 pieces, 2.0 s, ahead
+01-02 21:03:43.573 put together from 2 pieces, 1.9 s, ahead
+01-02 21:03:43.592 put together from 2 pieces, 3.6 s, ahead
+01-02 21:03:43.594 put together from 3 pieces, 5.4 s, ahead
+01-02 21:03:46.697 memory 959 MB, heat 0, battery -100%
+01-02 21:03:48.812 made 3.6 s of speech in 5.22 s, 8 steps, ahead
+01-02 21:03:49.136 page: says: In 200 metres, at the roundabout, take the second exit onto Nürnberger Straße
+01-02 21:03:49.143 page: preview roundabout 216 m 0 wrong ones before
+01-02 21:03:50.923 page: parking 183 on the map 0 live 8 shown
+01-02 21:03:53.127 page: too fast 76 in 50 map
+01-02 21:03:53.517 page: says: Much too fast. The limit is 50.
+01-02 21:03:58.905 name made: 3 of 6 takes, the ear says 1.00
+01-02 21:03:58.908 put together from 2 pieces, 2.1 s, ahead
+01-02 21:03:58.910 put together from 3 pieces, 4.9 s
+01-02 21:03:58.920 voice starts 9777 ms after it was asked, 4.9 s
+01-02 21:04:01.208 made 0.9 s of speech in 2.28 s, 5 steps
+01-02 21:04:01.212 put together from 3 pieces, 4.9 s, ahead
+01-02 21:04:01.217 put together from 3 pieces, 3.9 s, ahead
+01-02 21:04:04.112 page: 30 pictures a second for a while 210 of 240 were late
+01-02 21:04:04.652 name made: 1 of 3 takes, the ear says 1.00
+01-02 21:04:04.654 put together from 2 pieces, 1.7 s, ahead
+01-02 21:04:04.657 put together from 3 pieces, 3.5 s, ahead
+01-02 21:04:05.994 page: preview roundabout 123 m 0 wrong ones before
+01-02 21:04:07.082 made 1.8 s of speech in 2.43 s, 8 steps, ahead
+01-02 21:04:07.094 put together from 2 pieces, 3.3 s, ahead
+01-02 21:04:11.622 aerial www.gds-srv.hessen.de: 0 The request timed out. 
+01-02 21:04:12.502 aerial www.gds-srv.hessen.de: 0 The request timed out. 
+01-02 21:04:13.057 page: say now 50
+01-02 21:04:13.057 page: says: At the roundabout, take the second exit onto Nürnberger Straße
+01-02 21:04:13.068 voice starts 9 ms after it was asked, 3.6 s
+01-02 21:04:14.988 aerial www.gds-srv.hessen.de: 0 The request timed out. 
+01-02 21:04:16.695 memory 966 MB, heat 0, battery -100%
+01-02 21:04:18.549 page: preview roundabout 34 m 0 wrong ones before
+01-02 21:04:18.843 page: say now 13
+01-02 21:04:18.843 page: says: Keep right towards Hanau-Stadtmitte, Hanau-Nord
+01-02 21:04:18.847 voice starts 3 ms after it was asked, 2.5 s
+01-02 21:04:18.850 put together from 4 pieces, 4.3 s, ahead
+01-02 21:04:20.724 page: aerial photo Hessen 254 KB
+01-02 21:04:22.403 page: aerial photo Hessen 421 KB
+01-02 21:04:22.583 new ear en-IN: loading
+01-02 21:04:45.557 page: graphics rich 64 ms {"roads":130,"houses":87784,"trees":369,"bushes":161,"lamps":134,"real":1249} longest steps {"town":70,"bake":1681,"around":274,"photo":42,"mirror":1,"ground":176,"things":1335,"shape":0,"list":0,"leaves":1}
+01-02 21:04:46.692 memory 964 MB, heat 0, battery -100%
+01-02 21:04:47.264 page: says: In 100 metres, at the roundabout, take the second exit
+01-02 21:04:47.285 page: preview roundabout 95 m 0 wrong ones before
+01-02 21:04:47.341 put together from 2 pieces, 3.6 s
+01-02 21:04:47.399 voice starts 113 ms after it was asked, 3.6 s
+01-02 21:05:06.433 new ear en-IN: ready
+01-02 21:05:06.693 page: say now 48
+01-02 21:05:06.693 page: says: At the roundabout, take the second exit
+01-02 21:05:06.730 voice starts 35 ms after it was asked, 2.4 s
+01-02 21:05:10.403 page: satellite map kept 232 of 232
+01-02 21:05:16.693 memory 965 MB, heat 0, battery -100%
+01-02 21:05:32.693 page: heard: what is next
+01-02 21:05:32.715 page: answer: In 40 metres, at the roundabout, take the second exit.
+01-02 21:05:32.717 page: says: In 40 metres, at the roundabout, take the second exit.
+01-02 21:05:32.718 page: answered by phone, at once 20 ms
+01-02 21:05:34.763 page: heard: how much time is left
+01-02 21:05:34.801 page: answer: 14 minutes left. You will arrive at 9:19 PM.
+01-02 21:05:34.802 page: says: 14 minutes left. You will arrive at 9:19 PM.
+01-02 21:05:34.803 page: answered by phone, at once 39 ms
+01-02 21:05:36.084 made 3.9 s of speech in 3.36 s, 5 steps
+01-02 21:05:36.840 page: heard: where am i
+01-02 21:05:37.397 page: preview roundabout 45 m 0 wrong ones before
+01-02 21:05:37.523 page: answer: You are on AB 25, in Alzenau.
+01-02 21:05:37.523 page: says: You are on AB 25, in Alzenau.
+01-02 21:05:37.524 page: answered by phone 678 ms
+01-02 21:05:38.268 made 1.4 s of speech in 2.18 s, 5 steps
+01-02 21:05:38.873 page: heard: find a petrol pump
+01-02 21:05:39.068 page: heard again  | English 
+01-02 21:05:41.037 page: says: Signal right and take this exit
+01-02 21:05:41.549 page: places around 2025 in 2615 ms
+01-02 21:05:42.191 page: heard as a petrol pump
+01-02 21:05:42.191 page: found 
+01-02 21:05:42.192 page: answer: I could not find a petrol pump. Please say the street and the town.
+01-02 21:05:42.192 page: says: I could not find a petrol pump. Please say the street and the town.
+01-02 21:05:42.192 page: answered by phone 3317 ms
+01-02 21:05:42.820 made 2.3 s of speech in 4.55 s, 5 steps
+01-02 21:05:42.906 page: heard: find a charging station
+01-02 21:05:43.042 page: search charging station  119 found, store e.on 211 m | EWE Go 806 m open | Charging station 646 m | EVA Alzenau 951 m
+01-02 21:05:43.052 page: answer: The best one is e.on in Alzenau, 210 metres behind us. Shall we go there? The others are on the screen.
+01-02 21:05:43.052 page: says: The best one is e.on in Alzenau, 210 metres behind us. Shall we go there? The others are on the screen.
+01-02 21:05:43.053 page: answered by phone 140 ms
+01-02 21:05:44.985 page: heard: any Indian restaurant nearby
+01-02 21:05:45.213 page: search Indian restaurant  11 found, store Maharaja 1101 m | Soul Tikka 10872 m | Curry & Co. 3807 m | Maya Indian House 11108 m closed
+01-02 21:05:45.213 page: answer: The best one is Maharaja in Alzenau, 1.1 kilometres behind us. Shall we go there? The others are on the screen.
+01-02 21:05:45.213 page: says: The best one is Maharaja in Alzenau, 1.1 kilometres behind us. Shall we go there? The others are on the screen.
+01-02 21:05:45.213 page: answered by phone 227 ms
+01-02 21:05:45.941 made 2.0 s of speech in 3.12 s, 5 steps
+01-02 21:05:46.691 memory 968 MB, heat 0, battery -100%
+01-02 21:05:47.035 page: heard: how is the weather
+01-02 21:05:47.177 page: answer: It is 3 degrees, rain. The chance of rain in the next hours is 38 percent. The road can be icy.
+01-02 21:05:47.177 page: says: It is 3 degrees, rain. The chance of rain in the next hours is 38 percent. The road can be icy.
+01-02 21:05:47.178 page: answered by phone 144 ms
+01-02 21:05:47.568 page: graphics rich 61 ms {"roads":95,"houses":35319,"trees":1056,"bushes":295,"lamps":44,"real":453} longest steps {"town":82,"bake":299,"around":5,"photo":29,"mirror":1,"ground":5,"things":9,"shape":0}
+01-02 21:05:49.040 page: heard: navigate to Hanover railway station
+01-02 21:05:49.137 page: heard again  | English 
+01-02 21:05:50.480 made 5.4 s of speech in 4.54 s, 5 steps
+01-02 21:05:51.819 page: heard as Hanover Bahnhof
+01-02 21:05:51.819 page: found Hannover Hauptbahnhof, Niki-de-Saint-Phalle-Promenade 30161 Hannover 1.00 258 km
+01-02 21:05:51.820 page: answered by phone 2781 ms
+01-02 21:05:51.820 page: answer: Do you mean Hannover Hauptbahnhof, 258 kilometres away?
+01-02 21:05:51.820 page: says: Do you mean Hannover Hauptbahnhof, 258 kilometres away?
+01-02 21:05:52.149 made 1.4 s of speech in 1.67 s, 5 steps
+01-02 21:05:56.309 made 5.0 s of speech in 4.16 s, 5 steps
+01-02 21:05:56.320 voice starts 4498 ms after it was asked, 5.0 s
+01-02 21:05:57.018 page: heard again  | English 
+01-02 21:05:57.249 page: heard as Dettingen Bahnhof
+01-02 21:05:57.249 page: found Bahnhof, Bahnhofstraße 63791 Dettingen 0.99 5 km | Parkplatz am Bahnhof Dettingen am Main, 63791 Dettingen 0.64 5 km | Bahnhofstraße, 63791 Dettingen 0.50 5 km | Dettingen (Main), Auwanne 63791 Dettingen 0.40 5 km
+01-02 21:05:58.452 page: heard again  | English 
+01-02 21:06:00.693 page: heard as Hanover Bahnhof
+01-02 21:06:00.693 page: found Hannover Hauptbahnhof, Niki-de-Saint-Phalle-Promenade 30161 Hannover 1.00 258 km
+01-02 21:06:01.899 page: heard again  | English 
+01-02 21:06:02.427 page: heard as Kahl Bahnhof / Kahl am Main Bahnhof
+01-02 21:06:02.427 page: found Kahl (KVG), 63796 Kahl am Main 0.99 3 km | Kahl (Main), 63796 Kahl am Main 0.99 3 km | Bahnhof, Bahnhofstraße 63796 Kahl am Main 0.99 3 km | Bahnhofstraße, 63796 Kahl am Main 0.44 3 km
+01-02 21:06:03.632 page: heard again  | English 
+01-02 21:06:04.914 page: heard as Aschaffenburg Hauptbahnhof
+01-02 21:06:04.914 page: found Parkhaus Am Hauptbahnhof, Elisenstraße 24 63739 Aschaffenburg 0.65 14 km
+01-02 21:06:06.498 page: preview roundabout 60 m 0 wrong ones before
+01-02 21:06:06.540 page: preview roundabout 60 m 0 wrong ones before
+01-02 21:06:06.623 page: preview roundabout 60 m 0 wrong ones before
+01-02 21:06:06.710 page: preview off ramp 250 m 0 wrong ones before
+01-02 21:06:06.790 page: preview fork 60 m 0 wrong ones before
+01-02 21:06:06.879 page: preview off ramp 250 m 0 wrong ones before
+01-02 21:06:06.957 page: preview fork 60 m 0 wrong ones before
+01-02 21:06:07.042 page: preview fork 60 m 0 wrong ones before
+01-02 21:06:07.118 page: preview off ramp 250 m 0 wrong ones before
+01-02 21:06:07.174 page: preview roundabout 60 m 0 wrong ones before
+01-02 21:06:07.244 page: preview end of road 60 m 1 wrong ones before
+01-02 21:06:07.311 page: preview turn 60 m 0 wrong ones before
+01-02 21:06:11.895 camera stopped: The operation could not be completed
+01-02 21:06:16.692 memory 971 MB, heat 0, battery -100%
+01-02 21:06:22.859 page: photo server slow Hessen
+01-02 21:06:24.998 page: drive ends
+01-02 21:06:26.306 page: offline map 9 km, from 0
+01-02 21:06:31.262 aerial www.gds-srv.hessen.de: 0 The request timed out. 
+01-02 21:06:32.612 page: offline map 9 km, from 154
+01-02 21:06:46.512 page: streets and addresses around 6627
+01-02 21:06:46.693 memory 972 MB, heat 0, battery -100%
+01-02 21:07:16.691 memory 972 MB, heat 0, battery -100%
+01-02 21:07:46.696 memory 972 MB, heat 0, battery -100%
+01-02 21:08:16.690 memory 972 MB, heat 0, battery -100%
+01-02 21:08:46.691 memory 972 MB, heat 0, battery -100%
+01-02 21:09:16.693 memory 972 MB, heat 0, battery -100%
+01-02 21:09:46.692 memory 972 MB, heat 0, battery -100%
+01-02 21:09:54.020 page: way from the saved map 4844 46 1
+01-02 21:09:56.152 page: places around 1400 in 942 ms
+01-02 21:09:56.789 page: places around 2979 in 515 ms
+01-02 21:09:56.817 page: drive ends
+01-02 21:09:57.674 errand: home
+01-02 21:09:57.684 page: errand home
+01-02 21:09:58.886 page: settings {"view":"road","look":"day","scr":"dark","air":"1","mute":false,"hgt":1.22}
+01-02 21:09:58.938 page: drive starts  18 km
+01-02 21:09:58.946 keeping moments of this drive
+01-02 21:09:58.948 page: the BMW guides, Yatra only shows
+01-02 21:09:58.948 page: says: Going home. 17.7 kilometres, 16 minutes.
+01-02 21:09:59.229 page: scene model needs iOS 27
+01-02 21:10:00.443 card: shown
+01-02 21:10:00.464 Waze not opened: not on this phone, or Yatra is not in front
+01-02 21:10:01.208 page: signposts around me 115 0.9 s
+01-02 21:10:02.142 page: speed limits from the map 86 % 1850 ms
+01-02 21:10:03.201 page: says: Your BMW says the turns. I show you the lanes and the signposts, and I tell you who goes first.
+01-02 21:10:03.922 made 0.6 s of speech in 4.97 s, 5 steps
+01-02 21:10:03.950 sound mode 2: without microphone, 25 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+01-02 21:10:04.302 voice starts 5354 ms after it was asked, 0.6 s
+01-02 21:10:04.554 car saved
+01-02 21:10:04.650 page: car saved by itself end of the trip 
+01-02 21:10:04.650 page: drive ends
+01-02 21:10:04.674 kept 0 moments, 0 clips, 0 kB, sensors 4 kB
+01-02 21:10:05.344 page: battery -100 %  
+01-02 21:10:09.194 made 3.2 s of speech in 5.24 s, 5 steps
+01-02 21:10:16.692 memory 972 MB, heat 0, battery -100%
+01-02 21:10:18.334 page: drive ends
+01-02 21:10:19.373 car saved
+01-02 21:10:19.418 page: car saved by itself  
+01-02 21:10:26.086 page: houses kept 81
+01-02 21:10:33.337 car saved
+01-02 21:10:33.377 shortcut save: true
+01-02 21:10:33.455 page: car saved by itself  
+01-02 21:10:46.691 memory 972 MB, heat 0, battery -100%
+01-02 21:10:51.162 own ear test: 136, 35 and 0 steps, 3957 ms, voice 31.405424 dB above the noise
+01-02 21:10:52.687 page: drive ends
+01-02 21:10:55.230 page: settings {"view":"camera","look":"day","scr":"dark","air":"1","mute":false,"hgt":1.22}
+01-02 21:10:55.238 page: drive starts (simulated) 1 km
+01-02 21:10:55.275 page: practice drive from 0
+01-02 21:10:55.509 page: scene model needs iOS 27
+01-02 21:10:56.083 sound mode 3: without microphone, 2 ms, new, in , out Speaker, 48000 Hz, other sound of the iPhone false, volume 60 %
+01-02 21:10:56.193 card: shown
+01-02 21:10:56.426 page: the map on the screen looks empty 1 238,240,238,255 simple 
+01-02 21:10:56.474 page: voice for the trip 7 sentences
+01-02 21:10:58.666 page: parking 95 on the map 0 live 8 shown
+01-02 21:10:58.667 page: says: Parking is 200 metres from your destination. Tap to go there.
+01-02 21:11:01.235 page: graphics rich 80 ms {"roads":134,"houses":117467,"trees":232,"bushes":240,"lamps":107,"real":1505} longest steps {"town":109,"bake":385,"around":45,"photo":44,"mirror":1,"ground":3,"things":13,"list":6,"leaves":1,"shape":0}
+01-02 21:11:09.659 name made: 2 of 3 takes, the ear says 1.00
+01-02 21:11:09.663 put together from 2 pieces, 2.0 s, ahead
+01-02 21:11:09.730 voice starts 11059 ms after it was asked, 3.0 s
+01-02 21:11:09.743 put together from 3 pieces, 3.7 s, ahead
+01-02 21:11:09.756 put together from 2 pieces, 2.4 s, ahead
+01-02 21:11:15.896 page: speed limits from the map 79 % 19424 ms
+01-02 21:11:16.691 memory 972 MB, heat 0, battery -100%
+01-02 21:11:20.703 page: photos 0 to 440 40 found 34 used
+01-02 21:11:25.204 page: photos 440 to 656 7 found 6 used
+01-02 21:11:36.555 page: satellite map kept 247 of 247
+01-02 21:11:46.692 memory 1022 MB, heat 0, battery -100%
+01-02 21:12:04.212 page: graphics rich 73 ms {"roads":354,"houses":157294,"trees":87,"bushes":13,"lamps":107,"real":2137} longest steps {"town":611,"bake":799,"around":22,"photo":35,"mirror":1,"ground":46,"things":44,"list":1,"leaves":0,"shape":0}
+01-02 21:12:04.347 page: sign 254 No bicycles 22 m 2 looks  -7.9
+01-02 21:12:09.083 page: aerial photo Hessen 236 KB
+01-02 21:12:09.222 page: aerial photo Hessen 207 KB
+01-02 21:12:16.692 memory 1065 MB, heat 0, battery -100%
+01-02 21:12:18.273 page: 30 pictures a second for a while 240 of 240 were late
+01-02 21:12:46.693 memory 1089 MB, heat 0, battery -100%
+01-02 21:13:16.695 memory 1122 MB, heat 0, battery -100%
+01-02 21:13:41.507 camera stopped: The operation could not be completed
+01-02 21:13:41.515 recorder test with 5 photos
+01-02 21:13:41.530 keeping moments of this drive
+01-02 21:13:46.692 memory 1150 MB, heat 0, battery -100%
+01-02 21:13:59.483 recorder: 1072.3 ms for a picture
+01-02 21:14:16.692 memory 1170 MB, heat 0, battery -100%
+01-02 21:14:36.298 recorder: 726.0 ms for a picture
+01-02 21:14:46.695 memory 993 MB, heat 0, battery -100%
+01-02 21:15:16.696 memory 992 MB, heat 0, battery -100%
+01-02 21:15:29.825 page: 30 pictures a second for a while 240 of 240 were late
+01-02 21:15:46.691 memory 991 MB, heat 0, battery -100%
+01-02 21:16:16.693 memory 1078 MB, heat 0, battery -100%
+01-02 21:16:46.692 memory 998 MB, heat 0, battery -100%
+01-02 21:17:16.692 memory 992 MB, heat 0, battery -100%
+01-02 21:17:37.684 kept 5 moments, 1 clips, 1927 kB, sensors 0 kB
+01-02 21:17:42.087 page: sign 237 Cycle path 6 m 2 looks  3.8
+01-02 21:17:42.091 page: sign 274-40 Limit 40 23 m 2 looks  2.3
+01-02 21:17:44.041 page: sign 274-40 Limit 40 6 m 2 looks  3.5
+01-02 21:17:44.042 page: sign 306 Priority road 24 m 2 looks  5.7
+01-02 21:17:45.317 page: sign 306 Priority road 10 m 2 looks  4.5
+01-02 21:17:46.693 memory 984 MB, heat 0, battery -100%
+01-02 21:17:46.819 page: sign 274-40 Limit 40 27 m 2 looks  6.3
+01-02 21:17:48.288 page: sign 274-40 Limit 40 20 m 2 looks  6.2
+01-02 21:17:49.733 page: sign 274-40 Limit 40 10 m 2 looks  5.7
+01-02 21:17:53.033 page: preview lane 88 m 0 wrong ones before
+01-02 21:18:01.877 page: sign 209-30 Straight on only 33 m 2 looks  4.4
+01-02 21:18:01.877 page: sign 306 Priority road 22 m 2 looks  6.9
+01-02 21:18:03.674 page: sign 209-30 Straight on only 23 m 2 looks  5.5
+01-02 21:18:05.312 page: sign 209-30 Straight on only 12 m 2 looks  6.5
+01-02 21:18:05.312 page: sign 274-40 Limit 40 25 m 2 looks  -7.6
+01-02 21:18:05.312 page: sign 274-40 Limit 40 28 m 2 looks  4.1
+01-02 21:18:07.445 page: sign 274-40 Limit 40 18 m 2 looks  5.0
+01-02 21:18:07.445 page: sign 274-40 Limit 40 15 m 2 looks  -7.4
+01-02 21:18:11.012 page: sign 224 Bus stop 32 m 2 looks  7.1
+01-02 21:18:11.193 page: preview lane 88 m 0 wrong ones before
+01-02 21:18:12.544 page: sign 224 Bus stop 10 m 2 looks  6.9
+01-02 21:18:12.544 page: sign 306 Priority road 28 m 2 looks  2.5
+01-02 21:18:12.544 page: sign 214 Straight on or right 32 m 2 looks  2.9
+01-02 21:18:13.689 aerial www.gds-srv.hessen.de: 0 The request timed out. 
+01-02 21:18:13.701 aerial www.gds-srv.hessen.de: 0 The request timed out. 
+01-02 21:18:14.223 page: sign 306 Priority road 18 m 2 looks  2.8
+01-02 21:18:14.224 page: sign 214 Straight on or right 23 m 2 looks  3.7
+01-02 21:18:15.779 page: sign 214 Straight on or right 13 m 2 looks  3.9
+01-02 21:18:15.779 page: sign 306 Priority road 10 m 2 looks  3.0
+01-02 21:18:16.692 memory 984 MB, heat 0, battery -100%
+01-02 21:18:19.307 page: sign 250 Closed to all vehicles 13 m 2 looks for another street 6.1
+01-02 21:18:19.307 page: sign 274-40 Limit 40 26 m 2 looks  4.2
