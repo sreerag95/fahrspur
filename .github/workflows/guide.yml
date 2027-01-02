@@ -1,0 +1,13 @@
+name: The car navigation leads
+on: { push: { paths: [ci/guide.mjs, .github/workflows/guide.yml] }, workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright-core@1.56 2>&1 | tail -1 && mkdir -p guide && node ci/guide.mjs "$(cat ci/guide.txt 2>/dev/null)" "$(sed -n 2p ci/guide.txt 2>/dev/null)" | tee guide/out.txt
+      - if: always()
+        run: |
+          cd guide && git init -q . && git checkout -qb guide-pictures && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test pictures (map data: OpenStreetMap)" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" guide-pictures
