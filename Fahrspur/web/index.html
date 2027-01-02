@@ -3285,7 +3285,7 @@ function stTick(){const now=performance.now(),dtR=Math.max(0,Math.min(2,(now-STP
    else K=wait4?(X.st==='stop'?'stopT':'giveT'):'ped3'}}
  else if(!X.w&&X.in&&lights&&X.C?.has(1)&&X.onc!==false&&still&&Math.abs(X.t)<.5&&X.d>-X.L-4&&!(A.lead&&now-A.lead.s<600&&A.lead.z<11&&Math.abs(A.lead.y??A.lead.x)<1.6)){X.wt+=dt;if(X.wt>1){K='mid0';if(X.wt>1.6&&X.rem!=null)stSay(X,'mid0',now)}}
  else if(!X.w&&lights&&sg('720')&&X.C?.has(3)&&T?.light===1&&X.d<45&&!X.in){K='plate';if(v<1.4)stSay(X,'plate',now)}
- if(!K&&X.two&&!lights&&R.jxr&&X.w!==3&&!X.in&&X.d<Math.max(70,v*8)&&X.st!=='main'){K='two';if(v>1.5&&X.d<Math.max(55,v*8)&&X.d>v*2)stSay(X,'two',now)}
+ /* only where a sign says that I have to wait: big crossings usually have lights, even if the map does not know them */if(X.two&&!lights&&/^(stop|give)$/.test(X.st)&&(!K||/^(stop1|give1)$/.test(K))&&X.w!==3&&!X.in&&X.d<Math.max(70,v*8)){K='two';if(v>1.5&&X.d<Math.max(55,v*8)&&X.d>v*2)stSay(X,'two',now)}
  if(!X.in&&(X.w===1||X.w===3)&&!X.two&&X.C?.n(X.w)===2&&X.d<Math.max(70,v*9)&&X.d>Math.max(18,v*3)&&v>2&&cfg.co)stSay(X,'lanes'+X.w,now,[STLN['lanes'+X.w],STLN['lanes'+X.w]]);
  stShow(K?stCard(K,X):null)}
 /* cars stand behind the junction: green alone is not enough */
