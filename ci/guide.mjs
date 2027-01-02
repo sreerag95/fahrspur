@@ -29,7 +29,7 @@ async function run(n,three){const[v,a,z]=C[n],out=[];
  const f=await g.evaluate(()=>[__o,__say,__fs.route?.free,[...new Set([...(__fs.FR.W?.values()||[])].filter(e=>e.tags?.['turn:lanes']||e.tags?.['turn:lanes:forward']).map(e=>e.id))].length,__fs.FR.W?.size,[...(__fs.FR.W?.values()||[])].filter(e=>e.tags?.destination).length]).catch(e=>[['LOST '+e],[]]);
  await c.close();console.log('\n=== '+n+(three?' 3D':'')+'\n'+out.join('\n')+'\nfree '+f[2]+', ways '+f[4]+', with lanes '+f[3]+', with signs '+f[5]+'\n'+f[0].join('\n')+'\nSPOKEN: '+(f[1]||[]).join(' | '));
  const bad=(f[1]||[]).filter(x=>/\b(turn|keep|take|exit|u-turn|merge|go) (left|right|straight|the|slightly)|make a u|new (way|route)|new destination/i.test(x)&&!/Turning/.test(x));if(bad.length)console.log('FAILED: a turn was spoken: '+bad.join(' | '))}
-const L=Object.keys(C).filter(n=>!only||only.includes(n));
+const L=Object.keys(C).filter(n=>!only?.length||only.includes(n));
 const Q=[...L];await Promise.all([0,1].map(async()=>{while(Q.length){const n=Q.shift();await run(n,false).catch(e=>console.log(n,'FAILED',String(e).slice(0,300)))}}));
 for(const n of pics)if(C[n])await run(n,true).catch(e=>console.log(n,'FAILED',String(e).slice(0,300)));
 await b.close();process.exit(0);

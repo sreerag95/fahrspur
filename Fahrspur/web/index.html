@@ -2025,7 +2025,7 @@ function arms(R,m){if(m._arm)return m._arm;const d0=Math.max(0,m.d-24),h=R.head(
  return m._arm=o.map(q=>({...q,back:Math.abs(q.a)>2.75,mine:Math.abs(norm(q.a-me))<.33}))}
 const HARD=()=>{try{return JSON.parse(localStorage.getItem('fs.hard')||'[]')}catch{return []}};
 function hardAdd(ll,why,name){const L=HARD().filter(x=>Math.hypot((x.ll[0]-ll[0])*71600,(x.ll[1]-ll[1])*111195)>45);L.push({ll:[+ll[0].toFixed(5),+ll[1].toFixed(5)],why,name:name||'',at:Date.now()});try{localStorage.setItem('fs.hard',JSON.stringify(L.slice(-120)))}catch{}}
-if(!cfg.h78){cfg.h78='1';try{localStorage.setItem('fs.hard',JSON.stringify(HARD().filter(x=>x.why!=='wrong')))}catch{}setTimeout(save,0)}
+if(!cfg.h78){cfg.h78='1';try{localStorage.setItem('fs.hard',JSON.stringify(HARD().filter(x=>x.why!=='wrong')))}catch{}setTimeout(()=>save(),0)}
 const hardAt=ll=>HARD().find(x=>Math.hypot((x.ll[0]-ll[0])*71600,(x.ll[1]-ll[1])*111195)<45);
 const nth=n=>ORD[n-1]||n+'th';
 /* everything about one junction: how hard it is, why, and the steps */
