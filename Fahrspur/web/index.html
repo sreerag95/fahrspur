@@ -3310,7 +3310,7 @@ function jnList(R){const key=(FR.W?.size||0)+'|'+WY.n;if(R._jn&&R._jn.key===key)
  for(const J of M){J.sig=(R.jx||[]).some(j=>j.k==='sig'&&j.s>J.d-45&&j.s<(J.de||J.d)+25);laneMap(J);J.big=J.k==='ring'||J.mw||J.rk>1||J.to||J.sig||J.ex.some(x=>x.ln)}
  return R._jn=M}
 /* which junction is next for the eyes: the nearest, but a big one is announced earlier */
-function jnPick(R,s,v){for(const J of jnList(R)){const d=J.d-s;if((J.de||J.d)-s<-4)continue;if(d<(J.mw?Math.max(1200,v*52):J.big?Math.max(240,v*20):Math.max(70,v*8)))return J;if(d>2400)break}return null}
+function jnPick(R,s,v){for(const J of jnList(R)){const d=J.d-s;if((J.de||J.d)-s<-4||!(J._r||(J._r=jnRows(J))).length)continue;if(d<(J.mw?Math.max(1200,v*52):J.big?Math.max(240,v*20):Math.max(70,v*8)))return J;if(d>2400)break}return null}
 /* the lane that I stand in says where I go */
 function jnWish(R,s,J,v){const a=laneArrow(CO.lc,s),d=J.d-s;if(J.k==='ring'||!a||a.k>5||s-a.s>90||a.s>J.d+4||d>150)return 0;const D=PAD[a.k];return D.length===1?D[0]:0}
 /* in which lane of the junction am I? Lines and the painted arrow */
