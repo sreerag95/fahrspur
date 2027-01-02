@@ -1,2 +1,0 @@
-FrankfurtCity,HanauerKreuz,Muenchen
-FrankfurtCity,HanauerKreuz

@@ -180,9 +180,12 @@ final class Keep {
             if let r = self.rides().last { for u in ((try? fm.contentsOfDirectory(at: r, includingPropertiesForKeys: [.fileSizeKey])) ?? []).sorted(by: { ($0.pathExtension == "jsonl" ? "0" : $0.lastPathComponent) < ($1.pathExtension == "jsonl" ? "0" : $1.lastPathComponent) }) { put(u) } }
             var out = [URL]()
             for (i, p) in parts.enumerated() {
-                let d = tmp.appendingPathComponent("Yatra-ride-\(i + 1)"); try? fm.createDirectory(at: d, withIntermediateDirectories: true)
+                // the log is small and the most important: every part carries it, so nothing is lost when only one part is sent
+                let n = parts.count < 2 ? "Yatra-ride" : "Yatra-ride-\(i + 1)-of-\(parts.count)"
+                let d = tmp.appendingPathComponent(n); try? fm.createDirectory(at: d, withIntermediateDirectories: true)
                 for u in p { try? fm.copyItem(at: u, to: d.appendingPathComponent(u.lastPathComponent)) }
-                var e: NSError?; let z = tmp.appendingPathComponent("Yatra-ride-\(i + 1).zip")
+                if i > 0, let log { try? fm.copyItem(at: log, to: d.appendingPathComponent(log.lastPathComponent)) }
+                var e: NSError?; let z = tmp.appendingPathComponent(n + ".zip")
                 NSFileCoordinator().coordinate(readingItemAt: d, options: .forUploading, error: &e) { t in try? fm.copyItem(at: t, to: z) }
                 try? fm.removeItem(at: d)
                 if fm.fileExists(atPath: z.path) { out.append(z) }
