@@ -1,0 +1,98 @@
+
+=== RampA66
+length 12072
+free true, ways 490, with lanes 104, with signs 76
+AT 45 truth in 66 m: new name right  Gelnhäuser Straße L 3445  
+      panel: (nothing)
+   125 shows 50m Crossing || R Bahnstraße 
+   185 shows 170m Traffic lights || L Friedrichstraße  / S Rothenbergen  / r Slip road 
+AT 285 truth in 74 m: turn right  Kinzigstraße L 3271  
+      panel: 70m Traffic lights || L Friedrichstraße  / S Rothenbergen  / r Slip road 
+SIT 9.0441,50.1755 lights <Friedrichstraße / ^Gelnhäuser Straße / >link | width 25 2 crossings | two roadways no | lane before the lights no | cars towards me yes -179,-92,-22,42
+   405 shows (nothing)
+   445 shows 190m Crossing || S Kinzigstraße Left lane #- / r A66 Right lane -#
+AT 565 truth in 72 m: on ramp slight right    A 66 -#
+      panel: 70m Crossing || S Kinzigstraße Left lane #- / r A66 Right lane -#
+SIT 9.0458,50.1734 - ^Kinzigstraße / >linkA 66 | width 29 2 crossings | two roadways no | lane before the lights no | cars towards me yes -179,-20,-134,54
+   685 shows 200m Crossing || r A66 
+   705 shows Now Exit || l Langenselbold  / S Straight on 
+   725 shows Now The road divides || l Kinzigstraße  / r Kinzigstraße Right lane 
+JOIN ahead at 126 m, I am at 10 motorway
+   765 shows (nothing)
+AT 805 truth in 65 m: merge slight left   A 66  
+      panel: (nothing)
+   1265 shows 1.2km Exit || l A45A66Aschaffenburg, Frankfurt Two left lanes ##- / r A45Erlensee, Gießen Right lane --#
+   2465 shows (nothing)
+SPOKEN:   | Sharp curve ahead | Your BMW says the turns. I show you the lanes and the signposts, and I tell you who goes first. | Much too fast. The limit is 50. | Too fast. The limit is 60. | You are joining the motorway. Speed up on the ramp. Cars on the motorway go first.
+
+=== RampHanau
+length 9795
+free true, ways 862, with lanes 185, with signs 65
+   5 shows 40m Crossing || R Diebacher Weg 
+   45 shows (nothing)
+   305 shows 140m Crossing || LR Martin-Luther-King-Straße 
+AT 385 truth in 63 m: end of road right  Martin-Luther-King-Straße   
+      panel: 60m Crossing || LR Martin-Luther-King-Straße 
+   465 shows 160m Crossing || L Martin-Luther-King-Straße 
+SIT 8.9209,50.1441 - <Alter Rückinger Weg / ^Alter Rückinger Weg | width 0  | two roadways no | lane before the lights no | cars towards me yes 178,-163,-140,30
+AT 765 truth in 68 m: fork slight right  Martin-Luther-King-Straße   
+      panel: 70m Crossing || Sr Martin-Luther-King-Straße 
+   765 shows 70m Crossing || Sr Martin-Luther-King-Straße 
+AT 805 truth in 72 m: turn slight right  Alter Rückinger Weg   
+      panel: Now Crossing || Sr Martin-Luther-King-Straße 
+   845 shows 30m Crossing || LL Alter Rückinger Weg 
+SIT 8.9186,50.1441 lights <Reichenberger Straße / ^Alter Rückinger Weg | width 0  | two roadways no | lane before the lights no | cars towards me yes 0,179,-74,-116,-58
+   885 shows 160m Traffic lights || L Reichenberger Straße 
+   1045 shows (nothing)
+   1105 shows 160m Crossing || L Reichenberger Straße  / R Im Venussee 
+   1305 shows 400m Traffic lights || l Alter Rückinger Weg Left lane #- / S B45Bruchköbeler Landstraße 
+   1365 shows 150m Crossing || L Büdinger Straße  / R Marköbeler Straße 
+SIT 8.9097,50.1455 lights <Alter Rückinger Weg / ^Bruchköbeler Landstraße | width 46 3 crossings | two roadways no | lane before the lights no | cars towards me yes -178,-40,-46,-54,-127,46,-56,-66,-77,-73,-7
+   1565 shows 100m Crossing || R Erzbergerstraße 
+AT 1665 truth in 68 m: turn right  Bruchköbeler Landstraße B 45  -#
+      panel: 40m Traffic lights || l Alter Rückinger Weg Left lane #- / S B45Bruchköbeler Landstraße 
+   1665 shows 40m Traffic lights || l Alter Rückinger Weg Left lane #- / S B45Bruchköbeler Landstraße 
+   1765 shows 120m Crossing || R Mittelbuchener Straße 
+SIT 8.9087,50.1479 lights <Heldenbergener Straße / ^Bruchköbeler Landstraße | width 0  | two roadways no | lane before the lights no | cars towards me yes 179,1,-89
+   1905 shows 80m Traffic lights || L Heldenbergener Straße Left lane #- / S B45Bruchköbeler Landstraße Right lane -#
+   2005 shows 120m Crossing || R Ostheimer Straße 
+   2125 shows 90m Crossing || S B45Bruchköbeler Landstraße  / R Gronauer Straße Right lane -#
+SIT 8.9088,50.1499 - ^Bruchköbeler Landstraße / >Gronauer Straße | width 0  | two roadways no | lane before the lights no | cars towards me yes -179,2,90
+AT 2205 truth in 59 m: fork slight right  Bruchköbeler Landstraße B 45  -##-
+      panel: Now Crossing || S B45Bruchköbeler Landstraße  / R Gronauer Straße Right lane -#
+SIT 8.9089,50.1504 lights <Maintaler Straße / ^Oderstraße / >Bruchköbeler Landstraße | width 49 3 crossings | two roadways no | lane before the lights no | cars towards me yes -179,-119,-6,-12,-6,41,8,-1,-3,-5,37
+   2225 shows 40m Traffic lights || L Maintal, HU.-Kesselstadt Left lane #--- / S B45Hanau-Nord, Oderstraße Middle lanes -##- / r B45Bruchköbeler Landstraße Right lane ---#
+SIT 8.9095,50.1510 lights <linkB 45 / ^Oderstraße | width 0  | two roadways no | lane before the lights no | cars towards me yes -178,3
+   2325 shows Now Traffic lights || LL B45Friedberg, Bruchköbel Left lane 
+   2365 shows (nothing)
+   2385 shows 170m Exit || S B45Friedberg, Buchköbel Two left lanes ##- / r A66Fulda, Hanauer Kreuz Right lane --#
+   2565 shows 300m Exit || S B45 Two left lanes ##- / r A66Frankfurt, Maintal Right lane --#
+   2885 shows 450m Exit || S B45Friedberg, Nidderau Two left lanes ##- / r Bruchköbel, Kirlesiedlung Right lane --#
+   3365 shows (nothing)
+   4305 shows 1.1km Exit || S B45 Left lane #- / r Exit Right lane -#
+SPOKEN:   | Sharp curve ahead | Your BMW says the turns. I show you the lanes and the signposts, and I tell you who goes first. | Much too fast. The limit is 50. | Sharp curve ahead | Sharp curve ahead
+
+=== RampFrankfurt
+length 5837
+free true, ways 1498, with lanes 489, with signs 107
+   5 shows Now Crossing || L Carl-Heicke-Weg 
+   41 shows 350m Crossing || L B8Saalburgallee 
+AT 311 truth in 60 m: turn right  Ratsweg B 8  
+      panel: 80m Crossing || L B8Saalburgallee 
+SIT 8.7196,50.1233 - <Saalburgallee / ^Am Bornheimer Hang | width 0  | two roadways no | lane before the lights no | cars towards me yes -179,-136,0,86
+   419 shows (nothing)
+   437 shows 350m Crossing || L Am Riederbruch 
+   491 shows 290m Crossing || L Am Riederbruch Left lane #-- / S B8Ratsweg Two right lanes -##
+SIT 8.7253,50.1230 - <linkAm Riederbruch / ^Ratsweg | width 0  | two roadways no | lane before the lights no | cars towards me yes 179,-47,-55,-23,-27,-38,-26,-41
+   797 shows 240m Crossing || l A661Bad Homburg, Kassel Left lane #- / S B8Ratsweg Right lane -#
+AT 977 truth in 65 m: on ramp left    A 661 #-
+      panel: 60m Crossing || l A661Bad Homburg, Kassel Left lane #- / S B8Ratsweg Right lane -#
+SIT 8.7283,50.1219 - <linkA 661 / ^Ratsweg | width 0  | two roadways no | lane before the lights no | cars towards me yes -178,-31,150,-12,-21,-70
+   1049 shows 350m Crossing || S B8 Middle lanes -##- / r Hanauer Landstraße Right lane ---#
+JOIN ahead at 264 m, I am at 9 motorway
+   1121 shows (nothing)
+AT 1301 truth in 67 m: merge slight left   A 661  
+      panel: (nothing)
+   3029 shows 700m Exit || S A661Frankfurt, Stadtmitte Two left lanes ##- / r B521Frankfurt, Bergen-Enkheim Right lane --#
+   3749 shows 750m Exit || S A661 Two left lanes ##- / r B3Frankfurt, Stadtmitte Right lane --#
+SPOKEN:   | Your BMW says the turns. I show you the lanes and the signposts, and I tell you who goes first. | You are joining the motorway. Speed up on the ramp. Cars on the motorway go first.
