@@ -1,2 +1,2 @@
-FrankfurtCity,FrankfurtRing,Aschaffenburg,Muenchen,Stuttgart,Koeln,Mannheim,Wuerzburg,Berlin
-none
+Muenchen,Koeln,Wuerzburg,Stuttgart,Mannheim
+Muenchen
