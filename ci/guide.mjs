@@ -5,7 +5,7 @@ http.createServer((q,r)=>{const f='Fahrspur/web/'+(q.url.split('?')[0].slice(1)|
 const C={FrankfurtCity:[13,[8.6638,50.1068],[8.6960,50.1160]],FrankfurtRing:[13,[8.7190,50.1135],[8.7400,50.1260]],Nordwestkreuz:[29,[8.5560,50.1290],[8.6130,50.1560]],HanauerKreuz:[27,[8.9790,50.1480],[8.9180,50.1660]],Langenselbold:[29,[9.0420,50.1420],[9.0200,50.1690]],Aschaffenburg:[13,[9.1430,49.9800],[9.1620,49.9640]],Berlin:[13,[13.3190,52.5170],[13.3410,52.5080]],Muenchen:[14,[11.5330,48.1480],[11.5581,48.1405]],Stuttgart:[13,[9.1810,48.7830],[9.1600,48.7690]],Koeln:[14,[6.9390,50.9430],[6.9590,50.9230]],Mannheim:[13,[8.4690,49.4790],[8.4870,49.4920]],Wuerzburg:[13,[9.9350,49.8010],[9.9200,49.7880]]};
 fs.mkdirSync('guide',{recursive:true});
 const b=await chromium.launch({channel:'chrome',args:['--disable-web-security','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const only=process.argv[2]?.split(',').filter(Boolean),pics=(process.argv[3]||'FrankfurtCity,FrankfurtRing,HanauerKreuz').split(',');
+const only=process.argv[2]?.split(',').filter(Boolean),pics=(process.argv[3]||'Aschaffenburg,Nordwestkreuz,Muenchen').split(',');
 async function run(n,three){const[v,a,z]=C[n],out=[];
  const c=await b.newContext({viewport:{width:393,height:852},deviceScaleFactor:three?2:1,userAgent:'Yatra/7.8 (private navigation app, test)'}),g=await c.newPage();g.setDefaultTimeout(120000);
  g.on('pageerror',e=>out.push('PAGE ERROR '+String(e).slice(0,300)));
@@ -28,7 +28,7 @@ async function run(n,three){const[v,a,z]=C[n],out=[];
  while(Date.now()<end){await g.waitForTimeout(three?700:2000);const q=await g.evaluate(()=>[__run,__txt(),__fs.JN?.k||'']).catch(()=>null);if(!q||!q[0])break;if(three&&q[2]!==k0&&i<12){k0=q[2];if(k0){await g.waitForTimeout(600);await g.screenshot({path:`guide/${n}_${String(i++).padStart(2,'0')}.jpg`,type:'jpeg',quality:80}).catch(()=>{})}}}
  const f=await g.evaluate(()=>[__o,__say,__fs.route?.free,[...new Set([...(__fs.FR.W?.values()||[])].filter(e=>e.tags?.['turn:lanes']||e.tags?.['turn:lanes:forward']).map(e=>e.id))].length,__fs.FR.W?.size,[...(__fs.FR.W?.values()||[])].filter(e=>e.tags?.destination).length]).catch(e=>[['LOST '+e],[]]);
  await c.close();console.log('\n=== '+n+(three?' 3D':'')+'\n'+out.join('\n')+'\nfree '+f[2]+', ways '+f[4]+', with lanes '+f[3]+', with signs '+f[5]+'\n'+f[0].join('\n')+'\nSPOKEN: '+(f[1]||[]).join(' | '));
- const bad=(f[1]||[]).filter(x=>/\b(turn|keep|take|exit|u-turn|merge|go) (left|right|straight|the|slightly)|make a u|new (way|route)|new destination/i.test(x)&&!/Turning/.test(x));if(bad.length)console.log('FAILED: a turn was spoken: '+bad.join(' | '))}
+ const bad=(f[1]||[]).filter(x=>/\b(turn|keep|take|exit|merge|go) (left|right|straight|the|slightly)|make a u|finding a new/i.test(x));if(bad.length)console.log('FAILED: a turn was spoken: '+bad.join(' | '))}
 const L=Object.keys(C).filter(n=>!only?.length||only.includes(n));
 const Q=[...L];await Promise.all([0,1].map(async()=>{while(Q.length){const n=Q.shift();await run(n,false).catch(e=>console.log(n,'FAILED',String(e).slice(0,300)))}}));
 for(const n of pics)if(C[n])await run(n,true).catch(e=>console.log(n,'FAILED',String(e).slice(0,300)));
